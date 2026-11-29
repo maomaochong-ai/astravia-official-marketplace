@@ -6,7 +6,7 @@ import {
 	sampleGenerationMetrics,
 	CHARS_PER_TOKEN,
 	type MetricsInput,
-} from "../domain/generation-metrics";
+} from "../features/turn-summary/services/generation-metrics";
 
 /**
  * 推导层的行为：给定一串输入 → 什么样的读数。不碰 React。

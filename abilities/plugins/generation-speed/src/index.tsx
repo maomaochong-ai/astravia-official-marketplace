@@ -1,5 +1,5 @@
 import { definePlugin } from "@astravia-org/plugin-sdk";
-import { generationMetricsStore } from "./domain/generation-metrics-store";
+import { generationMetricsStore } from "./features/turn-summary/services/generation-metrics-store";
 import { fetchedPagesStore } from "./features/turn-sources/services/fetched-pages-store";
 import { ReplyHudCard } from "./features/turn-summary/components/reply-hud-card";
 import { setPluginContext } from "./plugin-context";

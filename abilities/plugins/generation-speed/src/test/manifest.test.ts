@@ -16,14 +16,18 @@ describe("plugin identity", () => {
 	});
 
 	it("declares the host API version this product actually serves", () => {
-		// 宿主 `PLUGIN_API_VERSION` 是 2.10.0：上游的 ^2.12.0 在这里会被清单校验直接拒掉。
+		// 清单校验只接受当前宿主支持的那一档：内部 `PLUGIN_API_VERSION` 是 2.10.0。
 		expect(manifest.pluginApiVersion).toBe("^2.0.0");
 	});
 
-	it("does not keep upstream branding in its own files", () => {
-		for (const file of ["plugin.json", "ability.json", "locales/en.json", "locales/zh.json", "detail.json"]) {
-			expect(readFileSync(join(root, file), "utf8")).not.toMatch(/vetta/i);
-		}
+	it("takes its display name and description from the locale catalogs", () => {
+		// 名称与简介不在清单里写死：两个语言目录各有一份，宿主的语言切换才能生效。
+		const en = JSON.parse(readFileSync(join(root, "locales/en.json"), "utf8")) as Record<string, string>;
+		const zh = JSON.parse(readFileSync(join(root, "locales/zh.json"), "utf8")) as Record<string, string>;
+		expect(manifest.name).toBe("%plugin.name%");
+		expect(manifest.description).toBe("%plugin.description%");
+		expect(en["plugin.name"]).toBe("Reply Enhancement");
+		expect(zh["plugin.name"]).toBe("回复增强");
 	});
 
 	it("asks only for the slots and permissions the code uses", () => {

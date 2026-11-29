@@ -1,5 +1,5 @@
 import type { ConversationMessage, PluginContext } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../domain/generation-metrics";
+import type { GenerationMetricsSnapshot } from "../features/turn-summary/services/generation-metrics";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";

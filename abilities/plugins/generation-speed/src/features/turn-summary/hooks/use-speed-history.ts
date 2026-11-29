@@ -1,4 +1,4 @@
-import type { GenerationMetricsSnapshot } from "../../../domain/generation-metrics";
+import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
 import { useEffect, useState } from "react";
 
 export interface SpeedSample {

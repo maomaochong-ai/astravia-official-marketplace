@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSessionEvent } from "../domain/session-feed";
+import { normalizeSessionEvent } from "../features/turn-summary/services/session-feed";
 
 /**
  * 归一化层：宿主的 `SessionEvent` 有二十几种，读数只需要其中六种。

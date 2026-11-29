@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../../../domain/generation-metrics";
+import type { GenerationMetricsSnapshot } from "../../turn-summary/services/generation-metrics";
 import { ButtonGroup, ButtonGroupItem, Dialog, DialogContent, DialogHeader, DialogTitle } from "@astravia-org/ui";
 import type { TurnSource } from "../../../domain/turn-sources";
 import { SpeedPanel } from "../../speed-details/components/speed-panel";

@@ -10,12 +10,11 @@ No account, no key, no configuration. The plugin asks for four permissions and n
 
 ## Where the numbers come from
 
-Upstream Vetta's build reads a host-side metrics feed (`useGenerationMetrics`, plugin API `2.12`).
-Astravia Desktop has no such plugin API — but it **does** have the data, on its own session event
-stream. `window.astravia.session.subscribe(sessionId, …)` delivers the same `SessionEvent`s the
-renderer uses, including `usage.update` (input / output / cacheRead / cacheWrite and the exact model),
-`model.request.started` (turnId + modelCallIndex), `conversation.turn.*` and `tool.end`. This port
-subscribes to that stream directly, so the numbers are the same ones upstream shows, not estimates:
+The numbers come from Astravia's own session event stream. `window.astravia.session.subscribe(sessionId, …)`
+delivers the same `SessionEvent`s the renderer uses, including `usage.update` (input / output / cacheRead /
+cacheWrite and the exact model), `model.request.started` (turnId + modelCallIndex), `conversation.turn.*`
+and `tool.end`. The plugin subscribes to that stream directly, so what it shows are provider-reported
+counts, not estimates:
 
 | Reading | Source | Honesty |
 | --- | --- | --- |
@@ -26,14 +25,15 @@ subscribes to that stream directly, so the numbers are the same ones upstream sh
 | Generation time | sampled while the phase is generating | excludes tool time |
 | Live speed (last 2 s) | `text_delta` characters ÷ 4 in a rolling window | estimate, shown with `≈` |
 
-Two fallbacks keep the line alive on hosts that do not expose that IPC: the plugin SDK's conversation
-events (phase and boundaries only) and, last, the growing reply text. Whenever a number comes from an
-estimate it is marked `estimated` and rendered with `≈`; the moment `usage.update` arrives the estimates
-are replaced by provider counts and the dialog stops showing the estimate note.
+Two fallbacks keep the line alive where that IPC is unavailable: the plugin SDK's conversation events
+(phase and boundaries only) and, last, the growing reply text. Anything derived from an estimate is marked
+`estimated` and rendered with `≈`; the moment `usage.update` arrives the estimates are replaced by
+provider counts and the dialog stops showing the estimate note.
 
-`src/domain/session-feed.ts` normalizes the host events; `src/domain/generation-metrics.ts` is the pure
-reducer, tested against event sequences (`src/test/generation-metrics.test.ts`,
-`src/test/session-feed.test.ts`).
+`src/features/turn-summary/services/session-feed.ts` normalizes the host events;
+`src/features/turn-summary/services/generation-metrics.ts` is the pure reducer, tested against event
+sequences (`src/test/generation-metrics.test.ts`, `src/test/session-feed.test.ts`).
+`src/domain/` holds only what is host-agnostic: the readout state machine and link extraction.
 
 ## When the line does not appear
 

@@ -2,7 +2,7 @@ import type {
 	GenerationCallMetrics,
 	GenerationMetricsSnapshot,
 	GenerationTurnMetrics,
-} from "../domain/generation-metrics";
+} from "../features/turn-summary/services/generation-metrics";
 
 /**
  * 测试用快照。字段与推导层一致：`usage` 为 null 表示「宿主没上报真实用量」，

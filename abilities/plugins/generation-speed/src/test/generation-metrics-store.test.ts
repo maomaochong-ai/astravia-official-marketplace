@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConversationMessage } from "@astravia-org/plugin-sdk";
-import { generationMetricsStore } from "../domain/generation-metrics-store";
+import { generationMetricsStore } from "../features/turn-summary/services/generation-metrics-store";
 
 /**
  * store 把三条来源接到同一份读数上。这里只测接线，数值推导在

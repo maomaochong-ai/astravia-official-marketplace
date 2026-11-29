@@ -6,8 +6,7 @@ import type { FeedEvent } from "./session-feed";
  *
  * 数据来源按可靠性排序（见 `session-feed.ts`）：
  *   1. 宿主的会话事件流：`usage.update` 给真实 input/output/cacheRead/cacheWrite，
- *      `model.request.started` 给 turnId 与 modelCallIndex，`conversation.turn.*` 给轮次边界——
- *      这一条和上游 Vetta 的宿主侧度量是同一批数字；
+ *      `model.request.started` 给 turnId 与 modelCallIndex，`conversation.turn.*` 给轮次边界；
  *   2. 插件 SDK 的会话事件：只有 delta / 工具 / 轮次，没有 token；
  *   3. 会话正文长度：宿主一条事件都不给时的最后兜底。
  *

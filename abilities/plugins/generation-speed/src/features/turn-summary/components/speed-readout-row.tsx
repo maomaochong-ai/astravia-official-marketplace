@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../../../domain/generation-metrics";
+import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
 import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import { SpeedIcon } from "./speed-icon";

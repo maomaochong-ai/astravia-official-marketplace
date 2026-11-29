@@ -2,11 +2,10 @@
  * 会话事件流：宿主自己的 IPC（`window.astravia.session.subscribe`）。
  *
  * 为什么绕开插件 SDK：SDK 的 `ctx.conversation.on` 只转发少数几种事件，宿主在
- * `plugin-host-bridge.ts#translate` 里把 `usage.update` 整个丢掉了——所以插件拿不到真实
- * token。上游 Vetta 的宿主直接把度量喂给插件（`useGenerationMetrics`），本产品没有，
- * 但**数据本身是有的**：`SessionEvent` 里带 `usage.update`（input/output/cacheRead/cacheWrite、
+ * `plugin-host-bridge.ts#translate` 里把 `usage.update` 整个丢掉了——所以走 SDK 拿不到真实
+ * token。可是**数据本身是有的**：`SessionEvent` 里带 `usage.update`（input/output/cacheRead/cacheWrite、
  * model）、`model.request.started`（turnId + modelCallIndex）、`conversation.turn.*`、
- * `tool.end`（durationMs）。这里把它们归一成插件自己的小事件集，读数就不再是"只靠估算"。
+ * `tool.end`（durationMs）。这里把它们归一成读数自己的小事件集，就不再是「只靠估算」。
  *
  * 宿主没暴露这条 IPC 时返回 null，调用方回退到 SDK 事件 + 文本长度估算。
  */

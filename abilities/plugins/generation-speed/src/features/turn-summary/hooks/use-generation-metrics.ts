@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useActiveConversation, useConversationMessages } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../../../domain/generation-metrics";
-import { generationMetricsStore } from "../../../domain/generation-metrics-store";
+import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
+import { generationMetricsStore } from "../services/generation-metrics-store";
 
 /**
  * 当前会话的生成读数。
