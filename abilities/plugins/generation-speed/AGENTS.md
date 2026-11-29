@@ -1,4 +1,4 @@
-# Generation Speed — 开发说明
+# Reply Enhancement — 开发说明
 
 最新一轮回复下方的一行：估算的生成速度（tok/s）与本轮来源，点开是详情面板。
 
@@ -14,8 +14,11 @@
 - **token 由字符折算。** `CHARS_PER_TOKEN = 4`，只有 `message-updated` 的 delta 长度可用。
 - **生成时间靠采样。** 事件不带耗时，`sampleGenerationMetrics` 在生成相位内累加两帧之间的时长；
   工具执行与等首字不计入分母。改采样节奏会直接改「本轮平均」。
-- **模型调用次数是推断。** `turn-start` 记 1 次，此后每次 `tool-call-end` 之后再出字记为新的一次。
+- **模型调用次数是推断。** 首次出字记 1 次，此后每次 `tool-call-end` 之后再出字记为新的一次。
   事件流里没有 provider 的真实调用边界。
+- **`turn-start` 不是必需前提。** 0.1.0 把它当硬前置，结果宿主不发这个事件时每帧 delta 都被
+  丢掉，卡片永远返回 null（“装了看不到那一行”）。现在 `ensureTurn()` 在第一帧 delta 或
+  第一个工具事件时补开一轮；改事件处理时不得重新引入这个前置。
 - **`initiallyVisible` 之类的标签规则不适用于这里**：本插件只注册 `ui.slot.turn-card`，
   不注册活动面板标签，所以不涉及仓里的「只入池不上栏」约定。
 

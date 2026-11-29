@@ -10,13 +10,16 @@ export default definePlugin({
 	activate(ctx) {
 		setPluginContext(ctx);
 
-		// 最新一轮回复下方的 HUD：生成速度 + 本轮来源，点击打开详情。
+		// 最新一轮回复下方的 HUD：实时速度 + 本轮来源，点击打开详情。
 		// 先注册卡片再订阅事件：订阅要 `agent.session.read`，宿主拒绝订阅不该让 HUD 一起消失。
 		const card = ctx.ui.registerTurnCard({
 			id: "turn-speed",
 			component: ReplyHudCard,
 			scope_use: ["conversation", "project"],
 		});
+		// 装上却看不到那一行时先查这条日志：能搜到就说明卡片已经交上去了，
+		// 剩下的事在事件或宿主槽位，不在安装。
+		console.info("[reply-enhancement] turn card registered (id: turn-speed)");
 
 		// 宿主只推实时事件（订阅时会回放一次当前会话）：
 		//   · 打开的网页 → 来源行；

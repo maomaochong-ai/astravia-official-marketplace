@@ -3,7 +3,7 @@
 	"blocks": [
 		{
 			"type": "hero",
-			"eyebrow": "Generation Speed",
+			"eyebrow": "Reply Enhancement",
 			"title": "A quiet line under every reply: how fast it wrote, and what it read",
 			"description": "Under the latest reply, one line shows the estimated generation speed in tok/s and the sources behind the answer. Click a site icon to open it in your browser, or open the details for latency, a speed trend and a copyable source list.",
 			"badges": [
@@ -105,7 +105,7 @@
 			"title": "Start in three steps",
 			"items": [
 				{
-					"title": "Install Generation Speed",
+					"title": "Install Reply Enhancement",
 					"description": "Nothing to configure and no account to connect. It appears under the latest reply in regular and project conversations."
 				},
 				{

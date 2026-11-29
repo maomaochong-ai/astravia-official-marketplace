@@ -151,4 +151,40 @@ describe("generation metrics derivation", () => {
 	it("is unsupported without a conversation, so the card can hide instead of showing zeros", () => {
 		expect(sampleGenerationMetrics(createGenerationMetricsState(0), 0).supported).toBe(false);
 	});
+
+	// 0.1.0 装上却不出字就是这个原因：代码把 `turn-start` 当必需前提，而宿主不一定把
+	// 这个事件送到插件；于是每帧 delta 都被丢弃，`call` 永远为 null，卡片 return null。
+	it("still counts a turn when the host never sends turn-start", () => {
+		const state = createGenerationMetricsState(0);
+		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(400) }, 500);
+		const snapshot = sampleGenerationMetrics(state, 500);
+
+		expect(snapshot.call).not.toBeNull();
+		expect(snapshot.turn?.status).toBe("running");
+		expect(snapshot.phase).toBe("text");
+		expect(snapshot.turn?.outputTokens).toBe(100);
+	});
+
+	it("keeps one turn when deltas keep arriving without a turn-start", () => {
+		const state = createGenerationMetricsState(0);
+		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(40) }, 100);
+		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(40) }, 200);
+		const snapshot = sampleGenerationMetrics(state, 200);
+
+		// 第二轮不能把第一轮的累计清零，也不能多记一次调用。
+		expect(snapshot.turn?.outputTokens).toBe(20);
+		expect(snapshot.turn?.modelCalls).toBe(1);
+	});
+
+	it("treats a tool call without turn-start as part of the turn", () => {
+		const state = createGenerationMetricsState(0);
+		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyGenerationEvent(state, { type: "tool-call-start", toolCallId: "t1", toolName: "web_fetch", args: {} }, 300);
+		const snapshot = sampleGenerationMetrics(state, 300);
+
+		expect(snapshot.phase).toBe("between-calls");
+		expect(snapshot.turn?.status).toBe("running");
+	});
 });

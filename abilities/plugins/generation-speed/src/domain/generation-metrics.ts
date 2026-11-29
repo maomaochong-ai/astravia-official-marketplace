@@ -139,7 +139,14 @@ function drainTokens(state: GenerationMetricsState, now: number, chars: number):
 	return tokens;
 }
 
-/** 一轮开始时把上一轮的量清零，会话身份保留。 */
+/**
+ * 没有 `turn-start` 时也要能开一轮：只在尚未进行时补开。
+ * 已在进行中就不重置——否则每帧 delta 都会把本轮累计清零。
+ */
+function ensureTurn(state: GenerationMetricsState, now: number): void {
+	if (state.turnStatus === "running") return;
+	beginTurn(state, now);
+}
 function beginTurn(state: GenerationMetricsState, now: number): void {
 	state.turnId = `turn-${now}`;
 	state.turnStatus = "running";
@@ -189,6 +196,10 @@ export function applyGenerationEvent(state: GenerationMetricsState, event: Conve
 			beginTurn(state, now);
 			return;
 		case "message-updated": {
+			// 不把 `turn-start` 当必需前提：宿主不一定把它送到插件（老构建的 session.lifecycle
+			// 映射、或插件在轮次中途才挂上）。第一帧 delta 就开一轮，否则卡片会因为「少一个
+			// 事件」永远空着——这正是 0.1.0 装上却不出字的原因。
+			ensureTurn(state, now);
 			if (state.turnStatus !== "running") return;
 			// 第一个 delta 到手：记首字时间，并把它算作这次调用的开始。
 			if (state.firstTokenAt === null) state.firstTokenAt = now;
@@ -202,13 +213,13 @@ export function applyGenerationEvent(state: GenerationMetricsState, event: Conve
 			return;
 		}
 		case "tool-call-args": {
-			if (state.turnStatus !== "running") return;
+			ensureTurn(state, now);
 			if (state.firstTokenAt === null) state.firstTokenAt = now;
 			state.phase = "tool-args";
 			return;
 		}
 		case "tool-call-start": {
-			if (state.turnStatus !== "running") return;
+			ensureTurn(state, now);
 			state.phase = "between-calls";
 			// 工具跑完还会有一次模型请求：本次调用到此为止。
 			state.callStartedAt = null;
@@ -216,7 +227,7 @@ export function applyGenerationEvent(state: GenerationMetricsState, event: Conve
 			return;
 		}
 		case "tool-call-end": {
-			if (state.turnStatus !== "running") return;
+			ensureTurn(state, now);
 			state.phase = "between-calls";
 			// 下一次 delta 到来即视为新的一次调用。
 			state.modelCalls += 1;

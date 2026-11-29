@@ -12,23 +12,27 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
-	if (!readout || !call || readout.state === "empty") return null;
+	// 「等首字」也要出字：那正是用户按下发送后最想知道状态的几秒。
+	// 其余情况（没有调用、或还没有任何生成）保持隐藏。
+	if (!readout || readout.state === "empty") return null;
+	if (!call && readout.state !== "waiting") return null;
 
 	const live = readout.state === "live";
+	const waiting = readout.state === "waiting";
 	const running = turn?.status === "running";
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
 	const speed =
-		!running && turn
-			? formatSpeed(turn.tokensPerSecond, turn.estimated)
-			: readout.state === "waiting"
-				? t("readout.waiting")
+		waiting
+			? t("readout.waiting")
+			: !running && turn
+				? formatSpeed(turn.tokensPerSecond, turn.estimated)
 				: formatSpeed(readout.tokensPerSecond, readout.approximate);
 
 	const details = [
-		call.timeToFirstTokenMs !== null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
+		call?.timeToFirstTokenMs != null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
 		turn ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
-		call.model?.id ?? null,
+		call?.model?.id ?? null,
 	].filter((part): part is string => part !== null);
 
 	return (
@@ -46,7 +50,7 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 				<SpeedIcon live={live} />
 			</span>
 			<span className="shrink-0 font-medium tabular-nums text-foreground">{speed}</span>
-			{running ? <span className="shrink-0">{t(`phase.${snapshot.phase}`)}</span> : null}
+			{running && !waiting ? <span className="shrink-0">{t(`phase.${snapshot.phase}`)}</span> : null}
 			{details.length > 0 ? <span className="min-w-0 truncate tabular-nums">{details.join(" · ")}</span> : null}
 		</button>
 	);

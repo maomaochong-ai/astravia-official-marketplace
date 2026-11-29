@@ -31,6 +31,20 @@ class GenerationMetricsStore {
 
 	getSnapshot = (): GenerationMetricsSnapshot => this.snapshot;
 
+	/**
+	 * 宿主当前会话作为会话身份的后备来源。
+	 *
+	 * `conversation-changed` 的回放不可靠（老宿主不会给新订阅者补一帧），而卡片是否显示
+	 * 取决于 `supported`。这里只在还没有身份时补上，不覆盖事件已经给过的值。
+	 * 不触发重发：调用方（hook）自己就在渲染中，不需要额外一次 setState。
+	 */
+	adoptSession = (sessionId: string | null, model: string | null): void => {
+		if (!sessionId || this.state.sessionId !== null) return;
+		this.state.sessionId = sessionId;
+		if (model) this.state.model = model;
+		this.snapshot = { ...this.snapshot, supported: true, sessionId, sampledAt: this.snapshot.sampledAt };
+	};
+
 	handle = (event: ConversationEvent): void => {
 		applyGenerationEvent(this.state, event);
 		this.publish();

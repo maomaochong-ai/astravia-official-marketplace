@@ -1,5 +1,5 @@
 {
-	"plugin.name": "生成速度",
+	"plugin.name": "回复增强",
 	"plugin.description": "最新一轮回复下方的一行信息：估算的生成速度（tok/s）与本轮读过的网页，点开即看详情。",
 	"readout.waiting": "等待中…",
 	"phase.idle": "空闲",

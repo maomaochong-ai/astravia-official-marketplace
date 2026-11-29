@@ -1,4 +1,4 @@
-# Generation Speed
+# Reply Enhancement
 
 One line under the latest reply: how fast it is writing (tok/s) and which pages this turn read.
 Click the line for a details panel with the live trend, first-token latency, call and turn averages,
@@ -20,15 +20,30 @@ emit, and says so on every number:
 | --- | --- | --- |
 | Live speed | `message-updated` deltas in a rolling 2 s window | estimate, shown with `≈` |
 | Output tokens | streamed characters ÷ 4 | estimate, shown with `≈` |
-| First-token latency | `turn-start` → first delta / tool-argument token | measured |
+| First-token latency | `turn-start` → first delta / tool-argument token (falls back to the first delta when the host sends no `turn-start`) | measured |
 | Generation time | sampled while the phase is generating | excludes tool time |
-| Model calls | `turn-start` plus each resume after `tool-call-end` | inferred from the event flow |
+| Model calls | the first delta, plus each resume after `tool-call-end` | inferred from the event flow |
 | Token breakdown (input / cache / output) | not reported by the host | section states it is unavailable |
 
 `src/domain/generation-metrics.ts` is the whole derivation and it is a pure reducer, so the numbers
 are tested against event sequences rather than against the UI (`src/test/generation-metrics.test.ts`).
 When a future host starts reporting real usage, the snapshot already has `call.usage` and
 `estimated` fields to carry it; today `usage` is always `null`.
+
+## When the line does not appear
+
+0.1.0 shipped with a hard dependency on `turn-start`: every `message-updated` was dropped until that
+event arrived, so on a host that does not deliver it the card stayed empty forever. 0.1.1 opens a
+turn on the first delta instead, and falling back further to `useActiveConversation()` for the
+session identity. If the line is still missing, check in this order:
+
+1. The renderer console for `[reply-enhancement] turn card registered` — printed at activation.
+   Absent means `ui.slot.turn-card` was not granted (Settings → Abilities → Plugins).
+2. Whether an element with `data-astravia-plugin-turn-card` exists below the message list. Absent
+   means the host did not mount the card (conversation scenario unknown, or a view that disables
+   plugin tabs).
+3. The line itself is hidden on purpose while there is no generation yet; it appears from the first
+   streamed character, and shows `Waiting…` between send and the first token.
 
 Speed never reads your prompts: it counts the text the model streams back. Sources come from links
 in that reply plus URLs the turn's tools opened.
