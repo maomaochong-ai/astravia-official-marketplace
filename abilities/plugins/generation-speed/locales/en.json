@@ -1,6 +1,6 @@
 {
 	"plugin.name": "Reply Enhancement",
-	"plugin.description": "A heads-up line under the latest reply: estimated generation speed in tok/s and the pages this turn read, with details one click away.",
+	"plugin.description": "A heads-up line under the latest reply: generation speed in tok/s, the token counts the provider reported and the pages this turn read, with details one click away.",
 	"readout.waiting": "Waiting…",
 	"phase.idle": "Idle",
 	"phase.waiting": "Waiting for the first token",

@@ -35,6 +35,12 @@ provider counts and the dialog stops showing the estimate note.
 sequences (`src/test/generation-metrics.test.ts`, `src/test/session-feed.test.ts`).
 `src/domain/` holds only what is host-agnostic: the readout state machine and link extraction.
 
+A turn ends from whichever signal arrives first: the host's own boundary (`conversation.turn.*` /
+`turn-end`), the next user message, or — if the host sends neither — **two seconds of silence** while the
+reply is streaming (`SETTLE_AFTER_MS`). Tool phases are exempt from that timeout: a tool may legitimately
+run for minutes. This is also what keeps the row from sitting on `Waiting…` forever after a turn the
+host never closed.
+
 ## When the line does not appear
 
 Two defects were fixed on the way to 0.2.0, both about the line vanishing:
