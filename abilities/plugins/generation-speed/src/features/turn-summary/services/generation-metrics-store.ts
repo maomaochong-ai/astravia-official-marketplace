@@ -46,6 +46,9 @@ class GenerationMetricsStore {
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private detachFeed: (() => void) | null = null;
 	private feedSessionId: string | null = null;
+	/** 上一次 observe 的输入身份：同一份数组就是「什么都没变」。 */
+	private observedMessages: readonly ConversationMessage[] | null = null;
+	private observedActiveId: string | null = null;
 
 	subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -96,6 +99,12 @@ class GenerationMetricsStore {
 		active: { readonly id: string | null; readonly isStreaming: boolean },
 		messages: readonly ConversationMessage[],
 	): void => {
+		// 宿主的消息列表随每个 delta 重渲染，这里被调得非常密。数组引用没变、会话也没换时
+		// 什么都没变：直接返回，不做字符串拼接也不碰 reducer。
+		if (this.observedMessages === messages && this.observedActiveId === active.id) return;
+		this.observedMessages = messages;
+		this.observedActiveId = active.id;
+
 		if (active.id && this.state.sessionId === null) {
 			this.state.sessionId = active.id;
 			this.publish();

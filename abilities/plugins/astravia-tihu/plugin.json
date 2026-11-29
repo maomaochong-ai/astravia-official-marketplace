@@ -1,7 +1,7 @@
 {
   "id": "astravia-tihu",
   "name": "%name%",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -23,6 +23,6 @@
   ],
   "description": "%description%",
   "author": "Astravia",
-  "icon": "solar:bicycling-bold",
+  "icon": "assets/icon.svg",
   "defaultLocale": "en"
 }

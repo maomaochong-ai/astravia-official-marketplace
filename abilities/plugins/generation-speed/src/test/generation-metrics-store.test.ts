@@ -35,6 +35,22 @@ describe("generation metrics store", () => {
 		expect(snapshot.turn?.estimated).toBe(true);
 	});
 
+	// 宿主每个 delta 都会重渲染卡片，observe 会被调得非常密；同一份消息数组重复传入时
+	// 不能再做任何计算，也不能再发通知（否则每帧一次 setState，整棵卡片跟着抖）。
+	it("skips all work when the same message array is observed again", () => {
+		generationMetricsStore.observe(active, []);
+		const messages = reply(400);
+		generationMetricsStore.observe(active, messages);
+
+		const writes = vi.fn();
+		const stop = generationMetricsStore.subscribe(writes);
+		for (let i = 0; i < 20; i += 1) generationMetricsStore.observe(active, messages);
+		stop();
+
+		expect(writes).not.toHaveBeenCalled();
+		expect(generationMetricsStore.getSnapshot().turn?.outputTokens).toBe(100);
+	});
+
 	it("prefers the host session stream: real usage, real turn id, no estimate marker", () => {
 		// 用一个假的 window.astravia.session 模拟宿主 IPC。
 		let handler: ((event: unknown) => void) | null = null;
