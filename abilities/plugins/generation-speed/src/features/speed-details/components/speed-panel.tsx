@@ -121,8 +121,8 @@ export function SpeedPanel({
 				{/* 诊断行：把「宿主发了什么、我们收到了什么」摆在用户眼前，省得靠猜。 */}
 				<span className="truncate text-[11px] leading-4 text-muted-foreground/80">
 					{t("details.received", {
-						list: snapshot.received.length
-							? snapshot.received.map((entry) => `${entry.type}×${entry.count}`).join(" · ")
+						list: (snapshot.received ?? []).length
+							? (snapshot.received ?? []).map((entry) => `${entry.type}×${entry.count}`).join(" · ")
 							: "—",
 					})}
 				</span>

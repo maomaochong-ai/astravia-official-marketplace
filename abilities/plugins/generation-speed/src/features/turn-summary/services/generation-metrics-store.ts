@@ -109,7 +109,6 @@ class GenerationMetricsStore {
 			at: Date.now(),
 			messageId: reply?.id ?? null,
 			userMessageId: userMessage?.id ?? null,
-			streaming: active.isStreaming === true,
 			chars: reply?.text.length ?? 0,
 		});
 		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;

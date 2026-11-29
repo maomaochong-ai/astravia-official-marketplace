@@ -82,6 +82,8 @@ describe("generation metrics store", () => {
 	});
 
 	it("moves to the settled state instead of clearing the reading when the turn ends", () => {
+		// 第一次 observe 是打开会话时的基线；增长的那一次才算一轮开始。
+		generationMetricsStore.observe(active, reply(0));
 		generationMetricsStore.observe(active, reply(400));
 		generationMetricsStore.handle({ type: "turn-end", stopReason: "stop" });
 		const snapshot = generationMetricsStore.getSnapshot();

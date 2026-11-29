@@ -18,7 +18,7 @@
         "template": "chat-over-canvas",
         "canvas": "design",
         "user_prompt": "Outline the wordmark.",
-        "assistant_reply": "logo-outlined.svg written from the live text; original untouched."
+        "assistant_reply": "logo-outlined.svg written from the live text; original kept."
       }
     },
     {

@@ -111,6 +111,8 @@ export interface GenerationMetricsState {
 	lastActivityAt: number;
 	/** 收过的输入类型计数：详情面板底部列出来，用来分辨「宿主没发」与「我们没算」。 */
 	received: Record<string, number>;
+	/** 是否已见过这个会话的内容（用来区分「历史重建」与「新增长」）。 */
+	primed: boolean;
 }
 
 const GENERATING_PHASES: readonly GenerationPhase[] = ["text", "tool-args"];
@@ -152,6 +154,7 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		renderedMessageId: null,
 		userMessageId: null,
 		received: {},
+		primed: false,
 		lastActivityAt: now,
 		source: "none",
 	};
@@ -233,8 +236,6 @@ export type MetricsInput =
 			messageId: string | null;
 			/** 上一条用户消息的 id：它变了就是新的一轮，不靠事件也能分轮。 */
 			userMessageId: string | null;
-			/** 宿主此刻是否在流式输出。不在输出时的正文变化只是历史重建，不开新轮次。 */
-			streaming: boolean;
 			chars: number;
 	  };
 
@@ -366,10 +367,13 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.source === "delta" || state.source === "usage") return;
 			state.source = state.source === "none" ? "rendered" : state.source;
 
-			// 不在流式输出时，正文变化只是历史重建（打开会话、切回来、重载）：
-			// 只记快照，不开新轮次——否则空闲会话会永远挂一行「等待中」。
-			if (!input.streaming) {
-				state.userMessageId = input.userMessageId ?? state.userMessageId;
+			// 第一次看到这个会话的内容：只记基线。打开历史会话时正文已经存在，
+			// 那不是新一轮；只有随后真的变长才算——这样既不靠宿主的 turn 事件，
+			// 也不靠 `isStreaming` 标志（那个标志在部分会话形态下不会置位）。
+			if (!state.primed) {
+				state.primed = true;
+				// source 已在外层设好：这里只需记住基线。
+				state.userMessageId = input.userMessageId;
 				state.renderedMessageId = input.messageId;
 				state.renderedChars = input.chars;
 				return;

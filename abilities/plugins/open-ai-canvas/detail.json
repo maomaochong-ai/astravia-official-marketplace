@@ -16,8 +16,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "design",
-        "user_prompt": "List my canvas projects and create a new one for the product launch video.",
-        "assistant_reply": "I found 3 projects. Created project 'Product Launch Video'. You can now open it in the canvas to add nodes."
+        "user_prompt": "List my projects; create a launch-video one.",
+        "assistant_reply": "3 projects found. Created 'Launch Video' — open it to add nodes."
       }
     },
     {

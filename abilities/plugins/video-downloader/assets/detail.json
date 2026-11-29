@@ -17,7 +17,7 @@
       "showcase": {
         "template": "chat-thread",
         "user_prompt": "Download this in 1080p: b23.tv/Kq7dYh",
-        "assistant_reply": "4 renditions found; 1080p is 42.6 MB with split audio, merged by ffmpeg. Queued."
+        "assistant_reply": "4 renditions; 1080p is 42.6 MB, audio split, merged by ffmpeg."
       }
     },
     {

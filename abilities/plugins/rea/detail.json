@@ -5,7 +5,13 @@
       "type": "hero",
       "title": "Reverse engineer shipped software with evidence",
       "description": "REA gives the agent a structured toolset for investigating compiled or packaged applications. Every claim is backed by an Evidence record that lists the files, offsets, hashes, and limitations behind it.",
-      "badges": ["Native", "JavaScript / Electron", "Managed (.NET / JVM)", "Firmware", "Website traffic"]
+      "badges": [
+        "Native",
+        "JavaScript / Electron",
+        "Managed (.NET / JVM)",
+        "Firmware",
+        "Website traffic"
+      ]
     },
     {
       "type": "feature-grid",
@@ -36,8 +42,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Closed-source Electron app at /tmp/sample.app: what did 2.3 add over 2.2, and which IPC channels are new?",
-        "assistant_reply": "REA diffed IPC across both ASAR archives: 2.3 adds sync/v2, telemetry/v2."
+        "user_prompt": "What did 2.3 add? Which IPC channels are new?",
+        "assistant_reply": "REA diffed IPC across both ASARs: 2.3 adds sync/v2 + telemetry."
       }
     },
     {
@@ -74,9 +80,18 @@
     {
       "type": "links",
       "items": [
-        { "label": "REA project site", "href": "https://rea.tools/" },
-        { "label": "REA on GitHub", "href": "https://github.com/morluto/rea" },
-        { "label": "Guides and workflows", "href": "https://rea.tools/guides/" }
+        {
+          "label": "REA project site",
+          "href": "https://rea.tools/"
+        },
+        {
+          "label": "REA on GitHub",
+          "href": "https://github.com/morluto/rea"
+        },
+        {
+          "label": "Guides and workflows",
+          "href": "https://rea.tools/guides/"
+        }
       ]
     }
   ]

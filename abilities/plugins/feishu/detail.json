@@ -6,7 +6,11 @@
       "eyebrow": "Official CLI provider",
       "title": "Work with Feishu from a Astravia conversation",
       "description": "Give the agent the official lark-cli command surface for documents, messages, calendars, Base, tasks and other supported Feishu domains.",
-      "badges": ["Official lark-cli", "26 built-in skills", "Shell-native"]
+      "badges": [
+        "Official lark-cli",
+        "26 built-in skills",
+        "Shell-native"
+      ]
     },
     {
       "type": "callout",
@@ -17,8 +21,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Summarize the Feishu document I linked and turn the action items into tasks.",
-        "assistant_reply": "I’ll inspect the relevant official lark-cli skill, read the document through the CLI, then create the requested tasks and report what changed."
+        "user_prompt": "Summarize the Feishu doc I linked; make tasks.",
+        "assistant_reply": "Read the doc via the lark skill, then create the tasks."
       }
     },
     {

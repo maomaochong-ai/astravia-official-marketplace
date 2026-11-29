@@ -16,8 +16,8 @@
 			"type": "showcase",
 			"showcase": {
 				"template": "chat-thread",
-				"user_prompt": "Chapter 12 scored 68 — the funeral contradicts chapter 4. Sort it out, then keep going.",
-				"assistant_reply": "Blocked at 68, one must-fix: the funeral contradicts chapter 4 on who was in the room. Arbiter ruling: four people, chapter 4 stands, chapter 12 is rewritten around the fourth witness. Count stays at 11 of 40 until it passes."
+				"user_prompt": "Ch.12 scored 68; the funeral clashes with ch.4.",
+				"assistant_reply": "Held at 68: four in the room, ch.4 stands, ch.12 rewritten."
 			}
 		},
 		{
