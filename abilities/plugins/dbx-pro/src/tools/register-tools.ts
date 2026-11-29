@@ -17,11 +17,30 @@ import type { Disposable, PluginContext } from "@astravia-org/plugin-sdk";
 import { createDbxQueryFullTool } from "./dbx-query-full";
 import { createDbxChartCollectionTool } from "./dbx-chart-collection";
 import { createDbxExecuteWriteTool } from "./dbx-execute-write";
+import { ensureEngineStarted } from "../runtime";
+
+/**
+ * 工具执行前先确保引擎就绪。
+ *
+ * 引擎不再在激活期启动（那会在每次开 App 时就拉起一个本地服务进程），而是推迟到真正
+ * 需要它的地方：工作台面板挂载、或第一次工具调用。三个工具都过这个守卫，所以
+ * 「Agent 直接查库」这条路径不依赖用户先打开面板。
+ */
+function withEngine<R extends { handler: (...args: never[]) => unknown }>(registration: R, ctx: PluginContext): R {
+	const handler = registration.handler as (...args: unknown[]) => unknown;
+	return {
+		...registration,
+		handler: async (...args: unknown[]) => {
+			await ensureEngineStarted(ctx);
+			return handler(...args);
+		},
+	} as R;
+}
 
 export function registerTools(ctx: PluginContext): Disposable[] {
 	return [
-		ctx.agent.registerTool(createDbxQueryFullTool()),
-		ctx.agent.registerTool(createDbxExecuteWriteTool()),
-		ctx.agent.registerTool(createDbxChartCollectionTool()),
+		ctx.agent.registerTool(withEngine(createDbxQueryFullTool(), ctx) as never),
+		ctx.agent.registerTool(withEngine(createDbxExecuteWriteTool(), ctx) as never),
+		ctx.agent.registerTool(withEngine(createDbxChartCollectionTool(), ctx) as never),
 	];
 }

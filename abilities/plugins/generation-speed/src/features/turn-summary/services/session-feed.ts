@@ -157,6 +157,55 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 	}
 }
 
+interface HistoryEntry {
+	readonly type?: unknown;
+	readonly message?: {
+		readonly role?: unknown;
+		readonly model?: unknown;
+		readonly usage?: {
+			readonly input?: unknown;
+			readonly output?: unknown;
+			readonly cacheRead?: unknown;
+			readonly cacheWrite?: unknown;
+		};
+	};
+}
+
+/**
+ * 读回会话历史里最后一条助手消息的真实用量。
+ *
+ * 为什么需要：三条实时载体都只覆盖「卡片挂上以后的轮次」。重载插件、切回旧会话时，
+ * 上一轮的 token 构成就无从得知——上游宿主因为是会话级度量所以不丢，本仓用一次
+ * `getFullHistory` 读回来做对等实现。读失败一律当没有，不影响实时链路。
+ */
+export async function readLatestAssistantUsage(
+	sessionId: string,
+): Promise<{ input: number; output: number; cacheRead: number; cacheWrite: number; modelId: string | null } | null> {
+	const bridge = sessionBridge() as (SessionBridge & { getFullHistory?: (id: string) => Promise<unknown> }) | null;
+	if (!bridge?.getFullHistory) return null;
+	try {
+		const history = (await bridge.getFullHistory(sessionId)) as HistoryEntry[] | null;
+		if (!Array.isArray(history)) return null;
+		for (let index = history.length - 1; index >= 0; index -= 1) {
+			const message = history[index]?.message;
+			if (!message || message.role !== "assistant" || !message.usage) continue;
+			const input = asNumber(message.usage.input);
+			const output = asNumber(message.usage.output);
+			if (input === null || output === null) continue;
+			return {
+				input,
+				output,
+				cacheRead: asNumber(message.usage.cacheRead) ?? 0,
+				cacheWrite: asNumber(message.usage.cacheWrite) ?? 0,
+				modelId: asString(message.model),
+			};
+		}
+	} catch {
+		/* 读不到就当没有：实时链路仍在。 */
+	}
+	return null;
+}
+
 interface SessionBridge {
 	subscribe?: (sessionId: string, handler: (event: unknown) => void) => Promise<() => void>;
 }

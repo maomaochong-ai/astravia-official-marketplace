@@ -21,7 +21,7 @@ import arm64BinUrl from "../server/bin/dbx-mcp-darwin-arm64?url";
 import x64BinUrl from "../server/bin/dbx-mcp-darwin-x64?url";
 import winBinUrl from "../server/bin/dbx-mcp-win-x64.exe?url";
 import type { PlatformTag } from "./shared/platform";
-import { isRuntimeActive } from "./runtime-contract";
+import { getRuntimeContext, isRuntimeActive } from "./runtime-contract";
 
 const SERVICE_ID = "dbx-engine";
 
@@ -173,6 +173,17 @@ export function ensureEngineStarted(context: PluginContext): Promise<void> {
 		provisioning = undefined;
 	});
 	return provisioning;
+}
+
+/**
+ * 面板挂载时的按需启动：工作台 / 连接管理页打开才拉起引擎。
+ * 与 Agent 工具里的守卫共用同一个 in-flight Promise，重复调用不会多起一份。
+ */
+export function ensureEngineOnDemand(): void {
+	if (!isRuntimeActive()) return;
+	void ensureEngineStarted(getRuntimeContext() as PluginContext).catch(() => {
+		/* 面板自己有错误态：这里不再重复提示。 */
+	});
 }
 
 async function ensureEngineStartedOnce(context: PluginContext): Promise<void> {

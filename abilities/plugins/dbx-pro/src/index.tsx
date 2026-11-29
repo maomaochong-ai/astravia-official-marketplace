@@ -184,22 +184,9 @@ export default definePlugin({
 		// 注册 Agent 工具（数据库查询、表结构浏览、查询分析）
 		const toolDisposables = registerTools(ctx);
 
-		// 安装并启动引擎 runtime（安全处理异步操作）
-		const engineStartupPromise = ensureEngineStarted(ctx).catch((reason: unknown) => {
-			const isActivationError = reason instanceof Error && (
-				reason.message?.includes("no longer active") ||
-				reason.name === "AbortError"
-			);
-			if (!isActivationError && isRuntimeActive()) {
-				try {
-					ctx.ui.notify({
-						message: "dbx 引擎服务启动失败，查询功能暂不可用",
-						error: reason,
-						variant: "error",
-					});
-				} catch { /* 忽略通知失败 */ }
-			}
-		});
+		// 引擎不在激活期启动：那会在每次开 App 时就拉起本地服务进程。
+		// 需要它的两处各自按需启动：Agent 工具（tools/register-tools.ts 的执行前守卫）
+		// 与工作台 / 连接管理页（挂载 effect）。失败处理也随之搬到那两处。
 
 		return () => {
 			// 1. 首先标记运行时为失活状态（阻止新的异步操作）
@@ -208,8 +195,7 @@ export default definePlugin({
 			// 2. 取消正在进行的引擎启动
 			cancelEngineStartup();
 
-			// 3. 等待引擎启动完成（或被取消），避免竞态
-			engineStartupPromise.catch(() => { /* 忽略取消导致的错误 */ });
+			// 3. 按需启动没有需要等待的启动任务；取消标志已在上一步置位。
 
 			// 4. 清理 UI 资源（包裹 try-catch 防止失活后报错）
 			try { activityTab.dispose(); } catch { /* ignore */ }

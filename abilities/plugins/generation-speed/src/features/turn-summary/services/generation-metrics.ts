@@ -244,6 +244,16 @@ export type MetricsInput =
 			countExisting: boolean;
 			/** 宿主此刻是否在流式输出。流式期间不按空闲结算——正文可能只是被合并上报。 */
 			streaming: boolean;
+	  }
+	/** 从历史里读回的上一次真实用量：建一条已完成轮次，不冒充当前轮。 */
+	| {
+			type: "history-usage";
+			at: number;
+			input: number;
+			output: number;
+			cacheRead: number;
+			cacheWrite: number;
+			modelId: string | null;
 	  };
 
 /** 宿主不发轮次收尾时，正文/思考相静默这么久就算本轮结束。 */
@@ -375,6 +385,28 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 		case "turn-end":
 			finishTurn(state, input.stopReason);
 			return;
+
+		// ── 历史用量：重载 / 切回旧会话时把上一轮的真实用量读回来 ─────────
+		case "history-usage": {
+			// 已有正在进行的轮次或已拿到实时用量时不覆盖：实时永远优先。
+			if (state.turnStatus === "running" || state.realTurnOutput > 0 || state.callUsage !== null) return;
+			beginTurn(state, input.at);
+			state.source = "usage";
+			state.primed = true;
+			state.callUsage = {
+				input: input.input,
+				output: input.output,
+				cacheRead: input.cacheRead,
+				cacheWrite: input.cacheWrite,
+			};
+			state.realTurnOutput = input.output;
+			if (input.modelId) state.model = input.modelId;
+			// 已完成：速度与首字延迟不可知（null / —），但 token 构成是真实值。
+			state.phase = "idle";
+			state.turnStatus = "completed";
+			state.lastSampledAt = null;
+			return;
+		}
 
 		// ── 正文兜底：宿主一条事件都不给时，回复正文本身在长 ─────────────
 		case "rendered-reply": {

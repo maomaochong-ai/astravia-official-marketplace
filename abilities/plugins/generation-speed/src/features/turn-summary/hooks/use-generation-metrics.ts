@@ -20,6 +20,8 @@ export function useGenerationMetrics(): GenerationMetricsSnapshot {
 
 	useEffect(() => {
 		generationMetricsStore.attach(active.id);
+		// 重载 / 切回旧会话：把上一轮的真实用量读回来（对等实现：上游是会话级度量）。
+		generationMetricsStore.hydrate(active.id);
 	}, [active.id]);
 
 	useEffect(() => {

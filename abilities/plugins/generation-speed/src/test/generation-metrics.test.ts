@@ -365,6 +365,39 @@ describe("generation metrics from the host session stream", () => {
 		expect(snapshot.turn?.outputTokens).toBe(100);
 	});
 
+	// 重载 / 切回旧会话：历史里最后一轮的真实用量直接建一条已完成轮次，
+	// 且绝不覆盖正在进行的实时轮次。
+	it("hydrates real usage from history into a settled turn", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(
+			state,
+			{ type: "history-usage", at: 50, input: 2_000, output: 480, cacheRead: 1_500, cacheWrite: 0, modelId: "opus" },
+			50,
+		);
+
+		const snapshot = sampleGenerationMetrics(state, 50);
+		expect(snapshot.turn?.status).toBe("completed");
+		expect(snapshot.turn?.outputTokens).toBe(480);
+		expect(snapshot.turn?.estimated).toBe(false);
+		expect(snapshot.call?.usage).toEqual({ input: 2_000, output: 480, cacheRead: 1_500, cacheWrite: 0 });
+		expect(snapshot.call?.model?.id).toBe("opus");
+	});
+
+	it("never lets history override a live turn", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "turn-start" }, 10);
+		applyMetricsInput(state, { type: "message-updated", delta: "x".repeat(400) }, 20);
+		applyMetricsInput(
+			state,
+			{ type: "history-usage", at: 30, input: 9_999, output: 9_999, cacheRead: 0, cacheWrite: 0, modelId: "old" },
+			30,
+		);
+
+		expect(sampleGenerationMetrics(state, 30).turn?.outputTokens).toBe(100);
+	});
+
 	// 用户看到的现象：卡片一直停在「等待中…」。成因是正文兜底每次重渲染都上报一次，
 	// 若它也刷新「最近活动」，静默结算永远不触发。这条钉住：没增长就不算活跃。
 	it("settles a turn while the reply keeps being re-observed unchanged", () => {

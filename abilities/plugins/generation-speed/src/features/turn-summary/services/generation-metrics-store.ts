@@ -6,7 +6,7 @@ import {
 	type GenerationMetricsSnapshot,
 	type GenerationMetricsState,
 } from "./generation-metrics";
-import { subscribeSession } from "./session-feed";
+import { readLatestAssistantUsage, subscribeSession } from "./session-feed";
 
 /** 生成中每 250ms 采一次：与上游宿主的上报节奏一致，肉眼看到的是同一档平滑度。 */
 const SAMPLE_INTERVAL_MS = 250;
@@ -47,6 +47,7 @@ class GenerationMetricsStore {
 	private detachFeed: (() => void) | null = null;
 	private feedSessionId: string | null = null;
 	/** 上一次 observe 的输入签名：会话 + 条数 + 末条字数 + 是否流式。 */
+	private readonly hydrated = new Set<string>();
 	private observedSignature = "";
 	private observedActiveId: string | null = null;
 
@@ -58,6 +59,28 @@ class GenerationMetricsStore {
 	};
 
 	getSnapshot = (): GenerationMetricsSnapshot => this.snapshot;
+
+	/**
+	 * 把上一轮的真实用量补回来（重载 / 切回旧会话）。幂等：每个会话只读一次。
+	 * 读失败不影响任何实时链路。
+	 */
+	hydrate = (sessionId: string | null): void => {
+		if (!sessionId || this.hydrated.has(sessionId)) return;
+		this.hydrated.add(sessionId);
+		void readLatestAssistantUsage(sessionId).then((usage) => {
+			if (!usage || this.state.sessionId !== sessionId) return;
+			applyMetricsInput(this.state, {
+				type: "history-usage",
+				at: Date.now(),
+				input: usage.input,
+				output: usage.output,
+				cacheRead: usage.cacheRead,
+				cacheWrite: usage.cacheWrite,
+				modelId: usage.modelId,
+			});
+			this.publish();
+		});
+	};
 
 	/**
 	 * 接到宿主会话事件流上（真实用量）。换会话时自动换订阅；同一会话重复调用是幂等的。

@@ -28,7 +28,13 @@ import { useDetectedTheme } from "../../../shared/hooks/use-detected-theme";
 import { useElementWidth } from "../../../shared/hooks/use-element-width";
 import { applyPluginTheme } from "../../../shared/theme/plugin-theme";
 
+import { ensureEngineOnDemand } from "../../../runtime";
 export function DatabaseWorkspace(): JSX.Element {
+	// 引擎按需启动：工作台打开才拉起本地服务，而不是每次开 App 都起一个进程。
+	useEffect(() => {
+		ensureEngineOnDemand();
+	}, []);
+
 	return (
 		<WorkbenchProvider>
 			<DatabaseWorkspaceBody />

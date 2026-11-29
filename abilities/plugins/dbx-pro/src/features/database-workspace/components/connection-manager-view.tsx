@@ -12,6 +12,7 @@ import { useEffect, useState, type JSX } from "react";
 import { useDetectedTheme } from "../../../shared/hooks/use-detected-theme";
 import { engineHealth } from "../../../shared/services/engine-client";
 import { ConnectionEditorFlow } from "./connection-editor-flow";
+import { ensureEngineOnDemand } from "../../../runtime";
 
 type EngineState = "checking" | "running" | "unavailable";
 
@@ -19,6 +20,11 @@ export function ConnectionManagerView(): JSX.Element {
 	const theme = useDetectedTheme();
 	const [engineState, setEngineState] = useState<EngineState>("checking");
 	const [engineVersion, setEngineVersion] = useState<string | null>(null);
+
+	// 引擎按需启动：这个视图从侧边栏打开才拉起本地服务。
+	useEffect(() => {
+		ensureEngineOnDemand();
+	}, []);
 
 	// 引擎健康状态实时探测，不硬编码「运行中」。
 	useEffect(() => {

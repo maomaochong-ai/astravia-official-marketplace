@@ -25,6 +25,11 @@ export function clearRuntime() {
 	_ctx = null;
 }
 
+/** 供面板挂载时按需拉起引擎：组件不需要把 ctx 一层层传下去。 */
+export function getRuntimeContext(): any {
+	return requireCtx();
+}
+
 /**
  * 检查运行时是否仍然活跃。
  * 所有异步操作在执行前应该检查此状态，避免在插件失活后继续执行。
