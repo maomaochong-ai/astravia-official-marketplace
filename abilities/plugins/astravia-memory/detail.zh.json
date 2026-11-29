@@ -18,8 +18,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "docs",
-        "user_prompt": "记住:这个仓库我一直用 pnpm,从不用 npm。",
-        "assistant_reply": "已记为项目记忆:“这个仓库一直用 pnpm,从不用 npm。”之后在这里开的每个新对话都会带上它。你可以在“记忆”页面查看、编辑或置顶。"
+        "user_prompt": "记住:本仓库只用 pnpm。",
+        "assistant_reply": "已记为项目记忆,之后的新对话都会带上它。"
       }
     },
     {

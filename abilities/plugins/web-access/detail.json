@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Compare the current pricing of these three note-taking apps from their official pages.",
-        "assistant_reply": "I searched for each product's pricing page, then read all three. Two publish a monthly price; the third only lists an annual plan, so I am quoting it per year instead of converting it. Sources: app-one.com/pricing, app-two.com/plans, app-three.com/billing — the numbers are from today's pages, not from a cached snippet."
+        "user_prompt": "Compare pricing of these three note apps.",
+        "assistant_reply": "Read all three pages: two monthly, one only yearly."
       }
     },
     {

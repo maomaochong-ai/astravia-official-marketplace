@@ -39,8 +39,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "generic",
-        "user_prompt": "Compare Rust and Go for a new backend service.",
-        "assistant_reply": "Here is a side-by-side matrix scored across 12 dimensions, with a code comparison tab and a picker that weighs your own constraints. Open any row for the reasoning."
+        "user_prompt": "Rust or Go for a new backend?",
+        "assistant_reply": "A scored matrix, a code tab, and a picker you can weight."
       }
     },
     {

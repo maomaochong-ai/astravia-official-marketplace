@@ -6,8 +6,8 @@
 			"showcase": {
 				"template": "chat-over-canvas",
 				"canvas": "generic",
-				"user_prompt": "Start my local free-model server and add its models to the model list.",
-				"assistant_reply": "Server running, health check passed. Free models are synced into your model list — pick one and start chatting."
+				"user_prompt": "Start my local model server and add its models.",
+				"assistant_reply": "Server up, health check passed; free models added to your list."
 			}
 		},
 		{

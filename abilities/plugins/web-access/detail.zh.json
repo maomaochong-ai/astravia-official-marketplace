@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "从这三个笔记应用的官网比较它们当前的定价。",
-        "assistant_reply": "我先找到各自的价格页，然后三篇都读了。两家公布月付价格，第三家只有年付方案，所以我按年报价而不是替你换算成月。来源：app-one.com/pricing、app-two.com/plans、app-three.com/billing——数字取自今天的页面，不是缓存摘要。"
+        "user_prompt": "比较这三个笔记应用当前的定价。",
+        "assistant_reply": "三篇价格页都读了:两家月付,第三家只有年付,按年报价。"
       }
     },
     {

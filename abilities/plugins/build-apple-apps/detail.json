@@ -17,8 +17,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "code",
-        "user_prompt": "Run the app and check whether the Settings screen looks right in dark mode.",
-        "assistant_reply": "Built and installed on iPhone 17 Pro, switched to dark mode and deep-linked to Settings. The live screen is in the panel on the right; tap through it to try the flow yourself."
+        "user_prompt": "Run the app; check Settings in dark mode.",
+        "assistant_reply": "Built and installed on iPhone 17 Pro; dark mode, Settings open."
       }
     },
     {

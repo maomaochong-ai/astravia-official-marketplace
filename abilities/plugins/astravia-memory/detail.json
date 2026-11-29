@@ -18,8 +18,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "docs",
-        "user_prompt": "Remember that I always use pnpm in this repo, never npm.",
-        "assistant_reply": "Saved as a project memory: \"Always use pnpm in this repo, never npm.\" It will be there in every new conversation here. You can review, edit or pin it on the Memory page."
+        "user_prompt": "Remember: this repo uses pnpm, never npm.",
+        "assistant_reply": "Saved as a project memory — it rides along in every new chat."
       }
     },
     {
