@@ -18,17 +18,22 @@ counts, not estimates:
 
 | Reading | Source | Honesty |
 | --- | --- | --- |
-| Token breakdown (input / cache read / cache write / output) | `usage.update` | provider-reported, real |
-| Output tokens, turn total | sum of `usage.update.output` per call | real |
+| Token breakdown (input / cache read / cache write / output) | provider `usage`, taken from the first carrier that arrives: `usage.update`, the committed assistant `conversation.message.appended`, or the model stream's `done` | provider-reported, real |
+| Output tokens, turn total | sum of each call's `usage.output` | real |
 | Model calls | `model.request.started.modelCallIndex` | real turn identity |
 | First-token latency | turn start → first `thinking_delta` / `text_delta` | measured |
 | Generation time | sampled while the phase is generating | excludes tool time |
 | Live speed (last 2 s) | `text_delta` characters ÷ 4 in a rolling window | estimate, shown with `≈` |
 
-Two fallbacks keep the line alive where that IPC is unavailable: the plugin SDK's conversation events
-(phase and boundaries only) and, last, the growing reply text. Anything derived from an estimate is marked
-`estimated` and rendered with `≈`; the moment `usage.update` arrives the estimates are replaced by
-provider counts and the dialog stops showing the estimate note.
+Which carrier arrives depends on the host build and on the conversation shape: `usage.update` is a telemetry
+summary that some sessions never emit, while the committed assistant message and the `done` event are
+needed by the renderer itself, so they are always in the stream. All three are normalized into one
+`usage` input (`session-feed.ts`), so the breakdown fills in whichever one shows up first.
+
+Two further fallbacks keep the line alive where that IPC is unavailable at all: the plugin SDK's
+conversation events (phase and boundaries only) and, last, the growing reply text. Anything derived from
+an estimate is marked `estimated` and rendered with `≈`; the moment a real `usage` arrives the estimates
+are replaced and the dialog stops showing the estimate note.
 
 `src/features/turn-summary/services/session-feed.ts` normalizes the host events;
 `src/features/turn-summary/services/generation-metrics.ts` is the pure reducer, tested against event

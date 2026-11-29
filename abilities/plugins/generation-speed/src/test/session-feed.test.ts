@@ -96,4 +96,45 @@ describe("normalizeSessionEvent", () => {
 			expect(normalizeSessionEvent(raw)).toBeNull();
 		}
 	});
+
+	// 真实用量的另外两条通路：已提交的助手消息、以及模型流的 done。
+	// 两者都带 `message.usage = { input, output, cacheRead, cacheWrite, totalTokens, cost }`。
+	it("reads usage from a committed assistant message", () => {
+		const message = {
+			role: "assistant",
+			model: "deepseek-v4-flash",
+			usage: { input: 12_400, output: 3_100, cacheRead: 9_600, cacheWrite: 0, totalTokens: 15_500, cost: {} },
+		};
+		expect(normalizeSessionEvent({ ...base, type: "conversation.message.appended", turnId: "t", messageId: "m1", message })).toEqual({
+			type: "usage",
+			at: expect.any(Number),
+			input: 12_400,
+			output: 3_100,
+			cacheRead: 9_600,
+			cacheWrite: 0,
+			modelId: "deepseek-v4-flash",
+		});
+	});
+
+	it("reads usage from the assistant done event", () => {
+		const message = { role: "assistant", model: "m", usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 2 } };
+		expect(normalizeSessionEvent({ ...base, channel: "assistant", type: "done", message })).toMatchObject({
+			type: "usage",
+			input: 10,
+			output: 5,
+			cacheWrite: 2,
+			modelId: "m",
+		});
+	});
+
+	it("ignores messages that carry no usage (user, tool result, pending)", () => {
+		for (const message of [
+			{ role: "user", content: "hi" },
+			{ role: "toolResult", toolCallId: "t", usage: { input: 1, output: 1 } },
+			{ role: "assistant", usage: {} },
+			{ role: "assistant" },
+		]) {
+			expect(normalizeSessionEvent({ ...base, type: "conversation.message.appended", message })).toBeNull();
+		}
+	});
 });

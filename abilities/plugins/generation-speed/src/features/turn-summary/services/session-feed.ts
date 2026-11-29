@@ -52,6 +52,35 @@ function asString(value: unknown): string | null {
 	return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/**
+ * 从一条已提交的 AssistantMessage 里取用量。
+ *
+ * `messages` 与 `done` 事件都带完整的 message，而 `message.usage` 的字段是
+ * `{ input, output, cacheRead, cacheWrite, totalTokens, cost }`（见 `@astravia/ai` 的
+ * `Usage`）。只认 assistant：用户消息与工具结果消息没有 `usage`。
+ */
+function usageFromMessage(message: unknown, at: number): FeedEvent | null {
+	if (!message || typeof message !== "object") return null;
+	const candidate = message as {
+		readonly role?: unknown;
+		readonly model?: unknown;
+		readonly usage?: { readonly input?: unknown; readonly output?: unknown; readonly cacheRead?: unknown; readonly cacheWrite?: unknown };
+	};
+	if (candidate.role !== "assistant" || !candidate.usage) return null;
+	const input = asNumber(candidate.usage.input);
+	const output = asNumber(candidate.usage.output);
+	if (input === null || output === null) return null;
+	return {
+		type: "usage",
+		at,
+		input,
+		output,
+		cacheRead: asNumber(candidate.usage.cacheRead) ?? 0,
+		cacheWrite: asNumber(candidate.usage.cacheWrite) ?? 0,
+		modelId: asString(candidate.model),
+	};
+}
+
 /** 把一条宿主 SessionEvent 收窄成读数需要的那几种。未知事件一律忽略。 */
 export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent | null {
 	if (!raw || typeof raw !== "object") return null;
@@ -68,6 +97,7 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 	}
 
 	switch (type) {
+
 		case "model.request.started": {
 			const index = asNumber(event.modelCallIndex);
 			if (index === null) return null;
@@ -102,6 +132,15 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 				modelId: asString(event.model?.id) ?? null,
 			};
 		}
+		// 真实用量的第二条通路：每条已提交的助手消息自带 `usage`。
+		// `usage.update` 是按调用汇总的遥测，某些宿主/会话形态下不发；而这条消息
+		// 是渲染端重建历史必须的，一定会到，且一次调用一条。
+		case "conversation.message.appended":
+			return usageFromMessage((event as { message?: unknown }).message, at);
+
+		// 第三条：模型流自带的 done —— 它携带的就是那次调用的完整 AssistantMessage。
+		case "done":
+			return event.channel === "assistant" ? usageFromMessage((event as { message?: unknown }).message, at) : null;
 		case "tool.end": {
 			// 工具执行时间不进生成速度的分母；这里只用来把相位拨回「两次调用之间」。
 			return { type: "tool-end", at, durationMs: asNumber(event.durationMs) ?? 0 };
