@@ -277,17 +277,66 @@ describe("generation metrics from the host session stream", () => {
 		expect(snapshot.call).toBeNull();
 	});
 
-	it("falls back to the rendered reply when no event ever arrives", () => {
+	it("falls back to the rendered reply while the host streams, without any event", () => {
 		const snapshot = run(
 			[
-				[{ type: "rendered-reply", at: 100, messageId: "a1", chars: 0 }, 100],
-				[{ type: "rendered-reply", at: 400, messageId: "a1", chars: 400 }, 400],
-				[{ type: "rendered-reply", at: 700, messageId: "a1", chars: 800 }, 700],
+				[{ type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", streaming: true, chars: 0 }, 100],
+				[{ type: "rendered-reply", at: 400, messageId: "a1", userMessageId: "u1", streaming: true, chars: 400 }, 400],
+				[{ type: "rendered-reply", at: 700, messageId: "a1", userMessageId: "u1", streaming: true, chars: 800 }, 700],
 			],
 			700,
 		);
 		expect(snapshot.turn?.outputTokens).toBe(200);
 		expect(snapshot.turn?.status).toBe("running");
+	});
+
+	it("does not open a turn for an idle conversation, so the row stays hidden", () => {
+		const snapshot = run(
+			[[{ type: "rendered-reply", at: 100, messageId: "a0", userMessageId: "u1", streaming: false, chars: 900 }, 100]],
+			100,
+		);
+		expect(snapshot.turn).toBeNull();
+		expect(snapshot.call).toBeNull();
+	});
+
+	it("settles a turn the host never closes once the stream goes quiet", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(
+			state,
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", streaming: true, chars: 400 },
+			1_000,
+		);
+		expect(sampleGenerationMetrics(state, 1_200).turn?.status).toBe("running");
+		// 静默超过 SETTLE_AFTER_MS：没有 turn-end 也要收尾，否则界面永远停在「正在输出」。
+		expect(sampleGenerationMetrics(state, 4_000).turn?.status).toBe("completed");
+		expect(sampleGenerationMetrics(state, 4_000).phase).toBe("idle");
+	});
+
+	it("starts a new turn when the user sends another message, without any event", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(
+			state,
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", streaming: true, chars: 400 },
+			1_000,
+		);
+		applyMetricsInput(
+			state,
+			{ type: "rendered-reply", at: 2_000, messageId: "a1", userMessageId: "u1", streaming: true, chars: 800 },
+			2_000,
+		);
+		expect(sampleGenerationMetrics(state, 2_000).turn?.outputTokens).toBe(200);
+
+		// 用户发了下一条：即使宿主的轮次事件没来，也要从零开始。
+		applyMetricsInput(
+			state,
+			{ type: "rendered-reply", at: 9_000, messageId: "a2", userMessageId: "u2", streaming: true, chars: 40 },
+			9_000,
+		);
+		const next = sampleGenerationMetrics(state, 9_000);
+		expect(next.turn?.outputTokens).toBe(10);
+		expect(next.turn?.status).toBe("running");
 	});
 
 	it("ignores the rendered fallback once real usage or deltas exist", () => {
@@ -296,7 +345,7 @@ describe("generation metrics from the host session stream", () => {
 				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
 				[{ type: "call-started", at: 0, modelCallIndex: 0 }, 0],
 				[{ type: "text", at: 100, chars: 400 }, 100],
-				[{ type: "rendered-reply", at: 200, messageId: "a1", chars: 4_000 }, 200],
+				[{ type: "rendered-reply", at: 200, messageId: "a1", userMessageId: "u1", streaming: true, chars: 4_000 }, 200],
 			],
 			200,
 		);

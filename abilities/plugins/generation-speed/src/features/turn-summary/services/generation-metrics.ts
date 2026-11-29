@@ -103,7 +103,10 @@ export interface GenerationMetricsState {
 	/** 会话正文兜底：上一条观察到的助手消息与字数。 */
 	renderedChars: number;
 	renderedMessageId: string | null;
-	lastInput: MetricsInput["type"] | null;
+	/** 上一条看到的用户消息；它变了就是新的一轮。 */
+	userMessageId: string | null;
+	/** 最后一条输入的时刻：宿主不发轮次收尾时，靠它的静默判定本轮已结束。 */
+	lastActivityAt: number;
 }
 
 const GENERATING_PHASES: readonly GenerationPhase[] = ["text", "tool-args"];
@@ -143,7 +146,8 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		sampledAt: now,
 		renderedChars: 0,
 		renderedMessageId: null,
-		lastInput: null,
+		userMessageId: null,
+		lastActivityAt: now,
 		source: "none",
 	};
 }
@@ -210,7 +214,7 @@ function finishTurn(state: GenerationMetricsState, stopReason: string): void {
 				: "completed";
 	state.phase = "idle";
 	// 结算速度要用到结束时刻，所以调用结束时间在这里补上（已结算的不覆盖）。
-	if (state.callEndedAt === null) state.callEndedAt = state.lastSampledAt ?? state.callStartedAt;
+	if (state.callEndedAt === null) state.callEndedAt = state.sampledAt ?? state.callStartedAt;
 	state.lastSampledAt = null;
 }
 
@@ -218,14 +222,27 @@ function finishTurn(state: GenerationMetricsState, stopReason: string): void {
 export type MetricsInput =
 	| ConversationEvent
 	| FeedEvent
-	| { type: "rendered-reply"; at: number; messageId: string | null; chars: number };
+	| {
+			type: "rendered-reply";
+			at: number;
+			messageId: string | null;
+			/** 上一条用户消息的 id：它变了就是新的一轮，不靠事件也能分轮。 */
+			userMessageId: string | null;
+			/** 宿主此刻是否在流式输出。不在输出时的正文变化只是历史重建，不开新轮次。 */
+			streaming: boolean;
+			chars: number;
+	  };
+
+/** 宿主不发轮次收尾时，静默这么久就算本轮结束（工具执行相位不计）。 */
+export const SETTLE_AFTER_MS = 2_000;
 
 /**
  * 应用一条输入。SDK 事件（`ConversationEvent`）、宿主会话事件（`FeedEvent`）与正文兜底
  * 都走这里：三条来源可能同时到达，重复的部分靠「已结算就不覆盖」压住。
  */
 export function applyMetricsInput(state: GenerationMetricsState, input: MetricsInput, now = Date.now()): void {
-	state.lastInput = input.type;
+	// 静默判定用的是本地时钟（采样侧也是它）：事件里带的是宿主时钟，两者相减会误判。
+	state.lastActivityAt = now;
 
 	switch (input.type) {
 		case "conversation-changed": {
@@ -342,12 +359,34 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			// 只有「还没有更好来源」时才用正文估算：delta 或真实用量一到就不再采信。
 			if (state.source === "delta" || state.source === "usage") return;
 			state.source = state.source === "none" ? "rendered" : state.source;
-			ensureTurn(state, input.at);
-			if (input.messageId === state.renderedMessageId && input.chars <= state.renderedChars) return;
-			const grew = input.messageId === state.renderedMessageId ? input.chars - state.renderedChars : input.chars;
+
+			// 不在流式输出时，正文变化只是历史重建（打开会话、切回来、重载）：
+			// 只记快照，不开新轮次——否则空闲会话会永远挂一行「等待中」。
+			if (!input.streaming) {
+				state.userMessageId = input.userMessageId ?? state.userMessageId;
+				state.renderedMessageId = input.messageId;
+				state.renderedChars = input.chars;
+				return;
+			}
+
+			// 换了一条用户消息 = 新的一轮；回复换成另一条 = 上一次已经结束。
+			// 这两种情况都靠正文本身就能判定，不需要宿主的轮次事件。
+			const newUserTurn = input.userMessageId !== null && input.userMessageId !== state.userMessageId;
+			const newReply = input.messageId !== null && input.messageId !== state.renderedMessageId;
+			const grew = newReply ? input.chars : input.chars - state.renderedChars;
+			state.userMessageId = input.userMessageId ?? state.userMessageId;
+
+			// 没有新内容：只有「用户刚发了新问题」才开一轮（还在等首字），
+			// 否则不开——不然上一轮已经结算的读数会被一次重渲染重新拉回「等待中」。
+			if (grew <= 0) {
+				if (newUserTurn) beginTurn(state, input.at);
+				return;
+			}
+
 			state.renderedMessageId = input.messageId;
 			state.renderedChars = input.chars;
-			if (grew <= 0) return;
+			if (newUserTurn || (newReply && state.turnStatus !== "running")) beginTurn(state, input.at);
+			else ensureTurn(state, input.at);
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
@@ -367,6 +406,17 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
  * 「生成阶段的采样时长之和」，工具执行与等首字都不计入。
  */
 export function sampleGenerationMetrics(state: GenerationMetricsState, now = Date.now()): GenerationMetricsSnapshot {
+	// 宿主不发轮次收尾的活：停手两秒后，本轮自己结算。
+	// 工具相（between-calls / tool-args）不算：一次工具可能跑很久，那是在干活。
+	if (
+		state.turnStatus === "running" &&
+		state.phase !== "between-calls" &&
+		state.phase !== "tool-args" &&
+		now - state.lastActivityAt > SETTLE_AFTER_MS
+	) {
+		finishTurn(state, "stop");
+	}
+
 	if (state.lastSampledAt !== null && isGenerating(state.phase)) {
 		state.generatingMs += Math.max(0, now - state.lastSampledAt);
 	}

@@ -20,6 +20,15 @@ function lastAssistantMessage(messages: readonly ConversationMessage[]): { id: s
 	return null;
 }
 
+/** 会话里最后一条用户消息；它变了就是新的一轮。 */
+function lastUserMessage(messages: readonly ConversationMessage[]): { id: string } | null {
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
+		if (message?.role === "user") return { id: message.id };
+	}
+	return null;
+}
+
 /**
  * 生成读数。三条来源都收在这里（顺序即可靠性，见 `session-feed.ts` 与 `generation-metrics.ts`）：
  *
@@ -93,11 +102,14 @@ class GenerationMetricsStore {
 		}
 
 		const reply = lastAssistantMessage(messages);
+		const userMessage = lastUserMessage(messages);
 		const before = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
 		applyMetricsInput(this.state, {
 			type: "rendered-reply",
 			at: Date.now(),
 			messageId: reply?.id ?? null,
+			userMessageId: userMessage?.id ?? null,
+			streaming: active.isStreaming === true,
 			chars: reply?.text.length ?? 0,
 		});
 		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;

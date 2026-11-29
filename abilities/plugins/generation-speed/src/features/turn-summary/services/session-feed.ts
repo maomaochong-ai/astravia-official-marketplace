@@ -128,10 +128,6 @@ function sessionBridge(): SessionBridge | null {
 	return astravia?.session ?? null;
 }
 
-/** 宿主是否提供会话事件流。 */
-export function sessionFeedAvailable(): boolean {
-	return typeof sessionBridge()?.subscribe === "function";
-}
 
 /**
  * 订阅一个会话。返回 dispose；宿主没有这条 IPC 时返回 null（调用方回退）。

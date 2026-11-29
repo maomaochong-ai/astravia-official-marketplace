@@ -2212,8 +2212,8 @@
       "type": "plugin",
       "slug": "generation-speed",
       "name": "Reply Enhancement",
-      "description": "A heads-up line under the latest reply: estimated generation speed in tok/s and the pages this turn read, with a details panel for first-token latency, the speed trend and copyable sources.",
-      "version": "0.2.1",
+      "description": "A heads-up line under the latest reply: generation speed in tok/s, the token counts the provider reported and the pages this turn read, with a details panel for first-token latency, the speed trend and copyable sources.",
+      "version": "0.2.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2237,7 +2237,7 @@
         "i18n": {
           "zh": {
             "name": "回复增强",
-            "description": "最新一轮回复下方的一行：估算的生成速度（tok/s）与本轮读过的网页。点开可看首字延迟与速度走势，也能把来源整份复制走。",
+            "description": "最新一轮回复下方的一行：生成速度（tok/s）、服务商上报的 token 用量与本轮读过的网页。点开可看首字延迟与速度走势，也能把来源整份复制走。",
             "tags": [
               "速度",
               "tok/s",
