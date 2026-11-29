@@ -5,18 +5,19 @@ import type {
 } from "../domain/generation-metrics";
 
 /**
- * 测试用快照。字段刻意与推导层一致：本插件不消费宿主上报（那套 API 在当前宿主不存在），
- * 所以 fixture 也不该带 `startedAt` / `modelCallIndex` 这类只有宿主才知道的字段。
+ * 测试用快照。字段与推导层一致：`usage` 为 null 表示「宿主没上报真实用量」，
+ * 此时 `estimated` 必须为 true，界面才会带 `≈`。
  */
 export function makeCall(overrides: Partial<GenerationCallMetrics> = {}): GenerationCallMetrics {
 	return {
+		modelCallIndex: 0,
 		status: "completed",
 		tokensPerSecond: 120,
 		recentTokensPerSecond: null,
 		estimated: false,
 		timeToFirstTokenMs: 400,
 		outputTokens: 480,
-		usage: null,
+		usage: { input: 2000, output: 480, cacheRead: 1500, cacheWrite: 0 },
 		model: { id: "claude-opus-5-5" },
 		...overrides,
 	};

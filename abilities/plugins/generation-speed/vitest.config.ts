@@ -8,10 +8,14 @@ export default defineConfig({
 		include: ["src/test/**/*.test.ts", "src/test/**/*.test.tsx"],
 		environmentOptions: {
 			happyDom: {
-				// 组件里的 CSS 导入在测试环境会被当成 <link> 去请求；本机没有 dev server，
-				// 那次失败会以 unhandled rejection 的形式把整轮退出码改成 1（测试全绿却红）。
-				disableCSSFileLoading: true,
-				disableJavaScriptFileLoading: true,
+				// 组件间接 import 的 CSS 在 happy-dom 里会被当成 <link> 去请求；本机没有 dev
+				// server，那个失败会以 unhandled rejection 把整轮退出码改成 1（测试全绿却红）。
+				// happy-dom 的开关在 `settings` 下，不是顶层。
+				settings: {
+					disableCSSFileLoading: true,
+					disableJavaScriptFileLoading: true,
+					fetch: { disableSameOriginPolicy: true },
+				},
 			},
 		},
 	},

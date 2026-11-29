@@ -1,24 +1,22 @@
 import type { ConversationEvent } from "@astravia-org/plugin-sdk";
+import type { FeedEvent } from "./session-feed";
 
 /**
- * 生成速度的读数，全部由插件自己从会话事件里推导。
+ * 生成读数。
  *
- * 上游那版直接读宿主的 `useGenerationMetrics()`：宿主在生成中每 250ms 推一次
- * `recentTokensPerSecond`，结束时给出真实 token 数与缓存命中。本仓对应的宿主（0.5.6x / 0.6.x）
- * **没有**这套上报——`GenerationMetricsSnapshot` 在 SDK 0.3.13 与安装包 0.6.29 里都不存在。
- * 所以这里改成可观测等价物：
+ * 数据来源按可靠性排序（见 `session-feed.ts`）：
+ *   1. 宿主的会话事件流：`usage.update` 给真实 input/output/cacheRead/cacheWrite，
+ *      `model.request.started` 给 turnId 与 modelCallIndex，`conversation.turn.*` 给轮次边界——
+ *      这一条和上游 Vetta 的宿主侧度量是同一批数字；
+ *   2. 插件 SDK 的会话事件：只有 delta / 工具 / 轮次，没有 token；
+ *   3. 会话正文长度：宿主一条事件都不给时的最后兜底。
  *
- *   · 速度、token 数：由 `message-updated` 的 delta 按「约 4 个字符 = 1 token」折算；
- *   · 首字延迟、生成耗时、调用次数：由 turn-start / 首个 delta / tool-call-* 的时间戳推导；
- *   · 真实 token 构成：拿不到，`usage` 恒为 null，UI 相应位置写明「宿主不返回」。
- *
- * 推定出来的量一律带 `estimated: true`，界面上以 `≈` 呈现。这条边界不许偷偷抹平：
- * 编一个看起来精确的 token 数，比不显示更糟。
+ * 有真实用量就用真实用量（`estimated: false`，界面不带 `≈`）；没有就按「约 4 字符 = 1 token」
+ * 估算并明确标 `≈`。这条边界不许抹平：编一个看起来精确的 token 数比不显示更糟。
  */
 
 export type GenerationPhase = "idle" | "waiting" | "thinking" | "text" | "tool-args" | "between-calls";
 
-/** 一次调用（一次模型请求）的用量构成。当前宿主不返回，保留类型以便宿主补齐后直接接上。 */
 export interface GenerationTokenUsage {
 	input: number;
 	cacheRead: number;
@@ -27,13 +25,16 @@ export interface GenerationTokenUsage {
 }
 
 export interface GenerationCallMetrics {
+	/** 这一次模型调用属于第几次（宿主 `model.request.started.modelCallIndex`）。 */
+	modelCallIndex: number | null;
 	status: "streaming" | "completed" | "cancelled" | "failed";
 	tokensPerSecond: number | null;
 	recentTokensPerSecond: number | null;
-	/** 读数是否为估算（本实现恒为 true）。 */
+	/** 读数是否为估算（拿到 `usage.update` 之后为 false）。 */
 	estimated: boolean;
 	timeToFirstTokenMs: number | null;
 	outputTokens: number | null;
+	/** 真实用量；宿主没有上报时为 null。 */
 	usage: GenerationTokenUsage | null;
 	model: { id: string } | null;
 }
@@ -59,9 +60,9 @@ export interface GenerationMetricsSnapshot {
 	turn: GenerationTurnMetrics | null;
 }
 
-/** 实时窗口：宿主统计的是「最近 2 秒」。 */
+/** 实时窗口：上游宿主统计的是「最近 2 秒」。 */
 export const RECENT_WINDOW_MS = 2_000;
-/** 流式文本的 token 折算系数。 */
+/** 流式文本的 token 折算系数（只在没有真实用量时使用）。 */
 export const CHARS_PER_TOKEN = 4;
 
 interface Sample {
@@ -82,26 +83,40 @@ export interface GenerationMetricsState {
 	/** 上一次采样时刻：用于把两帧之间的时长记到生成时间里。 */
 	lastSampledAt: number | null;
 	modelCalls: number;
-	turnTokens: number;
-	callStartedAt: number | null;
-	callFirstTokenAt: number | null;
+	/** 本次调用里由 delta 估算出的 token。 */
 	callTokens: number;
+	/** 本轮里由 delta 估算出的 token。 */
+	turnTokens: number;
+	/** 这一轮的数字来自哪条来源：决定估算值要不要被真实用量接管。 */
+	source: "none" | "rendered" | "delta" | "usage";
+	callStartedAt: number | null;
+	callEndedAt: number | null;
+	callFirstTokenAt: number | null;
+	/** 本次调用的真实用量（`usage.update`）。 */
+	callUsage: GenerationTokenUsage | null;
+	/** 本轮真实输出 token 之和（每次调用结算一次）。 */
+	realTurnOutput: number;
+	modelCallIndex: number | null;
 	/** 最近 2 秒内的 delta 采样。 */
 	recent: Sample[];
 	pendingChars: number;
 	sampledAt: number;
+	/** 会话正文兜底：上一条观察到的助手消息与字数。 */
+	renderedChars: number;
+	renderedMessageId: string | null;
+	lastInput: MetricsInput["type"] | null;
 }
 
 const GENERATING_PHASES: readonly GenerationPhase[] = ["text", "tool-args"];
+
+function isGenerating(phase: GenerationPhase): boolean {
+	return GENERATING_PHASES.includes(phase);
+}
 
 function callStatus(state: GenerationMetricsState, streaming: boolean): GenerationCallMetrics["status"] {
 	if (streaming) return "streaming";
 	if (state.turnStatus === "cancelled" || state.turnStatus === "failed") return state.turnStatus;
 	return "completed";
-}
-
-function isGenerating(phase: GenerationPhase): boolean {
-	return GENERATING_PHASES.includes(phase);
 }
 
 export function createGenerationMetricsState(now = Date.now()): GenerationMetricsState {
@@ -116,39 +131,51 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		generatingMs: 0,
 		lastSampledAt: null,
 		modelCalls: 0,
+		callTokens: 0,
 		turnTokens: 0,
 		callStartedAt: null,
+		callEndedAt: null,
 		callFirstTokenAt: null,
-		callTokens: 0,
+		callUsage: null,
+		realTurnOutput: 0,
+		modelCallIndex: null,
 		recent: [],
 		pendingChars: 0,
 		sampledAt: now,
+		renderedChars: 0,
+		renderedMessageId: null,
+		lastInput: null,
+		source: "none",
 	};
 }
 
 /** 把一帧里积攒的字符折成 token（可带小数，出读时再取整）。 */
-function drainTokens(state: GenerationMetricsState, now: number, chars: number): number {
-	if (chars <= 0) return 0;
+function drainTokens(state: GenerationMetricsState, now: number, chars: number): void {
+	if (chars <= 0) return;
 	state.pendingChars += chars;
 	const tokens = state.pendingChars / CHARS_PER_TOKEN;
-	if (tokens <= 0) return 0;
+	if (tokens <= 0) return;
 	state.pendingChars = 0;
 	state.turnTokens += tokens;
 	state.callTokens += tokens;
 	state.recent.push({ at: now, tokens });
-	return tokens;
 }
 
 /**
- * 没有 `turn-start` 时也要能开一轮：只在尚未进行时补开。
- * 已在进行中就不重置——否则每帧 delta 都会把本轮累计清零。
+ * 从「正文估算」切到「delta」：把按整段正文算过的量丢掉，否则两套估算会叠加。
  */
-function ensureTurn(state: GenerationMetricsState, now: number): void {
-	if (state.turnStatus === "running") return;
-	beginTurn(state, now);
+function adoptDeltas(state: GenerationMetricsState): void {
+	if (state.source === "delta" || state.source === "usage") return;
+	state.turnTokens = 0;
+	state.callTokens = 0;
+	state.recent = [];
+	state.pendingChars = 0;
+	state.source = "delta";
 }
-function beginTurn(state: GenerationMetricsState, now: number): void {
-	state.turnId = `turn-${now}`;
+
+/** 一轮开始时把上一轮的量清零，会话身份保留。 */
+function beginTurn(state: GenerationMetricsState, now: number, turnId?: string): void {
+	state.turnId = turnId ?? `turn-${now}`;
 	state.turnStatus = "running";
 	state.turnStartedAt = now;
 	state.firstTokenAt = null;
@@ -156,12 +183,23 @@ function beginTurn(state: GenerationMetricsState, now: number): void {
 	state.lastSampledAt = now;
 	state.modelCalls = 1;
 	state.turnTokens = 0;
-	state.callStartedAt = null;
-	state.callFirstTokenAt = null;
+	state.source = "none";
+	state.realTurnOutput = 0;
 	state.callTokens = 0;
+	state.callUsage = null;
+	state.callStartedAt = null;
+	state.callEndedAt = null;
+	state.callFirstTokenAt = null;
+	state.modelCallIndex = null;
 	state.recent = [];
 	state.pendingChars = 0;
 	state.phase = "waiting";
+}
+
+/** 没有 `turn-start` 时也要能开一轮：只在尚未进行时补开。 */
+function ensureTurn(state: GenerationMetricsState, now: number): void {
+	if (state.turnStatus === "running") return;
+	beginTurn(state, now);
 }
 
 function finishTurn(state: GenerationMetricsState, stopReason: string): void {
@@ -172,44 +210,111 @@ function finishTurn(state: GenerationMetricsState, stopReason: string): void {
 				? "failed"
 				: "completed";
 	state.phase = "idle";
-	state.callStartedAt = null;
+	// 结算速度要用到结束时刻，所以调用结束时间在这里补上（已结算的不覆盖）。
+	if (state.callEndedAt === null) state.callEndedAt = state.lastSampledAt ?? state.callStartedAt;
 	state.lastSampledAt = null;
 }
 
+/** 插件 SDK 事件与宿主会话事件流，两个来源归一成同一个 reducer 输入。 */
+export type MetricsInput =
+	| ConversationEvent
+	| FeedEvent
+	| { type: "rendered-reply"; at: number; messageId: string | null; chars: number };
+
 /**
- * 应用一个会话事件。纯函数式地改传入的 state（store 持有唯一实例）。
- * 未知事件原样忽略：宿主加事件不应该让读数炸掉。
+ * 应用一条输入。SDK 事件（`ConversationEvent`）、宿主会话事件（`FeedEvent`）与正文兜底
+ * 都走这里：三条来源可能同时到达，重复的部分靠「已结算就不覆盖」压住。
  */
-export function applyGenerationEvent(state: GenerationMetricsState, event: ConversationEvent, now = Date.now()): void {
-	switch (event.type) {
+export function applyMetricsInput(state: GenerationMetricsState, input: MetricsInput, now = Date.now()): void {
+	state.lastInput = input.type;
+
+	switch (input.type) {
 		case "conversation-changed": {
-			const nextId = event.conversation.id;
+			const nextId = input.conversation.id;
 			if (nextId !== state.sessionId) {
 				// 换会话：上一轮的量不属于这里，整段丢掉。
-				Object.assign(state, createGenerationMetricsState(now), { sessionId: nextId, model: event.conversation.model });
+				Object.assign(state, createGenerationMetricsState(now), {
+					sessionId: nextId,
+					model: input.conversation.model,
+				});
 				return;
 			}
-			state.model = event.conversation.model;
+			state.model = input.conversation.model ?? state.model;
 			return;
 		}
+
+		// ── 宿主会话事件流 ───────────────────────────────────────────────
+		case "turn-started":
+			beginTurn(state, input.at, input.turnId);
+			state.sampledAt = input.at;
+			return;
+		case "call-started":
+			ensureTurn(state, input.at);
+			state.modelCalls = Math.max(state.modelCalls, input.modelCallIndex + 1);
+			state.modelCallIndex = input.modelCallIndex;
+			state.callStartedAt = input.at;
+			state.callEndedAt = null;
+			state.callFirstTokenAt = null;
+			state.callTokens = 0;
+			state.callUsage = null;
+			state.phase = "waiting";
+			state.lastSampledAt = input.at;
+			return;
+		case "usage": {
+			ensureTurn(state, input.at);
+			state.source = "usage";
+			if (state.callStartedAt === null) state.callStartedAt = input.at;
+			state.callUsage = {
+				input: input.input,
+				output: input.output,
+				cacheRead: input.cacheRead,
+				cacheWrite: input.cacheWrite,
+			};
+			state.realTurnOutput += input.output;
+			state.callEndedAt = input.at;
+			if (input.modelId) state.model = input.modelId;
+			// 真实用量到手：估算值不再参与结算展示。
+			state.callTokens = 0;
+			state.phase = isGenerating(state.phase) ? "between-calls" : state.phase;
+			return;
+		}
+		case "text": {
+			ensureTurn(state, input.at);
+			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
+			if (state.callStartedAt === null) state.callStartedAt = input.at;
+			state.phase = "text";
+			adoptDeltas(state);
+			drainTokens(state, input.at, input.chars);
+			return;
+		}
+		case "thinking":
+			ensureTurn(state, input.at);
+			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
+			if (state.callStartedAt === null) state.callStartedAt = input.at;
+			state.phase = "thinking";
+			return;
+		case "tool-end":
+			ensureTurn(state, input.at);
+			state.phase = "between-calls";
+			return;
+		case "turn-ended":
+			finishTurn(state, input.stopReason);
+			return;
+
+		// ── 插件 SDK 事件（无 usage，仅相位与边界） ──────────────────────
 		case "turn-start":
 			beginTurn(state, now);
 			return;
 		case "message-updated": {
-			// 不把 `turn-start` 当必需前提：宿主不一定把它送到插件（老构建的 session.lifecycle
-			// 映射、或插件在轮次中途才挂上）。第一帧 delta 就开一轮，否则卡片会因为「少一个
-			// 事件」永远空着——这正是 0.1.0 装上却不出字的原因。
 			ensureTurn(state, now);
-			if (state.turnStatus !== "running") return;
-			// 第一个 delta 到手：记首字时间，并把它算作这次调用的开始。
 			if (state.firstTokenAt === null) state.firstTokenAt = now;
 			if (state.callStartedAt === null) {
 				state.callStartedAt = now;
 				state.callFirstTokenAt = now;
-				state.callTokens = 0;
 			}
 			state.phase = "text";
-			drainTokens(state, now, event.delta.length);
+			adoptDeltas(state);
+			drainTokens(state, now, input.delta.length);
 			return;
 		}
 		case "tool-call-args": {
@@ -221,21 +326,36 @@ export function applyGenerationEvent(state: GenerationMetricsState, event: Conve
 		case "tool-call-start": {
 			ensureTurn(state, now);
 			state.phase = "between-calls";
-			// 工具跑完还会有一次模型请求：本次调用到此为止。
-			state.callStartedAt = null;
-			state.callFirstTokenAt = null;
+			state.callEndedAt = now;
 			return;
 		}
 		case "tool-call-end": {
 			ensureTurn(state, now);
 			state.phase = "between-calls";
-			// 下一次 delta 到来即视为新的一次调用。
-			state.modelCalls += 1;
 			return;
 		}
 		case "turn-end":
-			finishTurn(state, event.stopReason);
+			finishTurn(state, input.stopReason);
 			return;
+
+		// ── 正文兜底：宿主一条事件都不给时，回复正文本身在长 ─────────────
+		case "rendered-reply": {
+			// 只有「还没有更好来源」时才用正文估算：delta 或真实用量一到就不再采信。
+			if (state.source === "delta" || state.source === "usage") return;
+			state.source = state.source === "none" ? "rendered" : state.source;
+			ensureTurn(state, input.at);
+			if (input.messageId === state.renderedMessageId && input.chars <= state.renderedChars) return;
+			const grew = input.messageId === state.renderedMessageId ? input.chars - state.renderedChars : input.chars;
+			state.renderedMessageId = input.messageId;
+			state.renderedChars = input.chars;
+			if (grew <= 0) return;
+			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
+			if (state.callStartedAt === null) state.callStartedAt = input.at;
+			state.phase = "text";
+			drainTokens(state, input.at, grew);
+			return;
+		}
+
 		default:
 			return;
 	}
@@ -260,24 +380,31 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 	const streaming = state.turnStatus === "running" && isGenerating(state.phase);
 	const recentTokensPerSecond = streaming ? recentTokens / (RECENT_WINDOW_MS / 1000) : null;
 
-	const callWindowMs = state.callStartedAt === null ? 0 : Math.max(now - state.callStartedAt, 1);
-	const callTokensPerSecond = state.callStartedAt === null ? null : state.callTokens / (callWindowMs / 1000);
-	const turnTokensPerSecond =
-		state.generatingMs > 0 && state.turnTokens > 0 ? state.turnTokens / (state.generatingMs / 1000) : null;
+	const hasCall = state.callStartedAt !== null || state.callTokens > 0 || state.callUsage !== null;
+	const measuredCallMs =
+		state.callStartedAt === null ? 0 : Math.max((state.callEndedAt ?? now) - state.callStartedAt, 1);
+	const callOutput = state.callUsage?.output ?? Math.round(state.callTokens);
+	const callTokensPerSecond =
+		state.callStartedAt === null || callOutput <= 0 ? null : callOutput / (measuredCallMs / 1000);
 
-	const hasCall = state.callStartedAt !== null || state.callTokens > 0;
+	const turnOutput = state.realTurnOutput > 0 ? state.realTurnOutput : Math.round(state.turnTokens);
+	const turnTokensPerSecond =
+		turnOutput > 0 && state.generatingMs > 0 ? turnOutput / (state.generatingMs / 1000) : null;
+
 	const call: GenerationCallMetrics | null = hasCall
 		? {
+				modelCallIndex: state.modelCallIndex,
 				status: callStatus(state, streaming),
 				tokensPerSecond: finalizeSpeed(callTokensPerSecond),
 				recentTokensPerSecond: finalizeSpeed(recentTokensPerSecond),
-				estimated: true,
+				// 有真实用量就不再是估算值。
+				estimated: state.callUsage === null,
 				timeToFirstTokenMs:
 					state.turnStartedAt !== null && state.firstTokenAt !== null
 						? Math.max(0, state.firstTokenAt - state.turnStartedAt)
 						: null,
-				outputTokens: Math.round(state.callTokens) || null,
-				usage: null,
+				outputTokens: callOutput > 0 ? callOutput : null,
+				usage: state.callUsage,
 				model: state.model ? { id: state.model } : null,
 			}
 		: null;
@@ -287,8 +414,8 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				turnId: state.turnId,
 				status: state.turnStatus ?? "completed",
 				tokensPerSecond: finalizeSpeed(turnTokensPerSecond),
-				estimated: true,
-				outputTokens: Math.round(state.turnTokens) || null,
+				estimated: state.realTurnOutput === 0,
+				outputTokens: turnOutput > 0 ? turnOutput : null,
 				generationMs: state.generatingMs > 0 ? Math.round(state.generatingMs) : null,
 				modelCalls: state.modelCalls,
 			}

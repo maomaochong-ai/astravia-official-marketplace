@@ -25,6 +25,17 @@ export function SpeedPanel({
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
+	const running = turn?.status === "running";
+
+	// 轮次在跑但还没有调用（思考/等首字）：显示状态，不显示「没有生成记录」。
+	if (running && !call) {
+		return (
+			<div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
+				<span>{t(`phase.${snapshot.phase}`)}</span>
+			</div>
+		);
+	}
+
 	if (!readout || !call) {
 		return (
 			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -34,7 +45,7 @@ export function SpeedPanel({
 	}
 
 	const live = readout.state === "live";
-	const running = turn?.status === "running";
+	// 有真实用量就用真实用量结算；只有拿不到用量时才退回估算值（并保留 ≈）。
 	const hero = live
 		? { value: readout.tokensPerSecond, approximate: true, caption: t("details.liveSpeed") }
 		: turn && !running
@@ -83,7 +94,9 @@ export function SpeedPanel({
 					<StatTile
 						label={t("metric.outputTokens")}
 						value={
-							turn ? formatTokens(turn.outputTokens, turn.estimated) : formatTokens(call.outputTokens, call.estimated)
+							turn?.outputTokens != null
+								? formatTokens(turn.outputTokens, turn.estimated)
+								: formatTokens(call.outputTokens, call.estimated)
 						}
 					/>
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />
@@ -101,7 +114,7 @@ export function SpeedPanel({
 							}}
 						/>
 					) : (
-						// 宿主不返回真实用量时如实说，不画一根全空的条形图。
+						// 只在宿主确实没有上报用量时出现；有 usage.update 就会画真实比例条。
 						<span className="text-xs text-muted-foreground">{t("details.usageUnavailable")}</span>
 					)}
 				</div>

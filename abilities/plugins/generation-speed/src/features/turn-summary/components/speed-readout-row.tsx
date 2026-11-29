@@ -6,31 +6,33 @@ import { SpeedIcon } from "./speed-icon";
 
 /**
  * 卡片第一行：生成中显示实时速度与阶段，本轮结束后显示整轮汇总，点击打开详情。
- * 没有生成记录或宿主不支持时不显示。
+ *
+ * 可见性只有一条规则：**这一轮开始之后就不消失**。以前是「没有 call 就隐藏」，
+ * 于是思考阶段、以及宿主少发一个事件的那些轮次里，这一行会凭空不见——用户看到的就是
+ * 「莫名其妙消失」。现在轮次在跑就显示状态，结算后留着上一轮的数字。
  */
 export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetricsSnapshot; onOpen: () => void }) {
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
-	// 「等首字」也要出字：那正是用户按下发送后最想知道状态的几秒。
-	// 其余情况（没有调用、或还没有任何生成）保持隐藏。
-	if (!readout || readout.state === "empty") return null;
-	if (!call && readout.state !== "waiting") return null;
+	const running = turn?.status === "running";
+
+	if (!readout) return null;
+	// 没有活动轮次也没有读数：这一轮确实没发生过生成，隐藏。
+	if (!call && !running) return null;
 
 	const live = readout.state === "live";
-	const waiting = readout.state === "waiting";
-	const running = turn?.status === "running";
-	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
-	const speed =
-		waiting
-			? t("readout.waiting")
-			: !running && turn
-				? formatSpeed(turn.tokensPerSecond, turn.estimated)
-				: formatSpeed(readout.tokensPerSecond, readout.approximate);
+	const waiting = readout.state === "waiting" || (running && !call);
+
+	const speed = waiting
+		? t("readout.waiting")
+		: running || !turn
+			? formatSpeed(readout.tokensPerSecond, readout.approximate)
+			: formatSpeed(turn.tokensPerSecond, turn.estimated);
 
 	const details = [
 		call?.timeToFirstTokenMs != null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
-		turn ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
+		turn?.outputTokens != null ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
 		call?.model?.id ?? null,
 	].filter((part): part is string => part !== null);

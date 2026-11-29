@@ -1,24 +1,33 @@
-import { useSyncExternalStore } from "react";
-import { useActiveConversation } from "@astravia-org/plugin-sdk";
+import { useEffect, useSyncExternalStore } from "react";
+import { useActiveConversation, useConversationMessages } from "@astravia-org/plugin-sdk";
 import type { GenerationMetricsSnapshot } from "../../../domain/generation-metrics";
 import { generationMetricsStore } from "../../../domain/generation-metrics-store";
 
 /**
  * 当前会话的生成读数。
  *
- * 两处都做了降级，因为「装了却不出字」比「数字略慢一拍」糟得多：
- *  1. 快照仍然优先来自会话事件（插件自己推导，宿主不上报）；
- *  2. 宿主若没有把 `conversation-changed` 回放给新订阅者，就用 `useActiveConversation()`
- *     补一个会话身份，卡片不会因为“少一个事件”整块消失。
+ * 三条来源按可靠性接上（细节见 `domain/session-feed.ts`）：
+ *  1. `attach(id)` — 宿主会话事件流，带真实 token 用量，和上游宿主的度量是同一批数字；
+ *  2. `handle(event)` — 插件 SDK 事件，在 `src/index.tsx` 里订阅，补相位与工具边界；
+ *  3. `observe(active, messages)` — 正文兜底，前两条都没数据时用正在长出来的回复估算。
+ *
+ * 都放在 effect 里：渲染期 publish 会触发 React 的「渲染另一个组件时更新」警告。
  */
 export function useGenerationMetrics(): GenerationMetricsSnapshot {
 	const snapshot = useSyncExternalStore(generationMetricsStore.subscribe, generationMetricsStore.getSnapshot);
 	const active = useActiveConversation();
+	const messages = useConversationMessages();
 
-	// 事件里有会话身份就以它为准；否则采用宿主当前会话（不改写已有身份）。
-	generationMetricsStore.adoptSession(active.id, active.model);
+	useEffect(() => {
+		generationMetricsStore.attach(active.id);
+	}, [active.id]);
+
+	useEffect(() => {
+		generationMetricsStore.observe(active, messages);
+	}, [active, messages]);
 
 	if (snapshot.supported) return snapshot;
+	// 事件与 feed 都还没到时，先按宿主当前会话表态：卡片不该因为“少一帧”整块消失。
 	if (!active.id) return snapshot;
 	return { ...snapshot, supported: true, sessionId: active.id };
 }

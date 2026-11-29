@@ -1,21 +1,26 @@
 # Reply Enhancement — 开发说明
 
-最新一轮回复下方的一行：估算的生成速度（tok/s）与本轮来源，点开是详情面板。
+最新一轮回复下方的一行：生成速度（tok/s）与本轮来源，点开是详情面板。
 
-本目录来自 `vetta-official-marketplace` 的同名插件，**不是逐字移植**：上游依赖宿主侧
-`useGenerationMetrics`（插件 API `2.12`）上报真实 token 与 250ms 采样，而本产品宿主
-（SDK `0.3.13`、装机包 `0.6.29`）没有这套 API。所以读数改成从会话事件推导，
-所有推定值带 `estimated: true`，界面上以 `≈` 呈现。
+本目录来自 `vetta-official-marketplace` 的同名插件。上游读宿主侧 `useGenerationMetrics`
+（插件 API `2.12`），本产品没有这套插件 API——但**数据在**：宿主自己的会话事件流
+（`window.astravia.session.subscribe`）里有 `usage.update`（真实 input/output/cacheRead/cacheWrite）、
+`model.request.started`（turnId + modelCallIndex）、`conversation.turn.*`、`tool.end`。
+`src/domain/session-feed.ts` 直接订阅这条流，所以数字与上游一致；估算只做兼容后备。
 
 ## 硬约束（改之前先读）
 
-- **不许编数字。** 没有宿主上报就是没有；`call.usage` 恒为 `null`，UI 在那一块写明
-  「当前宿主不返回 token 明细」。把估算值伪装成精确值比不显示更糟。
-- **token 由字符折算。** `CHARS_PER_TOKEN = 4`，只有 `message-updated` 的 delta 长度可用。
+- **数字分两档，不许混。** 拿到 `usage.update` 就是真实值，`estimated: false`、界面不带 `≈`；
+  拿不到才用字符折算（`CHARS_PER_TOKEN = 4`），并且必须标 `≈`。编一个看起来精确的 token 数
+  比不显示更糟。
+- **token 估算只在没有真实用量时使用。** 有 `usage.update` 时输出 token 用宿主报的数，
+  字符折算只用于流式中的实时速度（`recentTokensPerSecond`）。
 - **生成时间靠采样。** 事件不带耗时，`sampleGenerationMetrics` 在生成相位内累加两帧之间的时长；
   工具执行与等首字不计入分母。改采样节奏会直接改「本轮平均」。
-- **模型调用次数是推断。** 首次出字记 1 次，此后每次 `tool-call-end` 之后再出字记为新的一次。
-  事件流里没有 provider 的真实调用边界。
+- **模型调用次数优先用宿主的 `modelCallIndex`**；只有 SDK 事件时才退化为「首次出字 1 次 +
+  每次工具后续写」。
+- **三条来源的优先级是 `usage` > `delta` > `rendered-reply`。** `state.source` 就是这条闸门：
+  切到 delta 时会把按整段正文算过的估算清零，否则两套估算会叠加。
 - **`turn-start` 不是必需前提。** 0.1.0 把它当硬前置，结果宿主不发这个事件时每帧 delta 都被
   丢掉，卡片永远返回 null（“装了看不到那一行”）。现在 `ensureTurn()` 在第一帧 delta 或
   第一个工具事件时补开一轮；改事件处理时不得重新引入这个前置。

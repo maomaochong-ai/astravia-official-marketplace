@@ -5,7 +5,7 @@
 			"type": "hero",
 			"eyebrow": "Reply Enhancement",
 			"title": "A quiet line under every reply: how fast it wrote, and what it read",
-			"description": "Under the latest reply, one line shows the estimated generation speed in tok/s and the sources behind the answer. Click a site icon to open it in your browser, or open the details for latency, a speed trend and a copyable source list.",
+			"description": "Under the latest reply, one line shows the generation speed in tok/s and the sources behind the answer. Click a site icon to open it in your browser, or open the details for latency, a speed trend, the token counts the provider reported and a copyable source list.",
 			"badges": [
 				"Live tok/s",
 				"Site icons",
@@ -95,8 +95,8 @@
 				},
 				{
 					"icon": "solar:tag-price-linear",
-					"title": "≈ estimates",
-					"description": "Token counts are estimated from the received text (about four characters per token). A host that reports real usage replaces them; this one does not."
+					"title": "Real counts, marked estimates",
+					"description": "The token mix comes from the usage the provider reports for each model call. Only the live figure, while text is still streaming, is estimated from the received text — and that one is marked ≈."
 				}
 			]
 		},
@@ -122,7 +122,7 @@
 			"type": "callout",
 			"tone": "info",
 			"title": "Good to know",
-			"content": "Everything on the line is an estimate computed inside the plugin from the streamed text, so it needs no token accounting from the provider. The token-breakdown section stays empty on hosts that do not report usage. Icons are fetched from the sites you cited, which is why the plugin asks for network access."
+			"content": "Token counts, cache hits and the model name are the numbers the provider reported for each call. The live speed while text streams is estimated from the received text and marked ≈; it is replaced by the real count when the call ends. Icons are fetched from the sites you cited, which is why the plugin asks for network access."
 		},
 		{
 			"type": "links",

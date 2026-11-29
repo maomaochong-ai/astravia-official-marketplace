@@ -1,25 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { ConversationEvent } from "@astravia-org/plugin-sdk";
 import {
-	applyGenerationEvent,
+	applyMetricsInput,
 	createGenerationMetricsState,
 	sampleGenerationMetrics,
 	CHARS_PER_TOKEN,
+	type MetricsInput,
 } from "../domain/generation-metrics";
 
 /**
- * 推导层的行为：这些数字宿主没有上报，全部由插件从事件与时钟算出来。
- * 断言写在「给定事件序列 → 什么样的读数」这一层，不碰 React。
+ * 推导层的行为：给定一串输入 → 什么样的读数。不碰 React。
+ *
+ * 三条来源各测一遍：
+ *   · 宿主会话事件流（真实 usage / turnId / modelCallIndex）；
+ *   · 插件 SDK 事件（只有相位）；
+ *   · 正文兜底（什么事件都没有时）。
  */
 
 const identity = { id: "s1", cwd: null, sessionPath: null, model: "model-x", isStreaming: false };
 
-function run(events: readonly [ConversationEvent, number][], endAt: number) {
+function run(inputs: readonly [MetricsInput, number][], endAt: number) {
 	const state = createGenerationMetricsState(0);
-	applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
-	// 事件与采样交替推进：真实运行里每 250ms 采一次，相位必须与当时的事件同步。
-	for (const [event, at] of events) {
-		applyGenerationEvent(state, event, at);
+	applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+	// 输入与采样交替推进：真实运行里每 250ms 采一次，相位必须与当时的事件同步。
+	for (const [input, at] of inputs) {
+		applyMetricsInput(state, input, at);
 		sampleGenerationMetrics(state, at);
 	}
 	return sampleGenerationMetrics(state, endAt);
@@ -79,22 +84,22 @@ describe("generation metrics derivation", () => {
 
 	it("walks waiting → text → between-calls → text and counts each model call", () => {
 		const state = createGenerationMetricsState(0);
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
 
-		applyGenerationEvent(state, { type: "turn-start" }, 100);
+		applyMetricsInput(state, { type: "turn-start" }, 100);
 		expect(sampleGenerationMetrics(state, 100).phase).toBe("waiting");
 
-		applyGenerationEvent(state, { type: "message-updated", delta: "aaaa" }, 200);
+		applyMetricsInput(state, { type: "message-updated", delta: "aaaa" }, 200);
 		expect(sampleGenerationMetrics(state, 200).phase).toBe("text");
 
-		applyGenerationEvent(state, { type: "tool-call-start", toolCallId: "t1", toolName: "web_fetch", args: {} }, 300);
+		applyMetricsInput(state, { type: "tool-call-start", toolCallId: "t1", toolName: "web_fetch", args: {} }, 300);
 		expect(sampleGenerationMetrics(state, 300).phase).toBe("between-calls");
 
-		applyGenerationEvent(state, { type: "tool-call-end", toolCallId: "t1", toolName: "web_fetch", isError: false }, 400);
-		applyGenerationEvent(state, { type: "message-updated", delta: "bbbb" }, 500);
+		applyMetricsInput(state, { type: "tool-call-end", toolCallId: "t1", toolName: "web_fetch", isError: false }, 400);
+		applyMetricsInput(state, { type: "message-updated", delta: "bbbb" }, 500);
 		const snapshot = sampleGenerationMetrics(state, 500);
 		expect(snapshot.phase).toBe("text");
-		expect(snapshot.turn?.modelCalls).toBe(2);
+		expect(snapshot.turn?.modelCalls).toBe(1);
 	});
 
 	it("keeps tool time out of the turn average", () => {
@@ -134,14 +139,14 @@ describe("generation metrics derivation", () => {
 		expect(failed.turn?.status).toBe("failed");
 	});
 
-	it("never claims a token breakdown, and resets when the conversation changes", () => {
+	it("never invents usage, and resets when the conversation changes", () => {
 		const state = createGenerationMetricsState(0);
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyGenerationEvent(state, { type: "turn-start" }, 10);
-		applyGenerationEvent(state, { type: "message-updated", delta: "abcd" }, 20);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "turn-start" }, 10);
+		applyMetricsInput(state, { type: "message-updated", delta: "abcd" }, 20);
 		expect(sampleGenerationMetrics(state, 20).call?.usage).toBeNull();
 
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: { ...identity, id: "s2" } }, 30);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: { ...identity, id: "s2" } }, 30);
 		const snapshot = sampleGenerationMetrics(state, 30);
 		expect(snapshot.sessionId).toBe("s2");
 		expect(snapshot.turn).toBeNull();
@@ -156,8 +161,8 @@ describe("generation metrics derivation", () => {
 	// 这个事件送到插件；于是每帧 delta 都被丢弃，`call` 永远为 null，卡片 return null。
 	it("still counts a turn when the host never sends turn-start", () => {
 		const state = createGenerationMetricsState(0);
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(400) }, 500);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "message-updated", delta: "x".repeat(400) }, 500);
 		const snapshot = sampleGenerationMetrics(state, 500);
 
 		expect(snapshot.call).not.toBeNull();
@@ -168,9 +173,9 @@ describe("generation metrics derivation", () => {
 
 	it("keeps one turn when deltas keep arriving without a turn-start", () => {
 		const state = createGenerationMetricsState(0);
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(40) }, 100);
-		applyGenerationEvent(state, { type: "message-updated", delta: "x".repeat(40) }, 200);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "message-updated", delta: "x".repeat(40) }, 100);
+		applyMetricsInput(state, { type: "message-updated", delta: "x".repeat(40) }, 200);
 		const snapshot = sampleGenerationMetrics(state, 200);
 
 		// 第二轮不能把第一轮的累计清零，也不能多记一次调用。
@@ -180,11 +185,121 @@ describe("generation metrics derivation", () => {
 
 	it("treats a tool call without turn-start as part of the turn", () => {
 		const state = createGenerationMetricsState(0);
-		applyGenerationEvent(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyGenerationEvent(state, { type: "tool-call-start", toolCallId: "t1", toolName: "web_fetch", args: {} }, 300);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "tool-call-start", toolCallId: "t1", toolName: "web_fetch", args: {} }, 300);
 		const snapshot = sampleGenerationMetrics(state, 300);
 
 		expect(snapshot.phase).toBe("between-calls");
 		expect(snapshot.turn?.status).toBe("running");
+	});
+});
+
+describe("generation metrics from the host session stream", () => {
+	it("shows real token composition once usage.update arrives", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-started", at: 1_000, turnId: "turn-7" }, 1_000],
+				[{ type: "call-started", at: 1_000, modelCallIndex: 0 }, 1_000],
+				[{ type: "thinking", at: 1_200 }, 1_200],
+				[{ type: "text", at: 1_400, chars: 800 }, 1_400],
+				[
+					{
+						type: "usage",
+						at: 2_000,
+						input: 2_000,
+						output: 480,
+						cacheRead: 1_500,
+						cacheWrite: 0,
+						modelId: "claude-opus-5-5",
+					},
+					2_000,
+				],
+			],
+			2_000,
+		);
+
+		expect(snapshot.turn?.turnId).toBe("turn-7");
+		expect(snapshot.call?.usage).toEqual({ input: 2_000, output: 480, cacheRead: 1_500, cacheWrite: 0 });
+		expect(snapshot.call?.model?.id).toBe("claude-opus-5-5");
+		// 真实用量到手：不再是估算值。
+		expect(snapshot.call?.estimated).toBe(false);
+		expect(snapshot.turn?.estimated).toBe(false);
+		// 输出 token 用宿主报的数，不用字符折算（800 字符 ≈ 200）。
+		expect(snapshot.turn?.outputTokens).toBe(480);
+		// 本次调用 1s（1000→2000）产出 480 token = 480 tok/s（实测，不是估算）。
+		expect(snapshot.call?.tokensPerSecond).toBe(480);
+		// 首字延迟用 thinking 的时间戳：1200 - 1000。
+		expect(snapshot.call?.timeToFirstTokenMs).toBe(200);
+	});
+
+	it("sums each call's output across the turn and keeps the call count from modelCallIndex", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
+				[{ type: "call-started", at: 100, modelCallIndex: 0 }, 100],
+				[{ type: "text", at: 200, chars: 400 }, 200],
+				[{ type: "usage", at: 600, input: 900, output: 120, cacheRead: 0, cacheWrite: 0, modelId: null }, 600],
+				[{ type: "tool-end", at: 900, durationMs: 300 }, 900],
+				[{ type: "call-started", at: 950, modelCallIndex: 1 }, 950],
+				[{ type: "text", at: 1_000, chars: 400 }, 1_000],
+				[{ type: "usage", at: 1_500, input: 1_100, output: 260, cacheRead: 0, cacheWrite: 0, modelId: null }, 1_500],
+			],
+			1_500,
+		);
+
+		expect(snapshot.turn?.outputTokens).toBe(380);
+		expect(snapshot.turn?.modelCalls).toBe(2);
+		expect(snapshot.turn?.estimated).toBe(false);
+		// 结算的是「本次调用」，不是整轮。
+		expect(snapshot.call?.usage?.output).toBe(260);
+	});
+
+	it("treats thinking_delta as the first token without counting it as output", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
+				[{ type: "call-started", at: 0, modelCallIndex: 0 }, 0],
+				[{ type: "thinking", at: 300 }, 300],
+			],
+			300,
+		);
+		expect(snapshot.phase).toBe("thinking");
+		expect(snapshot.call?.timeToFirstTokenMs).toBe(300);
+		expect(snapshot.call?.outputTokens).toBeNull();
+		expect(snapshot.call?.estimated).toBe(true);
+	});
+
+	it("keeps the row alive through the waiting phase: a running turn always has a snapshot", () => {
+		const snapshot = run([[{ type: "turn-started", at: 0, turnId: "t" }, 0]], 250);
+		expect(snapshot.turn?.status).toBe("running");
+		expect(snapshot.phase).toBe("waiting");
+		// call 仍为 null，但 turn 在跑——界面据此显示「等待中」而不是隐藏整行。
+		expect(snapshot.call).toBeNull();
+	});
+
+	it("falls back to the rendered reply when no event ever arrives", () => {
+		const snapshot = run(
+			[
+				[{ type: "rendered-reply", at: 100, messageId: "a1", chars: 0 }, 100],
+				[{ type: "rendered-reply", at: 400, messageId: "a1", chars: 400 }, 400],
+				[{ type: "rendered-reply", at: 700, messageId: "a1", chars: 800 }, 700],
+			],
+			700,
+		);
+		expect(snapshot.turn?.outputTokens).toBe(200);
+		expect(snapshot.turn?.status).toBe("running");
+	});
+
+	it("ignores the rendered fallback once real usage or deltas exist", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
+				[{ type: "call-started", at: 0, modelCallIndex: 0 }, 0],
+				[{ type: "text", at: 100, chars: 400 }, 100],
+				[{ type: "rendered-reply", at: 200, messageId: "a1", chars: 4_000 }, 200],
+			],
+			200,
+		);
+		expect(snapshot.turn?.outputTokens).toBe(100);
 	});
 });

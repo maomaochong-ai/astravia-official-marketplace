@@ -19,7 +19,7 @@
 				"template": "chat-over-canvas",
 				"canvas": "generic",
 				"user_prompt": "容器查询现在能在生产环境用了吗？",
-				"assistant_reply": "≈118 tok/s · 首字 0.8 s · 3 个来源 · caniuse"
+				"assistant_reply": "118 tok/s · 首字 0.8 s · 3 个来源 · caniuse"
 			}
 		},
 		{
@@ -95,8 +95,8 @@
 				},
 				{
 					"icon": "solar:tag-price-linear",
-					"title": "≈ 是估算值",
-					"description": "token 数按收到的文本换算（约四个字符一个 token）。宿主若上报真实用量会替换掉它；当前宿主不上报。"
+					"title": "真实计数，估算单独标出",
+					"description": "token 构成来自服务商为每次调用上报的用量。只有还在流式输出时的实时速度是按收到的文本估算的，那一个才带「≈」，调用结束就换成真实值。"
 				}
 			]
 		},
@@ -122,7 +122,7 @@
 			"type": "callout",
 			"tone": "info",
 			"title": "要知道的",
-			"content": "这一行上的数字全部由插件按流式文本自己估算，不依赖服务商上报用量，所以始终带「≈」。宿主不上报用量时，token 构成那一块会写明无法显示。图标是从你引用的站点上取的，这也是它需要网络权限的原因。"
+			"content": "token 数、缓存命中与模型名都是服务商为每次调用上报的真实值；只有还在流式输出时的实时速度是按收到的文本估算的，那一个才带「≈」。图标是从你引用的站点上取的，这也是它需要网络权限的原因。"
 		},
 		{
 			"type": "links",

@@ -1,26 +1,42 @@
-import type { ConversationEvent } from "@astravia-org/plugin-sdk";
+import type { ConversationEvent, ConversationMessage } from "@astravia-org/plugin-sdk";
 import {
-	applyGenerationEvent,
+	applyMetricsInput,
 	createGenerationMetricsState,
 	sampleGenerationMetrics,
 	type GenerationMetricsSnapshot,
 	type GenerationMetricsState,
 } from "./generation-metrics";
+import { subscribeSession } from "./session-feed";
 
 /** 生成中每 250ms 采一次：与上游宿主的上报节奏一致，肉眼看到的是同一档平滑度。 */
 const SAMPLE_INTERVAL_MS = 250;
 
+/** 会话里最后一条助手回复；还没有回复时为 null。 */
+function lastAssistantMessage(messages: readonly ConversationMessage[]): { id: string; text: string } | null {
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
+		if (message?.role === "assistant") return { id: message.id, text: message.text };
+	}
+	return null;
+}
+
 /**
- * 会话事件 → 生成读数。卡片（React）只读快照，事件由 `activate` 统一灌进来：
- * 组件在宿主 footer 槽里挂载/卸载，订阅放在模块层才不会因为重挂而丢事件。
+ * 生成读数。三条来源都收在这里（顺序即可靠性，见 `session-feed.ts` 与 `generation-metrics.ts`）：
  *
- * 时钟只在「有轮次在跑」时开：空闲会话不开 interval，不做后台唤醒。
+ *   · `attach(sessionId)`：宿主会话事件流。真实 token、轮次身份、工具耗时都在这条上；
+ *   · `handle(event)`：插件 SDK 事件。宿主没开那条 IPC 时的相位与边界来源；
+ *   · `observe(active, messages)`：正文兜底。上面两条都没数据时，用正在长出来的回复估算。
+ *
+ * 状态放在模块层：卡片在宿主 footer 槽里随轮次挂载/卸载，订阅放在组件里会在重挂时丢事件。
+ * 时钟只在「有轮次在跑」时开，空闲会话不做后台唤醒。
  */
 class GenerationMetricsStore {
 	private state: GenerationMetricsState = createGenerationMetricsState();
 	private snapshot: GenerationMetricsSnapshot = sampleGenerationMetrics(this.state, this.state.sampledAt);
 	private readonly listeners = new Set<() => void>();
 	private timer: ReturnType<typeof setInterval> | null = null;
+	private detachFeed: (() => void) | null = null;
+	private feedSessionId: string | null = null;
 
 	subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
@@ -32,21 +48,61 @@ class GenerationMetricsStore {
 	getSnapshot = (): GenerationMetricsSnapshot => this.snapshot;
 
 	/**
-	 * 宿主当前会话作为会话身份的后备来源。
-	 *
-	 * `conversation-changed` 的回放不可靠（老宿主不会给新订阅者补一帧），而卡片是否显示
-	 * 取决于 `supported`。这里只在还没有身份时补上，不覆盖事件已经给过的值。
-	 * 不触发重发：调用方（hook）自己就在渲染中，不需要额外一次 setState。
+	 * 接到宿主会话事件流上（真实用量）。换会话时自动换订阅；同一会话重复调用是幂等的。
+	 * 宿主没有这条 IPC 时 `subscribeSession` 返回 null，另两条来源照常工作。
 	 */
-	adoptSession = (sessionId: string | null, model: string | null): void => {
-		if (!sessionId || this.state.sessionId !== null) return;
-		this.state.sessionId = sessionId;
-		if (model) this.state.model = model;
-		this.snapshot = { ...this.snapshot, supported: true, sessionId, sampledAt: this.snapshot.sampledAt };
+	attach = (sessionId: string | null): void => {
+		if (sessionId === this.feedSessionId) return;
+		this.feedSessionId = sessionId;
+		this.detachFeed?.();
+		this.detachFeed = null;
+
+		if (this.state.sessionId !== sessionId) {
+			// 换会话：读数从零开始，但保留已建立的监听。
+			this.state = { ...createGenerationMetricsState(), sessionId };
+			this.publish();
+			this.stopClock();
+		}
+		if (!sessionId) return;
+
+		this.detachFeed = subscribeSession(sessionId, (event) => {
+			applyMetricsInput(this.state, event);
+			this.publish();
+			this.syncClock();
+		});
 	};
 
+	/** 插件 SDK 事件：相位、工具调用、轮次边界。 */
 	handle = (event: ConversationEvent): void => {
-		applyGenerationEvent(this.state, event);
+		applyMetricsInput(this.state, event);
+		this.publish();
+		this.syncClock();
+	};
+
+	/**
+	 * 会话正文抽样（兜底）。只有在前两条来源都还没给数时才计入，避免与 delta 重复计数。
+	 * 内容没长就不通知：这个方法在每次渲染后都会跑。
+	 */
+	observe = (
+		active: { readonly id: string | null; readonly isStreaming: boolean },
+		messages: readonly ConversationMessage[],
+	): void => {
+		if (active.id && this.state.sessionId === null) {
+			this.state.sessionId = active.id;
+			this.publish();
+		}
+
+		const reply = lastAssistantMessage(messages);
+		const before = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
+		applyMetricsInput(this.state, {
+			type: "rendered-reply",
+			at: Date.now(),
+			messageId: reply?.id ?? null,
+			chars: reply?.text.length ?? 0,
+		});
+		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
+		if (after === before) return;
+
 		this.publish();
 		this.syncClock();
 	};
@@ -58,6 +114,9 @@ class GenerationMetricsStore {
 
 	dispose(): void {
 		this.stopClock();
+		this.detachFeed?.();
+		this.detachFeed = null;
+		this.feedSessionId = null;
 		this.listeners.clear();
 		this.state = createGenerationMetricsState();
 		this.snapshot = sampleGenerationMetrics(this.state);
@@ -86,4 +145,3 @@ class GenerationMetricsStore {
 }
 
 export const generationMetricsStore = new GenerationMetricsStore();
-

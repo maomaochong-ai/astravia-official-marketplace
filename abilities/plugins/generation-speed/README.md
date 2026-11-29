@@ -10,40 +10,50 @@ No account, no key, no configuration. The plugin asks for four permissions and n
 
 ## Where the numbers come from
 
-Upstream Vetta's build reads a host-side metrics feed (`useGenerationMetrics`, plugin API `2.12`)
-that reports real token counts and live sampling every 250 ms. **Astravia Desktop does not expose
-that feed** — neither the vendored SDK `0.3.13` nor the shipped 0.6.29 bundle contains
-`GenerationMetricsSnapshot` — so this port derives the same readings from the events the host does
-emit, and says so on every number:
+Upstream Vetta's build reads a host-side metrics feed (`useGenerationMetrics`, plugin API `2.12`).
+Astravia Desktop has no such plugin API — but it **does** have the data, on its own session event
+stream. `window.astravia.session.subscribe(sessionId, …)` delivers the same `SessionEvent`s the
+renderer uses, including `usage.update` (input / output / cacheRead / cacheWrite and the exact model),
+`model.request.started` (turnId + modelCallIndex), `conversation.turn.*` and `tool.end`. This port
+subscribes to that stream directly, so the numbers are the same ones upstream shows, not estimates:
 
 | Reading | Source | Honesty |
 | --- | --- | --- |
-| Live speed | `message-updated` deltas in a rolling 2 s window | estimate, shown with `≈` |
-| Output tokens | streamed characters ÷ 4 | estimate, shown with `≈` |
-| First-token latency | `turn-start` → first delta / tool-argument token (falls back to the first delta when the host sends no `turn-start`) | measured |
+| Token breakdown (input / cache read / cache write / output) | `usage.update` | provider-reported, real |
+| Output tokens, turn total | sum of `usage.update.output` per call | real |
+| Model calls | `model.request.started.modelCallIndex` | real turn identity |
+| First-token latency | turn start → first `thinking_delta` / `text_delta` | measured |
 | Generation time | sampled while the phase is generating | excludes tool time |
-| Model calls | the first delta, plus each resume after `tool-call-end` | inferred from the event flow |
-| Token breakdown (input / cache / output) | not reported by the host | section states it is unavailable |
+| Live speed (last 2 s) | `text_delta` characters ÷ 4 in a rolling window | estimate, shown with `≈` |
 
-`src/domain/generation-metrics.ts` is the whole derivation and it is a pure reducer, so the numbers
-are tested against event sequences rather than against the UI (`src/test/generation-metrics.test.ts`).
-When a future host starts reporting real usage, the snapshot already has `call.usage` and
-`estimated` fields to carry it; today `usage` is always `null`.
+Two fallbacks keep the line alive on hosts that do not expose that IPC: the plugin SDK's conversation
+events (phase and boundaries only) and, last, the growing reply text. Whenever a number comes from an
+estimate it is marked `estimated` and rendered with `≈`; the moment `usage.update` arrives the estimates
+are replaced by provider counts and the dialog stops showing the estimate note.
+
+`src/domain/session-feed.ts` normalizes the host events; `src/domain/generation-metrics.ts` is the pure
+reducer, tested against event sequences (`src/test/generation-metrics.test.ts`,
+`src/test/session-feed.test.ts`).
 
 ## When the line does not appear
 
-0.1.0 shipped with a hard dependency on `turn-start`: every `message-updated` was dropped until that
-event arrived, so on a host that does not deliver it the card stayed empty forever. 0.1.1 opens a
-turn on the first delta instead, and falling back further to `useActiveConversation()` for the
-session identity. If the line is still missing, check in this order:
+Two defects were fixed on the way to 0.2.0, both about the line vanishing:
+
+- Once a turn was running, the row required a finished `call` object; during long thinking phases (and
+  in turns where the host sends no `turn-start`) there was none, so the row disappeared. It now renders
+  for the whole turn — `Waiting…`, the phase, then the numbers — and keeps the settled numbers after
+  the turn ends.
+- Closing and reopening a conversation cleared the reading. The store now survives the card being
+  remounted (it lives in module scope, the host mounts the card per turn).
+
+If the line is still missing, check in this order:
 
 1. The renderer console for `[reply-enhancement] turn card registered` — printed at activation.
    Absent means `ui.slot.turn-card` was not granted (Settings → Abilities → Plugins).
 2. Whether an element with `data-astravia-plugin-turn-card` exists below the message list. Absent
-   means the host did not mount the card (conversation scenario unknown, or a view that disables
-   plugin tabs).
-3. The line itself is hidden on purpose while there is no generation yet; it appears from the first
-   streamed character, and shows `Waiting…` between send and the first token.
+   means the host did not mount the card (conversation scenario unknown, or a view that disables it).
+3. Which source is live: `usage.update` (real numbers), SDK events, or the reply-text fallback. All
+   three end in the same readout; if none arrives the line stays on `Waiting…` for that turn.
 
 Speed never reads your prompts: it counts the text the model streams back. Sources come from links
 in that reply plus URLs the turn's tools opened.
