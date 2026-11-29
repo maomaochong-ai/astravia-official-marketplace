@@ -16,9 +16,9 @@ which is what the `cookieBrowser` setting is for. `auth_required` is reserved fo
 explicit login prompts.
 
 The same panel is exposed through three host surfaces, all registered in `src/index.tsx`:
-the sidebar workspace view (`downloader`), the conversation activity tab (`downloads`, on the
-tab bar from the start and also in the "+" picker), and the composer chip (`open-downloads`)
-that opens the tab for the current conversation.
+the sidebar workspace view (`downloader`), the conversation activity tab (`downloads`, in the "+"
+pool by default, so it opens only where someone asked for it), and the composer chip
+(`open-downloads`) that attaches and opens the tab for the current conversation.
 
 ## Runtime shape
 
