@@ -122,6 +122,7 @@ class GenerationMetricsStore {
 			chars: reply?.text.length ?? 0,
 			// 中途挂上：宿主说在流式，这一轮还没接过读数——已有正文直接计入，别等下一帧。
 			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
+			streaming: active.isStreaming === true,
 		});
 		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
 		if (after === before) return;

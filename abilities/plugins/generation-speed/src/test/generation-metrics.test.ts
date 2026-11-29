@@ -284,9 +284,9 @@ describe("generation metrics from the host session stream", () => {
 		const snapshot = run(
 			[
 				// 打开会话时的基线：只记快照，不算一轮。
-				[{ type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100],
-				[{ type: "rendered-reply", at: 400, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, 400],
-				[{ type: "rendered-reply", at: 700, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false }, 700],
+				[{ type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false, streaming: false }, 100],
+				[{ type: "rendered-reply", at: 400, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false, streaming: false }, 400],
+				[{ type: "rendered-reply", at: 700, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false, streaming: false }, 700],
 			],
 			700,
 		);
@@ -294,27 +294,29 @@ describe("generation metrics from the host session stream", () => {
 		expect(snapshot.turn?.status).toBe("running");
 	});
 
-	it("does not open a turn for an idle conversation, so the row stays hidden", () => {
+	it("shows a settled estimate right away when the card mounts on an idle conversation", () => {
+		// 重载 / 切回已有对话：宿主说已停，正文已经在。行不能空着等下一轮，
+		// 按字数给一个已结算的估算值（速度不可知，但 token 数是诚意数据）。
 		const snapshot = run(
 			[
-				// 历史重建：第一次看到就已经有 900 字，第二次没变。
-				[{ type: "rendered-reply", at: 100, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false }, 100],
-				[{ type: "rendered-reply", at: 200, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false }, 200],
+				[{ type: "rendered-reply", at: 100, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false, streaming: false }, 100],
+				[{ type: "rendered-reply", at: 200, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false, streaming: false }, 200],
 			],
 			200,
 		);
-		expect(snapshot.turn).toBeNull();
-		expect(snapshot.call).toBeNull();
+		expect(snapshot.turn?.status).toBe("completed");
+		expect(snapshot.turn?.outputTokens).toBe(225);
+		expect(snapshot.turn?.estimated).toBe(true);
 	});
 
 	it("settles a turn the host never closes once the stream goes quiet", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
 		// 基线
-		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false, streaming: false }, 100);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false },
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false, streaming: false },
 			1_000,
 		);
 		expect(sampleGenerationMetrics(state, 1_200).turn?.status).toBe("running");
@@ -326,15 +328,15 @@ describe("generation metrics from the host session stream", () => {
 	it("starts a new turn when the user sends another message, without any event", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 500);
+		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false, streaming: false }, 500);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false },
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false, streaming: false },
 			1_000,
 		);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 2_000, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false },
+			{ type: "rendered-reply", at: 2_000, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false, streaming: false },
 			2_000,
 		);
 		expect(sampleGenerationMetrics(state, 2_000).turn?.outputTokens).toBe(200);
@@ -342,7 +344,7 @@ describe("generation metrics from the host session stream", () => {
 		// 用户发了下一条：即使宿主的轮次事件没来，也要从零开始。
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 9_000, messageId: "a2", userMessageId: "u2", chars: 40, countExisting: false },
+			{ type: "rendered-reply", at: 9_000, messageId: "a2", userMessageId: "u2", chars: 40, countExisting: false, streaming: false },
 			9_000,
 		);
 		const next = sampleGenerationMetrics(state, 9_000);
@@ -356,7 +358,7 @@ describe("generation metrics from the host session stream", () => {
 				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
 				[{ type: "call-started", at: 0, modelCallIndex: 0 }, 0],
 				[{ type: "text", at: 100, chars: 400 }, 100],
-				[{ type: "rendered-reply", at: 200, messageId: "a1", userMessageId: "u1", chars: 4_000, countExisting: false }, 200],
+				[{ type: "rendered-reply", at: 200, messageId: "a1", userMessageId: "u1", chars: 4_000, countExisting: false, streaming: false }, 200],
 			],
 			200,
 		);
@@ -368,12 +370,12 @@ describe("generation metrics from the host session stream", () => {
 	it("settles a turn while the reply keeps being re-observed unchanged", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100);
-		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, 500);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false, streaming: false }, 100);
+		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false, streaming: false }, 500);
 		expect(sampleGenerationMetrics(state, 500).turn?.status).toBe("running");
 
 		for (let at = 1_000; at <= 6_000; at += 500) {
-			applyMetricsInput(state, { type: "rendered-reply", at, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, at);
+			applyMetricsInput(state, { type: "rendered-reply", at, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false, streaming: false }, at);
 		}
 		expect(sampleGenerationMetrics(state, 6_000).turn?.status).toBe("completed");
 		expect(sampleGenerationMetrics(state, 6_000).phase).toBe("idle");
@@ -393,7 +395,7 @@ describe("generation metrics from the host session stream", () => {
 	it("opens immediately when mounted mid-turn with an existing reply", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: true }, 100);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: true, streaming: true }, 100);
 
 		const snapshot = sampleGenerationMetrics(state, 100);
 		expect(snapshot.turn?.status).toBe("running");

@@ -111,6 +111,8 @@ export interface GenerationMetricsState {
 	lastActivityAt: number;
 	/** 收过的输入类型计数：详情面板底部列出来，用来分辨「宿主没发」与「我们没算」。 */
 	received: Record<string, number>;
+	/** 宿主当前是否在流式输出（只在 rendered-reply 上可靠）。 */
+	streaming: boolean;
 	/** 是否已见过这个会话的内容（用来区分「历史重建」与「新增长」）。 */
 	primed: boolean;
 }
@@ -154,6 +156,7 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		renderedMessageId: null,
 		userMessageId: null,
 		received: {},
+		streaming: false,
 		primed: false,
 		lastActivityAt: now,
 		source: "none",
@@ -239,6 +242,8 @@ export type MetricsInput =
 			chars: number;
 			/** 这是「中途挂上」：把已有正文当作本轮已产出的量计入（仅在首次观察到时生效）。 */
 			countExisting: boolean;
+			/** 宿主此刻是否在流式输出。流式期间不按空闲结算——正文可能只是被合并上报。 */
+			streaming: boolean;
 	  };
 
 /** 宿主不发轮次收尾时，正文/思考相静默这么久就算本轮结束。 */
@@ -246,6 +251,9 @@ export const SETTLE_AFTER_MS = 2_000;
 
 /** 工具相与等首字的空闲上限：超了就是宿主没送收尾事件，不能永远停在「正在执行工具」。 */
 export const TOOL_IDLE_SETTLE_MS = 180_000;
+
+/** 流式期间的硬上限：即便宿主一直说在流式，也不能让读数永不结算。 */
+export const STREAMING_IDLE_GUARD_MS = 60_000;
 
 /**
  * 应用一条输入。SDK 事件（`ConversationEvent`）、宿主会话事件（`FeedEvent`）与正文兜底
@@ -374,21 +382,32 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.source === "delta" || state.source === "usage") return;
 			state.source = state.source === "none" ? "rendered" : state.source;
 
-			// 第一次看到这个会话的内容：正常只记基线（打开历史会话，正文已存在但不是新一轮）。
-			// 但卡片可能是「中途挂上」的（重载插件、切回正在生成的回话），此时宿主报告在流式，
-			// 正文就是这一轮已经产出的字：直接开一轮并计入，否则要等下一帧变长才出现。
+			// 第一次看到这个会话的内容。两种情况都要处理，否则用户会觉得「重载后就没了 / 要等很久」：
+			//   · 宿主说在流式（中途挂上、切回正在生成的回话）：已有正文就是本轮产出，直接计入；
+			//   · 宿主说已停（历史会话、重载后看旧回复）：按字数给一个已结算的估算值，
+			//     行立刻有内容，而不是等到下一轮才有。
 			if (!state.primed) {
 				state.primed = true;
+				state.streaming = input.streaming;
 				state.userMessageId = input.userMessageId;
 				state.renderedMessageId = input.messageId;
 				state.renderedChars = input.chars;
-				if (!input.countExisting || input.chars <= 0) return;
+				if (input.chars <= 0) return;
+
 				beginTurn(state, input.at);
-				state.firstTokenAt = input.at;
-				state.callStartedAt = input.at;
-				state.phase = "text";
+				state.turnTokens = input.chars / CHARS_PER_TOKEN;
 				state.lastActivityAt = input.at;
-				drainTokens(state, input.at, input.chars);
+				if (input.countExisting && input.streaming) {
+					// 正在生成：当成进行中的一轮，后续增长继续叠加。
+					state.firstTokenAt = input.at;
+					state.callStartedAt = input.at;
+					state.phase = "text";
+					return;
+				}
+				// 已停：直接给出结算值（速度不可知，token 数是估算）。
+				state.phase = "idle";
+				state.turnStatus = "completed";
+				state.lastSampledAt = null;
 				return;
 			}
 
@@ -430,14 +449,15 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
  * 「生成阶段的采样时长之和」，工具执行与等首字都不计入。
  */
 export function sampleGenerationMetrics(state: GenerationMetricsState, now = Date.now()): GenerationMetricsSnapshot {
-	// 宿主不发轮次收尾时，本轮自己结算。两档时长：
-	//   · 正文/思考相：停手 2s 就算完（读数的自然节奏）；
-	//   · 工具相与等首字：工具可能真跑很久，给 3 分钟；超了就是宿主没送 tool.end，
-	//     不能一直停在「正在执行工具」——那正是用户看到的「永远是等待中」。
+	// 宿主不发轮次收尾时，本轮自己结算。但「停手」的含义要分清：
+	//   · 宿主说在流式：正文可能只是被合并上报（一帧多字），不能当成结束——
+	//     否则行会一会儿出现一会儿消失，数字也跟着跳；只留 60s 硬上限。
+	//   · 宿主说已停：正文相 2s、工具相 3min（工具可能真跑很久）。
 	if (state.turnStatus === "running") {
 		const idleMs = now - state.lastActivityAt;
 		const toolPhase = state.phase === "between-calls" || state.phase === "tool-args";
-		if (idleMs > (toolPhase ? TOOL_IDLE_SETTLE_MS : SETTLE_AFTER_MS)) finishTurn(state, "stop");
+		const limit = state.streaming ? STREAMING_IDLE_GUARD_MS : toolPhase ? TOOL_IDLE_SETTLE_MS : SETTLE_AFTER_MS;
+		if (idleMs > limit) finishTurn(state, "stop");
 	}
 
 	if (state.lastSampledAt !== null && isGenerating(state.phase)) {

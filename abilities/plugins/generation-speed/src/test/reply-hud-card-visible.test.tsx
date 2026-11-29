@@ -50,11 +50,15 @@ const reply = (chars: number, id = "a1"): ConversationMessage[] => [
 ];
 
 describe("the line under the reply", () => {
-	it("stays hidden in a conversation that is not generating", () => {
+	it("shows a settled estimate on an idle conversation that already has a reply", () => {
+		// 重载 / 切回旧对话：不应等到下一轮才有东西，但也不能冒充「正在生成」。
 		vi.stubGlobal("window", { astravia: { session: { subscribe: () => Promise.resolve(() => {}) } } });
 		messages = reply(900);
 		render(<ReplyHudCard />);
-		expect(document.body.textContent).toBe("");
+
+		const text = screen.getByRole("button").textContent ?? "";
+		expect(text).toContain("≈225 output tokens");
+		expect(text).not.toContain("waiting");
 	});
 
 	it("appears once the reply starts growing, without any host event", () => {

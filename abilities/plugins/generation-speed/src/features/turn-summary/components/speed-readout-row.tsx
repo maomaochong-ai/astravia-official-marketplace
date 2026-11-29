@@ -18,8 +18,10 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	const running = turn?.status === "running";
 
 	if (!readout) return null;
-	// 没有活动轮次也没有读数：这一轮确实没发生过生成，隐藏。
-	if (!call && !running) return null;
+	// 没有任何读数：隐藏。有读数（哪怕已结算）就留着——用户要的就是「回复下方一直有它」。
+	// 空轮次（一个字都没产出、也没有调用数据）不值得占一行。
+	const hasReading = call !== null || (turn?.outputTokens ?? 0) > 0;
+	if (!running && !hasReading) return null;
 
 	const live = readout.state === "live";
 	// 还没有速度可读时，显示当前阶段的说法（等待首字 / 思考中 / 正在执行工具），
