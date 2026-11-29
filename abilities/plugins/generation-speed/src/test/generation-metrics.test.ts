@@ -5,6 +5,7 @@ import {
 	createGenerationMetricsState,
 	sampleGenerationMetrics,
 	CHARS_PER_TOKEN,
+	TOOL_IDLE_SETTLE_MS,
 	type MetricsInput,
 } from "../features/turn-summary/services/generation-metrics";
 
@@ -273,17 +274,19 @@ describe("generation metrics from the host session stream", () => {
 		const snapshot = run([[{ type: "turn-started", at: 0, turnId: "t" }, 0]], 250);
 		expect(snapshot.turn?.status).toBe("running");
 		expect(snapshot.phase).toBe("waiting");
-		// call 仍为 null，但 turn 在跑——界面据此显示「等待中」而不是隐藏整行。
-		expect(snapshot.call).toBeNull();
+		// 对等实现：轮次一开始就有 `call`（字段先空），与上游宿主的合同一致。
+		expect(snapshot.call).not.toBeNull();
+		expect(snapshot.call?.tokensPerSecond).toBeNull();
+		expect(snapshot.call?.usage).toBeNull();
 	});
 
 	it("falls back to the rendered reply while the reply grows, without any event", () => {
 		const snapshot = run(
 			[
 				// 打开会话时的基线：只记快照，不算一轮。
-				[{ type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0 }, 100],
-				[{ type: "rendered-reply", at: 400, messageId: "a1", userMessageId: "u1", chars: 400 }, 400],
-				[{ type: "rendered-reply", at: 700, messageId: "a1", userMessageId: "u1", chars: 800 }, 700],
+				[{ type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100],
+				[{ type: "rendered-reply", at: 400, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, 400],
+				[{ type: "rendered-reply", at: 700, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false }, 700],
 			],
 			700,
 		);
@@ -295,8 +298,8 @@ describe("generation metrics from the host session stream", () => {
 		const snapshot = run(
 			[
 				// 历史重建：第一次看到就已经有 900 字，第二次没变。
-				[{ type: "rendered-reply", at: 100, messageId: "a0", userMessageId: "u1", chars: 900 }, 100],
-				[{ type: "rendered-reply", at: 200, messageId: "a0", userMessageId: "u1", chars: 900 }, 200],
+				[{ type: "rendered-reply", at: 100, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false }, 100],
+				[{ type: "rendered-reply", at: 200, messageId: "a0", userMessageId: "u1", chars: 900, countExisting: false }, 200],
 			],
 			200,
 		);
@@ -308,10 +311,10 @@ describe("generation metrics from the host session stream", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
 		// 基线
-		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0 }, 100);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400 },
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false },
 			1_000,
 		);
 		expect(sampleGenerationMetrics(state, 1_200).turn?.status).toBe("running");
@@ -323,15 +326,15 @@ describe("generation metrics from the host session stream", () => {
 	it("starts a new turn when the user sends another message, without any event", () => {
 		const state = createGenerationMetricsState(0);
 		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
-		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 0 }, 500);
+		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 500);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400 },
+			{ type: "rendered-reply", at: 1_000, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false },
 			1_000,
 		);
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 2_000, messageId: "a1", userMessageId: "u1", chars: 800 },
+			{ type: "rendered-reply", at: 2_000, messageId: "a1", userMessageId: "u1", chars: 800, countExisting: false },
 			2_000,
 		);
 		expect(sampleGenerationMetrics(state, 2_000).turn?.outputTokens).toBe(200);
@@ -339,7 +342,7 @@ describe("generation metrics from the host session stream", () => {
 		// 用户发了下一条：即使宿主的轮次事件没来，也要从零开始。
 		applyMetricsInput(
 			state,
-			{ type: "rendered-reply", at: 9_000, messageId: "a2", userMessageId: "u2", chars: 40 },
+			{ type: "rendered-reply", at: 9_000, messageId: "a2", userMessageId: "u2", chars: 40, countExisting: false },
 			9_000,
 		);
 		const next = sampleGenerationMetrics(state, 9_000);
@@ -353,10 +356,48 @@ describe("generation metrics from the host session stream", () => {
 				[{ type: "turn-started", at: 0, turnId: "t" }, 0],
 				[{ type: "call-started", at: 0, modelCallIndex: 0 }, 0],
 				[{ type: "text", at: 100, chars: 400 }, 100],
-				[{ type: "rendered-reply", at: 200, messageId: "a1", userMessageId: "u1", chars: 4_000 }, 200],
+				[{ type: "rendered-reply", at: 200, messageId: "a1", userMessageId: "u1", chars: 4_000, countExisting: false }, 200],
 			],
 			200,
 		);
+		expect(snapshot.turn?.outputTokens).toBe(100);
+	});
+
+	// 用户看到的现象：卡片一直停在「等待中…」。成因是正文兜底每次重渲染都上报一次，
+	// 若它也刷新「最近活动」，静默结算永远不触发。这条钉住：没增长就不算活跃。
+	it("settles a turn while the reply keeps being re-observed unchanged", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 0, countExisting: false }, 100);
+		applyMetricsInput(state, { type: "rendered-reply", at: 500, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, 500);
+		expect(sampleGenerationMetrics(state, 500).turn?.status).toBe("running");
+
+		for (let at = 1_000; at <= 6_000; at += 500) {
+			applyMetricsInput(state, { type: "rendered-reply", at, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: false }, at);
+		}
+		expect(sampleGenerationMetrics(state, 6_000).turn?.status).toBe("completed");
+		expect(sampleGenerationMetrics(state, 6_000).phase).toBe("idle");
+	});
+
+	// 另一条：宿主送了 tool-call-start 却没送 tool-call-end，不能永远停在「正在执行工具」。
+	it("does not hang in the tool phase forever", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "turn-start" }, 0);
+		applyMetricsInput(state, { type: "tool-call-start", toolCallId: "t1", toolName: "read", args: {} }, 1_000);
+		expect(sampleGenerationMetrics(state, 2_000).turn?.status).toBe("running");
+		expect(sampleGenerationMetrics(state, 1_000 + TOOL_IDLE_SETTLE_MS + 1).turn?.status).toBe("completed");
+	});
+
+	// 卡片中途挂上（插件重载 / 切回正在生成的回话）：已有正文直接计入，不能等下一帧。
+	it("opens immediately when mounted mid-turn with an existing reply", () => {
+		const state = createGenerationMetricsState(0);
+		applyMetricsInput(state, { type: "conversation-changed", conversation: identity }, 0);
+		applyMetricsInput(state, { type: "rendered-reply", at: 100, messageId: "a1", userMessageId: "u1", chars: 400, countExisting: true }, 100);
+
+		const snapshot = sampleGenerationMetrics(state, 100);
+		expect(snapshot.turn?.status).toBe("running");
+		expect(snapshot.call).not.toBeNull();
 		expect(snapshot.turn?.outputTokens).toBe(100);
 	});
 });

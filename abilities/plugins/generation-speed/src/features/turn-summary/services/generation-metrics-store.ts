@@ -46,8 +46,8 @@ class GenerationMetricsStore {
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private detachFeed: (() => void) | null = null;
 	private feedSessionId: string | null = null;
-	/** 上一次 observe 的输入身份：同一份数组就是「什么都没变」。 */
-	private observedMessages: readonly ConversationMessage[] | null = null;
+	/** 上一次 observe 的输入签名：会话 + 条数 + 末条字数 + 是否流式。 */
+	private observedSignature = "";
 	private observedActiveId: string | null = null;
 
 	subscribe = (listener: () => void): (() => void) => {
@@ -99,11 +99,12 @@ class GenerationMetricsStore {
 		active: { readonly id: string | null; readonly isStreaming: boolean },
 		messages: readonly ConversationMessage[],
 	): void => {
-		// 宿主的消息列表随每个 delta 重渲染，这里被调得非常密。数组引用没变、会话也没换时
-		// 什么都没变：直接返回，不做字符串拼接也不碰 reducer。
-		if (this.observedMessages === messages && this.observedActiveId === active.id) return;
-		this.observedMessages = messages;
-		this.observedActiveId = active.id;
+		// 宿主的消息列表随每个 delta 重渲染，这里被调得非常密。用「会话 + 条数 + 末条字数」
+		// 做签名：既便宜，又不会像数组引用那样在「原地追加」时漏掉增长。
+		const last = messages[messages.length - 1];
+		const signature = `${active.id ?? ""}|${messages.length}|${last?.id ?? ""}|${last?.text.length ?? 0}|${active.isStreaming ? 1 : 0}`;
+		if (signature === this.observedSignature) return;
+		this.observedSignature = signature;
 
 		if (active.id && this.state.sessionId === null) {
 			this.state.sessionId = active.id;
@@ -119,6 +120,8 @@ class GenerationMetricsStore {
 			messageId: reply?.id ?? null,
 			userMessageId: userMessage?.id ?? null,
 			chars: reply?.text.length ?? 0,
+			// 中途挂上：宿主说在流式，这一轮还没接过读数——已有正文直接计入，别等下一帧。
+			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
 		});
 		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
 		if (after === before) return;

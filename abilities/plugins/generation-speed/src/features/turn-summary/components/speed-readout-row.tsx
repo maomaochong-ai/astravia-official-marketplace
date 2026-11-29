@@ -22,7 +22,9 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	if (!call && !running) return null;
 
 	const live = readout.state === "live";
-	const waiting = readout.state === "waiting" || (running && !call);
+	// 还没有速度可读时，显示当前阶段的说法（等待首字 / 思考中 / 正在执行工具），
+	// 而不是一律叫「等待中」——工具跑起来还写等待中，用户会以为卡死了。
+	const waiting = readout.state === "waiting";
 
 	const speed = waiting
 		? t("readout.waiting")

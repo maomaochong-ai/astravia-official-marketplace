@@ -237,10 +237,15 @@ export type MetricsInput =
 			/** 上一条用户消息的 id：它变了就是新的一轮，不靠事件也能分轮。 */
 			userMessageId: string | null;
 			chars: number;
+			/** 这是「中途挂上」：把已有正文当作本轮已产出的量计入（仅在首次观察到时生效）。 */
+			countExisting: boolean;
 	  };
 
-/** 宿主不发轮次收尾时，静默这么久就算本轮结束（工具执行相位不计）。 */
+/** 宿主不发轮次收尾时，正文/思考相静默这么久就算本轮结束。 */
 export const SETTLE_AFTER_MS = 2_000;
+
+/** 工具相与等首字的空闲上限：超了就是宿主没送收尾事件，不能永远停在「正在执行工具」。 */
+export const TOOL_IDLE_SETTLE_MS = 180_000;
 
 /**
  * 应用一条输入。SDK 事件（`ConversationEvent`）、宿主会话事件（`FeedEvent`）与正文兜底
@@ -248,7 +253,9 @@ export const SETTLE_AFTER_MS = 2_000;
  */
 export function applyMetricsInput(state: GenerationMetricsState, input: MetricsInput, now = Date.now()): void {
 	// 静默判定用的是本地时钟（采样侧也是它）：事件里带的是宿主时钟，两者相减会误判。
-	state.lastActivityAt = now;
+	// 只有「真的动了」才算活跃：正文兜底每次重渲染都会上报一次，若它也刷新活跃时间，
+	// 读数就永远不会结算，界面死在「等待中…」。（这条正是用户看到的现象。）
+	if (input.type !== "rendered-reply") state.lastActivityAt = now;
 	state.received[input.type] = (state.received[input.type] ?? 0) + 1;
 
 	switch (input.type) {
@@ -367,15 +374,21 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.source === "delta" || state.source === "usage") return;
 			state.source = state.source === "none" ? "rendered" : state.source;
 
-			// 第一次看到这个会话的内容：只记基线。打开历史会话时正文已经存在，
-			// 那不是新一轮；只有随后真的变长才算——这样既不靠宿主的 turn 事件，
-			// 也不靠 `isStreaming` 标志（那个标志在部分会话形态下不会置位）。
+			// 第一次看到这个会话的内容：正常只记基线（打开历史会话，正文已存在但不是新一轮）。
+			// 但卡片可能是「中途挂上」的（重载插件、切回正在生成的回话），此时宿主报告在流式，
+			// 正文就是这一轮已经产出的字：直接开一轮并计入，否则要等下一帧变长才出现。
 			if (!state.primed) {
 				state.primed = true;
-				// source 已在外层设好：这里只需记住基线。
 				state.userMessageId = input.userMessageId;
 				state.renderedMessageId = input.messageId;
 				state.renderedChars = input.chars;
+				if (!input.countExisting || input.chars <= 0) return;
+				beginTurn(state, input.at);
+				state.firstTokenAt = input.at;
+				state.callStartedAt = input.at;
+				state.phase = "text";
+				state.lastActivityAt = input.at;
+				drainTokens(state, input.at, input.chars);
 				return;
 			}
 
@@ -400,6 +413,7 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
+			state.lastActivityAt = input.at;
 			drainTokens(state, input.at, grew);
 			return;
 		}
@@ -416,15 +430,14 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
  * 「生成阶段的采样时长之和」，工具执行与等首字都不计入。
  */
 export function sampleGenerationMetrics(state: GenerationMetricsState, now = Date.now()): GenerationMetricsSnapshot {
-	// 宿主不发轮次收尾的活：停手两秒后，本轮自己结算。
-	// 工具相（between-calls / tool-args）不算：一次工具可能跑很久，那是在干活。
-	if (
-		state.turnStatus === "running" &&
-		state.phase !== "between-calls" &&
-		state.phase !== "tool-args" &&
-		now - state.lastActivityAt > SETTLE_AFTER_MS
-	) {
-		finishTurn(state, "stop");
+	// 宿主不发轮次收尾时，本轮自己结算。两档时长：
+	//   · 正文/思考相：停手 2s 就算完（读数的自然节奏）；
+	//   · 工具相与等首字：工具可能真跑很久，给 3 分钟；超了就是宿主没送 tool.end，
+	//     不能一直停在「正在执行工具」——那正是用户看到的「永远是等待中」。
+	if (state.turnStatus === "running") {
+		const idleMs = now - state.lastActivityAt;
+		const toolPhase = state.phase === "between-calls" || state.phase === "tool-args";
+		if (idleMs > (toolPhase ? TOOL_IDLE_SETTLE_MS : SETTLE_AFTER_MS)) finishTurn(state, "stop");
 	}
 
 	if (state.lastSampledAt !== null && isGenerating(state.phase)) {
@@ -439,7 +452,10 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 	const streaming = state.turnStatus === "running" && isGenerating(state.phase);
 	const recentTokensPerSecond = streaming ? recentTokens / (RECENT_WINDOW_MS / 1000) : null;
 
-	const hasCall = state.callStartedAt !== null || state.callTokens > 0 || state.callUsage !== null;
+	// 对等实现：上游的宿主在轮次一开始就交出 `call`（字段先空、随后填），面板因此总是有结构。
+	// 这里把同一语义补齐：轮次在跑就算有一次调用，即使还没有数据。
+	const hasCall =
+		state.turnStatus === "running" || state.callStartedAt !== null || state.callTokens > 0 || state.callUsage !== null;
 	const measuredCallMs =
 		state.callStartedAt === null ? 0 : Math.max((state.callEndedAt ?? now) - state.callStartedAt, 1);
 	const callOutput = state.callUsage?.output ?? Math.round(state.callTokens);

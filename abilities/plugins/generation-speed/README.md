@@ -41,9 +41,23 @@ sequences (`src/test/generation-metrics.test.ts`, `src/test/session-feed.test.ts
 `src/domain/` holds only what is host-agnostic: the readout state machine and link extraction.
 
 A turn ends from whichever signal arrives first: the host's own boundary (`conversation.turn.*` /
-`turn-end`), the next user message, or — if the host sends neither — **two seconds of silence** while the
-reply is streaming (`SETTLE_AFTER_MS`). Tool phases are exempt from that timeout: a tool may legitimately
-run for minutes. This is also what keeps the row from sitting on `Waiting…` forever after a turn the
+`turn-end`), the next user message, or an idle timeout. Two windows, because the phases differ:
+**2 s** while the reply/thinking is streaming (`SETTLE_AFTER_MS`) and **3 min** in the tool phases
+(`TOOL_IDLE_SETTLE_MS`) — a tool may legitimately run long, but a `tool-call-start` whose `end` the
+host never sends must not leave the row saying `Running tools` forever.
+
+Two implementation details are load-bearing and easy to regress:
+
+- **Re-observing an unchanged reply is not activity.** The footer re-renders on every delta and the
+  plugin reads the reply text each time; refreshing the idle clock there means the turn never settles
+  and the row stays on `Waiting…` permanently.
+- **A running turn always carries a `call`.** Upstream's host hands the plugin a call object from the
+  start of the turn (empty fields, filled later), which is why its dialog always has structure. This
+  port now does the same, so the dialog shows tiles with `—` instead of an empty box.
+
+When the card mounts mid-turn (plugin reload, switching back into a live reply), the text that already
+exists is counted once as produced tokens (`countExisting`), so the row appears immediately instead of
+waiting for the next chunk.
 host never closed.
 
 ## When the line does not appear

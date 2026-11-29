@@ -27,19 +27,18 @@ export function SpeedPanel({
 	const { call, turn } = snapshot;
 	const running = turn?.status === "running";
 
-	// 轮次在跑但还没有调用（思考/等首字）：显示状态，不显示「没有生成记录」。
-	if (running && !call) {
-		return (
-			<div className="flex h-full flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
-				<span>{t(`phase.${snapshot.phase}`)}</span>
-			</div>
-		);
-	}
-
+	// 没有可显示的调用（思考 / 等首字 / 宿主什么都没送）：
+	// 不再只留一句阶段名——把“收到过什么”一并摆出来，否则用户看到的就是一个空盒子。
 	if (!readout || !call) {
+		const list = (snapshot.received ?? []).length
+			? (snapshot.received ?? []).map((entry) => `${entry.type}×${entry.count}`).join(" · ")
+			: "—";
 		return (
-			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-				{t("details.speedEmpty")}
+			<div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+				<span>{running ? t(`phase.${snapshot.phase}`) : t("details.speedEmpty")}</span>
+				<span className="max-w-[80%] truncate text-[11px] leading-4 text-muted-foreground/80">
+					{t("details.received", { list })}
+				</span>
 			</div>
 		);
 	}
