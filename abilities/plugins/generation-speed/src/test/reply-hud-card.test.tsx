@@ -23,41 +23,8 @@ vi.mock("@astravia-org/plugin-sdk", () => ({
 	}),
 }));
 
-/**
- * 宿主设计系统（`@astravia-org/ui`）是本仓 `.tooling/open-astravia` 的 junction，它自己的
- * node_modules 里还有一份 React；测试环境去不掉这个重复实例，Radix 的 Dialog 会报
- * `Invalid hook call`。被测的是「卡片与对话框里渲染了什么」，不是宿主弹层的焦点与遮罩，
- * 因此换成保持相同 role 的纯 DOM 实现（与 web-access 的宿主外壳 mock 同一做法）。
- * 运行期不存在重复实例：这两个包都由宿主单例提供。
- */
-vi.mock("@astravia-org/ui", async () => {
-	const React = await import("react");
-	type AnyProps = Record<string, unknown> & { children?: React.ReactNode };
-	const box = (tag: string) => (props: AnyProps) => {
-		const { children, ...rest } = props;
-		return React.createElement(tag, rest as never, children as never);
-	};
-	const Dialog = ({ children }: AnyProps) => React.createElement(React.Fragment, null, children as never);
-	const DialogContent = ({ children, ...props }: AnyProps) =>
-		React.createElement("div", { role: "dialog", ...(props as object) }, children as never);
-	const ButtonGroupItem = ({ label, active, icon, badge, ...props }: AnyProps) =>
-		React.createElement(
-			"button",
-			{ type: "button", "aria-pressed": active ? true : undefined, ...(props as object) },
-			(label ?? null) as never,
-		);
-	const Button = ({ children, variant, size, ...props }: AnyProps) =>
-		React.createElement("button", { type: "button", ...(props as object) }, children as never);
-	return {
-		Button,
-		ButtonGroup: box("div"),
-		ButtonGroupItem,
-		Dialog,
-		DialogContent,
-		DialogHeader: box("div"),
-		DialogTitle: box("h2"),
-	};
-});
+// 详情面板现在是插件自己的覆盖层（不再依赖宿主设计系统），所以这里不 mock 任何 UI 组件：
+// 测到的就是运行期真实渲染出来的 DOM。
 
 const { ReplyHudCard: TurnSpeedCard } = await import("../features/turn-summary/components/reply-hud-card");
 const { fetchedPagesStore } = await import("../features/turn-sources/services/fetched-pages-store");

@@ -57,9 +57,11 @@ export interface GenerationMetricsSnapshot {
 	phase: GenerationPhase;
 	call: GenerationCallMetrics | null;
 	turn: GenerationTurnMetrics | null;
+	/** 各条输入实际到达的次数（诊断用，见详情面板底部）。 */
+	received: { type: string; count: number }[];
 }
 
-/** 实时窗口：上游宿主统计的是「最近 2 秒」。 */
+/** 实时窗口：最近 2 秒（与上游 HUD 的口径一致）。 */
 export const RECENT_WINDOW_MS = 2_000;
 /** 流式文本的 token 折算系数（只在没有真实用量时使用）。 */
 export const CHARS_PER_TOKEN = 4;
@@ -107,6 +109,8 @@ export interface GenerationMetricsState {
 	userMessageId: string | null;
 	/** 最后一条输入的时刻：宿主不发轮次收尾时，靠它的静默判定本轮已结束。 */
 	lastActivityAt: number;
+	/** 收过的输入类型计数：详情面板底部列出来，用来分辨「宿主没发」与「我们没算」。 */
+	received: Record<string, number>;
 }
 
 const GENERATING_PHASES: readonly GenerationPhase[] = ["text", "tool-args"];
@@ -147,6 +151,7 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		renderedChars: 0,
 		renderedMessageId: null,
 		userMessageId: null,
+		received: {},
 		lastActivityAt: now,
 		source: "none",
 	};
@@ -243,6 +248,7 @@ export const SETTLE_AFTER_MS = 2_000;
 export function applyMetricsInput(state: GenerationMetricsState, input: MetricsInput, now = Date.now()): void {
 	// 静默判定用的是本地时钟（采样侧也是它）：事件里带的是宿主时钟，两者相减会误判。
 	state.lastActivityAt = now;
+	state.received[input.type] = (state.received[input.type] ?? 0) + 1;
 
 	switch (input.type) {
 		case "conversation-changed": {
@@ -477,6 +483,9 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 		phase: state.phase,
 		call,
 		turn,
+		received: Object.entries(state.received)
+			.sort((a, b) => b[1] - a[1])
+			.map(([type, count]) => ({ type, count })),
 	};
 }
 

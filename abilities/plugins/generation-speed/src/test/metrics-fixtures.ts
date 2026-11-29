@@ -44,6 +44,7 @@ export function makeSnapshot(overrides: Partial<GenerationMetricsSnapshot> = {})
 		phase: "idle",
 		call: makeCall(),
 		turn: null,
+		received: [],
 		...overrides,
 	};
 }

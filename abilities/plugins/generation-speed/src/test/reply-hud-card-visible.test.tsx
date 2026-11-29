@@ -32,27 +32,6 @@ vi.mock("@astravia-org/plugin-sdk", async () => {
 	};
 });
 
-// 宿主 UI 套件是 tooling 仓库的链接包，测试里换成同 role 的纯 DOM 实现。
-vi.mock("@astravia-org/ui", async () => {
-	const React = await import("react");
-	type AnyProps = Record<string, unknown> & { children?: React.ReactNode };
-	const box = (tag: string) => (props: AnyProps) => {
-		const { children, ...rest } = props;
-		return React.createElement(tag, rest as never, children as never);
-	};
-	return {
-		Button: ({ children, variant, size, ...props }: AnyProps) =>
-			React.createElement("button", { type: "button", ...(props as object) }, children as never),
-		ButtonGroup: box("div"),
-		ButtonGroupItem: ({ label, ...props }: AnyProps) =>
-			React.createElement("button", { type: "button", ...(props as object) }, (label ?? null) as never),
-		Dialog: ({ children }: AnyProps) => React.createElement(React.Fragment, null, children as never),
-		DialogContent: ({ children, ...props }: AnyProps) =>
-			React.createElement("div", { role: "dialog", ...(props as object) }, children as never),
-		DialogHeader: box("div"),
-		DialogTitle: box("h2"),
-	};
-});
 
 const { ReplyHudCard } = await import("../features/turn-summary/components/reply-hud-card");
 const { generationMetricsStore } = await import("../features/turn-summary/services/generation-metrics-store");
