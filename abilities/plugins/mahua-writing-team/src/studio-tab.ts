@@ -11,25 +11,23 @@ export const STUDIO_TAB_ICON = "icon-[solar--book-2-linear]";
 /**
  * 工作台是**标签页**，不是侧边栏入口（ADR 0025 §2）。
  *
- * 标签默认就上栏（`initiallyVisible: true`）。ADR 0025 §2 原本写的是 `false`「入池不上栏」，
- * 把入口交给活动面板的「+ → 可添加插件面板」；宿主 0.5.65 读下来这条路对插件标签是条件化的，
- * 四个条件任一不成立就没有「+」，标签也就无从添加（见 ADR 0025 末尾补注）：
+ * 默认**只入池不上栏**。以前这里是 `initiallyVisible: true`，理由是「面板的 + 菜单对插件标签
+ * 是条件化的，入池就可能无处可加」——代价是每一条会话的标签栏里都先摆着一张写作台。
+ * 现在改成按需出现，入口按可靠性排序：
  *
- * 1. `useActivityPanelModel.ts` 的 `showTabPicker` 要求 `cwd !== null` 且「可恢复 / 收纳 /
- *    可添加」三类之一非空；三类全空时整枚按钮都不渲染，不是加号变下箭头。
- * 2. `useActivityTabDefinitions.tsx` 在 `pluginScenario === undefined` 时直接返回内置标签，
- *    而 `currentScenarioAtom` 在新建会话页与尚未加载时就是 `null`。
- * 3. `scope_use` 不含当前场景（fail-closed）。
- * 4. `enablePluginTabs={false}`：只读历史会话页走的是这条路。
+ * 1. 工具调用 / 章节卡片（`StudioTurnCard`）——`openActivityTab` 会 attach 并展开，这是主路径；
+ * 2. 活动面板的「+ → 可添加」——`resolve-activity-tabs.ts` 把 `initiallyVisible: false`
+ *    的插件标签放进 `available` 池；
+ * 3. 用户自己加过一次之后，宿主按工作区记住，那个工作区以后就还在栏上。
  *
- * 上栏之后仍然 `removable: true`：用户点减号收起会留下一条显式 `false`，标签回到池子里，
- * 那时「+」反而一定会出现——加号只在「确实有东西可加」时才该出现。
+ * 宿主侧仍有两个已知限制（历史事实，不是本改动引入的）：`showTabPicker` 要求 `cwd !== null`；
+ * `pluginScenario === undefined` 时插件标签整个不参与解析。所以没有 cwd 的纯对话页里，
+ * 只能靠上面第 1 条把工作台带出来。另：`scope_use` 是 fail-closed 的（不声明 = 任何会话都不出现），
+ * 这里写全本插件工具实际服务的两种场景（口径见 `src/scenarios.ts`）。
  *
- * `scope_use` 是 fail-closed 的：不声明场景，标签在任何会话里都不会出现，所以这里写全
- * 本插件工具实际服务的两种场景（口径见 `src/scenarios.ts`）。
+ * 减号仍然有效：用户收起后留下显式 `false`，标签回到池子里。
  *
- * 凭证判断不在这里做：未激活时视图自己渲染激活页（ADR 0024 §6），所以标签从装上那天起
- * 就在栏上，不会因为凭证过期而消失。
+ * 凭证判断不在这里做：未激活时视图自己渲染激活页（ADR 0024 §6）。
  */
 export function registerStudioTab(ctx: PluginContext): Disposable {
 	return ctx.ui.registerActivityTab({
@@ -41,7 +39,7 @@ export function registerStudioTab(ctx: PluginContext): Disposable {
 		}),
 		component: WorkbenchMount,
 		scope_use: ["conversation", "project"],
-		initiallyVisible: true,
+		initiallyVisible: false,
 		// 切到别的标签再切回来，路由（看到哪本书、读到哪一章）要还在。
 		retention: "warm",
 	});

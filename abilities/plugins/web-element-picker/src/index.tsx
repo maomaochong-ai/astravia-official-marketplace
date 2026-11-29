@@ -25,7 +25,9 @@ export default definePlugin({
 			icon: brandIcon,
 			component: WebElementPickerPanel,
 			scope_use: ["conversation", "project", "cli"],
-			initiallyVisible: true,
+			// 默认不上栏：输入栏的「取样」按钮 openActivityTab 会 attach 并展开，
+			// 用户也可以从活动面板的「+」自己加。没在用的时候不该占标签位。
+			initiallyVisible: false,
 		});
 		ctx.ui.registerInputAction({
 			id: "element-picker",

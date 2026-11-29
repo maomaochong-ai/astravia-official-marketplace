@@ -600,7 +600,7 @@
       "slug": "astravia-tihu",
       "name": "Pelican Ride",
       "description": "A bicycle-riding pelican mini game in the activity panel. Chat with the AI to change its speed, make it jump, ring the bell or switch between day, dusk, night and rain.",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -680,7 +680,7 @@
       "slug": "web-element-picker",
       "name": "Web Element Picker",
       "description": "Open any webpage inside Astravia, click to pick elements, and generate structured context — CSS selectors, XPath, semantic paths, React component chains. Copy instantly or send straight to the AI for code changes.",
-      "version": "0.3.14",
+      "version": "0.3.15",
       "configVersion": 1,
       "license": "Apache-2.0",
       "author": "Astravia",
@@ -723,7 +723,7 @@
       "slug": "dbx-pro",
       "name": "dbx Database",
       "description": "Connect to PostgreSQL, MySQL, SQLite, ClickHouse and 100+ databases. Encrypted connection manager, multi-tab SQL editor, sortable result grid, write safety confirmation and query history. Turn any query result into filterable dashboards — 11 chart types, offline single-file export — and let AI read your database through MCP.",
-      "version": "0.4.93",
+      "version": "0.4.94",
       "configVersion": 1,
       "license": "Apache-2.0",
       "author": "Astravia",
@@ -853,7 +853,7 @@
       "slug": "rea",
       "name": "REA",
       "description": "Connect Astravia to REA so the agent can take apart native binaries, .NET assemblies, Electron/JavaScript apps, firmware and browser targets with real debuggers and disassemblers: gather byte-level evidence first, recover the algorithm or protocol next, then prove the conclusion with a runnable reimplementation or patch. Every claim carries its evidence and its limits.",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia Community",
@@ -937,7 +937,7 @@
       "slug": "video-downloader",
       "name": "Video Downloader",
       "description": "Paste a video link and download the highest quality locally — 1000+ sites supported, with progress, a queue and a shortcut to the finished file. The engine sets itself up, so there is nothing to install.",
-      "version": "2.7.4",
+      "version": "2.7.5",
       "configVersion": 2,
       "license": "MIT",
       "author": "Astravia",
@@ -978,7 +978,7 @@
       "slug": "hanshuang-pojia",
       "name": "寒霜破甲",
       "description": "Audit an APK, iOS package, ELF, PE or Mach-O file from the chat: permissions, exported components, embedded secrets, section entropy, symbol tables, function-level disassembly with a call graph, and a 0-100 risk score — plus 340 bundled field documents, manuals and full case studies the agent can search mid-investigation.",
-      "version": "2.17.44",
+      "version": "2.17.45",
       "configVersion": 2,
       "license": "Apache-2.0",
       "author": "Astravia",
@@ -1113,7 +1113,7 @@
       "slug": "mahua-writing-team",
       "name": "Mahua Novels",
       "description": "A multi-agent novel studio: a deterministic engine holds the schedule while an architect plans, a writer drafts, an editor judges and an arbiter rules — with a shelf, a reader, a foreshadowing ledger and continuity auditing behind them.",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -1274,7 +1274,7 @@
       "slug": "excalidraw",
       "name": "Excalidraw",
       "description": "Sketch diagrams, wireframes and flowcharts on an infinite hand-drawn canvas inside Astravia — the upstream Excalidraw editor, driven from the conversation.",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2044,7 +2044,7 @@
       "slug": "logocreator",
       "name": "LogoCreator",
       "description": "A logo canvas in Astravia with two production lines: a local vector engine for print-ready marks, and the host's own image providers for anything the engine cannot draw. Raster results appear inline in the conversation with open-in-canvas, copy and edit-this-image.",
-      "version": "0.18.0",
+      "version": "0.18.1",
       "configVersion": 1,
       "author": "Astravia",
       "category": "Design",
@@ -2203,6 +2203,47 @@
               "Brave",
               "Tavily",
               "SearXNG"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "plugin",
+      "slug": "generation-speed",
+      "name": "Generation Speed",
+      "description": "A heads-up line under the latest reply: estimated generation speed in tok/s and the pages this turn read, with a details panel for first-token latency, the speed trend and copyable sources.",
+      "version": "0.1.0",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Productivity",
+      "categoryI18n": {
+        "zh": "效率",
+        "en": "Productivity"
+      },
+      "tags": [
+        "speed",
+        "tok/s",
+        "metrics",
+        "sources",
+        "usage"
+      ],
+      "source": {
+        "path": "abilities/plugins/generation-speed"
+      },
+      "minAppVersion": "0.5.60",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "生成速度",
+            "description": "最新一轮回复下方的一行：估算的生成速度（tok/s）与本轮读过的网页。点开可看首字延迟与速度走势，也能把来源整份复制走。",
+            "tags": [
+              "速度",
+              "tok/s",
+              "指标",
+              "来源",
+              "用量"
             ]
           }
         }

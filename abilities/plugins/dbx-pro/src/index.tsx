@@ -145,7 +145,9 @@ export default definePlugin({
 			component: DatabaseWorkspace,
 			scope_use: ["im-claw", "conversation", "project", "cli"],
 			retention: "pinned",
-			initiallyVisible: true,
+			// 默认不上栏：侧边栏有「dbx 数据库」工作区视图、输入栏有开关，两条路都能把
+			// 它 attach 上栏；没建过连接的会话没必要先摆一枚空工作台标签。
+			initiallyVisible: false,
 		});
 
 		// 侧边栏 dbx数据库工作区视图（与工作台内新建连接同一套三步流程）

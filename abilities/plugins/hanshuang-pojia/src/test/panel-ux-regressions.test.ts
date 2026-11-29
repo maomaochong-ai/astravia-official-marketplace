@@ -46,8 +46,8 @@ describe("the panel does not start itself with every conversation", () => {
 		// tab id 收在 TAB_ID 常量里：注册、attach、从开关跳转三处必须同一个值。
 		expect(index).toMatch(/const TAB_ID = "hanshuang-pojia"/);
 		expect(index).toContain("openActivityTab(TAB_ID)");
-		// 显式 attach：用户点过减号留下的 detach 记录优先于 initiallyVisible。
-		expect(index).toContain("setActivityTabVisible(TAB_ID, true)");
+		// 不再显式 attach：上栏由输入框开关 / 工具调用 /「+」菜单决定。
+		expect(index).not.toContain("setActivityTabVisible(TAB_ID, true)");
 	});
 });
 

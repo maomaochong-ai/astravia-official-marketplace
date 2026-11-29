@@ -268,7 +268,7 @@ semver 声明还原。
 | 风格格子空白 | `previewUrl` 的 data URL 被 CSP 拦 | 检查宿主是否允许 `data:image/svg+xml` |
 | 智能体名单里看不到 Logo设计大师 | `agent.agents` 未解析，或头像/提示词文件不在包里 | 看 `plugin.json#agent.agents` 的 `avatar` / `systemPromptPath` 是否都打包进去了；`src/test/manifest.test.ts` 已校验这两份文件存在且头像 ≤ 512 KB |
 | 智能体做起来像个通用助手 | `abilities: "own"` 被改成 `all`，或它没读技能 | 改回 `own`；提示词第一段就要求先读 `logo-studio` |
-| 装完看不到 logo 工作室标签页 | `initiallyVisible` 被改回 `false`，或 `ui.slot.activity-tab` 未授权 | 两者都是硬前置：标签页不注册就什么都不显示；看主进程日志里的 `logocreator` 警告 |
+| 装完标签栏里没有 logo 工作室 | 默认就是这样：`initiallyVisible: false` 只入池 | 从活动面板的「+」添加、点输入栏的 Logo设计大师开关，或让工具生成/打开一张设计；宿主按工作区记住。若「+」里也没有，看 `ui.slot.activity-tab` 是否授权与主进程日志里的 `logocreator` 警告 |
 | 对话框里点插件/打 `/` 没反应 | 输入栏开关注册失败（`ui.slot.input-action` 未授权）或 `activate` 抛错 | 看日志里的 `contribution skipped` 与 `logocreator ... could not be registered` |
 
 ## 宿主是怎么装外部插件的（只读结论，不改宿主）

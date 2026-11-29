@@ -120,12 +120,12 @@ npm run validate   # 用宿主自己的清单解析器校验 plugin.json
 - `registerToolCallSlot` / `registerNewSessionContext` 仍为作废（ADR 0011）：对话里不再插入
   插件自己的卡片，团队的时间流统一进运行台。
 - `scope_use: ["conversation", "project"]`，与 `src/scenarios.ts` 的 `SCENARIOS` 同一口径（fail-closed）。
-- `initiallyVisible: true`：默认就上栏。用户点减号收起来后会留下显式 `false`，标签回到池子，
-  这时「+」必定出现。取证与完整四条件见 ADR 0025 末尾补注。
+- `initiallyVisible: false`：默认只入池不上栏。上栏由工具调用 / 章节卡片（`openActivityTab`）
+  或用户从面板「+」自己添加触发；加过一次的工作区宿主会记住。取证与四条件见 ADR 0025 末尾补注。
 - 凭证判断不在注册处：未激活时同一枚标签渲染 `ActivationPage`，所以入口从装上开始就一直在。
 
 `test/manifest-guards.test.ts` 钉住入口形状（`registerActivityTab` 一次、**没有** `registerWorkspaceView`、
-有 `scope_use`、`initiallyVisible: true`、走 `useStudioRuntimeReady` 闸门）与权限集合
+有 `scope_use`、`initiallyVisible: false`、走 `useStudioRuntimeReady` 闸门）与权限集合
 （`ui.slot.*` 恰好 `ui.slot.activity-tab`、`ui.slot.turn-card` 两项），以及覆盖层的归属：
 `data-astravia-plugin-root` 只许出自 `PanelOverlay.tsx`，`createPortal` / `fixed` / 数字 `z-index`
 只许出现在覆盖层与拿着它的外壳里。

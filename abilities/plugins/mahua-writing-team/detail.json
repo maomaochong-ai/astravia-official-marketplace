@@ -86,7 +86,7 @@
 			"items": [
 				{
 					"title": "Install Mahua Novels from the marketplace",
-					"description": "Once installed, the activity panel's tab bar already carries Mahua Novels — one click opens the workbench. When you want the chat column's width back, the fullscreen button in the workbench header spreads the same workbench over the entire window. No API key is needed to start — the bundled community credential unlocks it."
+					"description": "Once installed, the workbench stays out of the tab bar until it is used: ask for a chapter and the studio opens as a tab in that conversation, or add it yourself from the activity panel's + menu. When you want the chat column's width back, the fullscreen button in the workbench header spreads the same workbench over the entire window. No API key is needed to start — the bundled community credential unlocks it."
 				},
 				{
 					"title": "Open the workbench and say what you want to write",

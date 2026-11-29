@@ -23,9 +23,10 @@ describe("the activity tab", () => {
 		expect(index).toMatch(/id: LOGO_TAB_ID,[\s\S]{0,200}component: PanelShell,/);
 	});
 
-	it("re-asserts visibility per conversation instead of once at activation", () => {
-		// Attach records are keyed by cwd; at app start there may be no displayed conversation.
-		expect(index).toMatch(/conversation-changed[\s\S]{0,900}setActivityTabVisible\(LOGO_TAB_ID, true, \{ cwd \}\)/);
+	it("follows the conversation without re-attaching the tab", () => {
+		// 会话订阅只用来记 scope；上栏由开关 / 工具 / 图片卡片决定，不在每条会话里强写 true。
+		expect(index).toMatch(/conversation-changed[\s\S]{0,600}setActiveConversation\(cwd\)/);
+		expect(index).not.toMatch(/setActivityTabVisible\(LOGO_TAB_ID, true, \{ cwd \}\)/);
 	});
 
 	it("takes its icon from the plugin's own mark", () => {

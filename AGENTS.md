@@ -279,6 +279,10 @@ version: 1.0.0           # 必须 === 条目的 version
   不为假设中的未来需求预装工具。
 - 使用 Tailwind 时在 Vite 中接入 `@tailwindcss/vite`，样式入口导入 `tailwindcss`，组件优先使用 utility class；
   仅宿主主题变量映射、第三方内容适配或 utility 难以清晰表达的规则保留业务 CSS。依赖版本与锁文件必须随源码提交。
+- 插件注册的活动面板标签默认**只入池不上栏**：显式写 `initiallyVisible: false`。宿主的缺省值是 `true`，
+  漏写一次就等于在每条会话的标签栏里常驻一张面板；上栏交给输入栏开关、工具调用（`openActivityTab`）
+  或用户从面板「+」添加（先例见 [todesk ADR 0009](docs/adr/todesk/adr-0009-dormant-panel-and-no-embedded-native-window.md)）。
+  `tests/plugin-activity-tabs.test.mjs` 钉住这条规则。
 
 ### bundle
 

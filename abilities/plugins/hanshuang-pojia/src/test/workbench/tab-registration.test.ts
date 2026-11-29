@@ -46,9 +46,9 @@ describe("activity tab registration", () => {
 		expect(tabAt).toBeLessThan(runtimeAt);
 	});
 
-	it("explicitly attaches the tab so a stale detach record cannot hide it", () => {
-		// 减号留下的记录优先于 initiallyVisible；注册后必须显式 attach 一次。
-		expect(body).toContain("setActivityTabVisible(TAB_ID, true)");
+	it("does not attach itself, so a conversation that never asked for it has no tab", () => {
+		// 注册只入池。detach 记录本来就落在「+」的可添加池里，反向 attach 只会把标签强塞给每条会话。
+		expect(body).not.toContain("setActivityTabVisible(TAB_ID, true)");
 	});
 
 	it("covers every interactive scenario, because scope_use is fail-closed", () => {

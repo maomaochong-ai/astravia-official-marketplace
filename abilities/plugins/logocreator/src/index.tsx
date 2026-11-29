@@ -26,9 +26,10 @@ import { registerTools } from "./tools/register-tools";
  *  1. **the tab goes first**, in its own guard;
  *  2. every later step is individually guarded, so one failure cannot roll back the
  *     ones before it;
- *  3. the tab is also explicitly attached (`setActivityTabVisible(true)`), because a
- *     user who once hit the minus leaves a *detach* record that overrides
- *     `initiallyVisible` for that project — the tab would stay gone forever;
+ *  3. the tab is **not** attached here. `initiallyVisible: false` puts it in the panel's
+ *     "+" pool; a composer toggle, a tool call or an image card attaches it for the
+ *     conversation that actually asked for it. Attaching at activation is what used to put
+ *     a logo canvas in every conversation's tab strip.
  *  4. `scope_use` is widened to every interactive scenario: it is fail-closed, so a
  *     narrow list silently hides the tab in CLI/IM sessions.
  */
@@ -99,9 +100,10 @@ export default definePlugin({
 		 *  2. **A registration that throws is retried with the smallest payload.** An unsupported
 		 *     option taking the whole call down inside our own guard is how "installed but no tab"
 		 *     happened: nothing failed loudly, the tab just was not there.
-		 *  3. **Visible per conversation.** Attach records are keyed by the session cwd, and at app
-		 *     start there may be no displayed conversation yet — so the unconditional
-		 *     `setActivityTabVisible(true)` can land on nothing. Re-asserted on every change below.
+		 *  3. **Into the pool, not onto the bar.** `initiallyVisible: false` keeps the tab out of
+		 *     every conversation's strip; the composer toggle, the tools and the image card's
+		 *     "open in canvas" all go through `setActivityTabVisible(true)` +
+		 *     `openActivityTab`, so the tab appears exactly where somebody asked for it.
 		 */
 		const tabIcon = ctx.plugin.iconUrl ? (
 			<img src={ctx.plugin.iconUrl} alt="" className="size-4 shrink-0 object-contain" draggable={false} />
@@ -117,7 +119,7 @@ export default definePlugin({
 					icon: tabIcon,
 					order: 26,
 					scope_use: [...SCOPES],
-					initiallyVisible: true,
+					initiallyVisible: false,
 					retention: "warm",
 					component: PanelShell,
 				});
@@ -135,16 +137,9 @@ export default definePlugin({
 				});
 			}
 			owned.push(disposable);
-			// Clear a stale detach record left by a previous "hide this tab" click.
-			try {
-				ctx.ui.setActivityTabVisible(LOGO_TAB_ID, true);
-			} catch {
-				/* 没有活跃会话时就是 no-op；下面的 conversation-changed 会补上。 */
-			}
 		});
 
 		// ── 2. keep our scope pointer on the conversation the host is showing ──
-		//      and make sure the tab really is on the strip for that conversation.
 		//
 		//      这条订阅需要 `agent.session.read`，而升级不会自动授予新权限。没有它也能用：
 		//      面板自己走 `useActiveConversation()`（不需要额外权限）。所以这里只在有权限时订，
@@ -167,14 +162,7 @@ export default definePlugin({
 						if (event.type !== "conversation-changed") return;
 						const { cwd } = event.conversation;
 						setActiveConversation(cwd);
-						// Attach records are per cwd; without this a tab hidden once stays hidden in
-						// every later conversation even though `initiallyVisible` is true.
-						if (!cwd) return;
-						try {
-							ctx.ui.setActivityTabVisible(LOGO_TAB_ID, true, { cwd });
-						} catch {
-							/* 旧宿主不接第三参：保持原行为，不因此中断事件订阅。 */
-						}
+						// 这里只记会话，不再 attach：上栏是用户或工具的事，见上面的第 3 条。
 					}),
 				);
 			});

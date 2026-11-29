@@ -218,7 +218,9 @@ export default definePlugin({
 			label: ctx.i18n.t("tab.label"),
 			order: 22,
 			scope_use: ["conversation", "project"],
-			initiallyVisible: true,
+			// 默认不上栏：REA 是「用的时候才开」的工作流面板，输入栏开关会
+			// openActivityTab 把它 attach 上栏，用户也能从「+」添加。
+			initiallyVisible: false,
 			component: () => (
 				<ReaWorkflowTab
 					provider={provider}

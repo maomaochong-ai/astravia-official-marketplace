@@ -1,0 +1,138 @@
+{
+	"schemaVersion": 1,
+	"blocks": [
+		{
+			"type": "hero",
+			"eyebrow": "生成速度",
+			"title": "每条回复下面一行：它写得多快，又读了什么",
+			"description": "最新一轮回复下方只占一行：估算的生成速度（tok/s）和这一轮回答用到的来源。点站点图标在浏览器里打开，点这一行看首字延迟、速度走势，也能把来源整份复制走。",
+			"badges": [
+				"实时 tok/s",
+				"站点图标",
+				"来源可复制",
+				"装完即用"
+			]
+		},
+		{
+			"type": "showcase",
+			"showcase": {
+				"template": "chat-over-canvas",
+				"canvas": "generic",
+				"user_prompt": "容器查询现在能在生产环境用了吗？",
+				"assistant_reply": "≈118 tok/s · 首字 0.8 s · 3 个来源 · caniuse"
+			}
+		},
+		{
+			"type": "feature-grid",
+			"title": "生成过程中就能看见",
+			"items": [
+				{
+					"icon": "solar:speedometer-max-linear",
+					"title": "边写边算",
+					"description": "看得到最近两秒的速度，也知道模型此刻在做什么：等首字、写回复、写工具参数，还是在跑工具。"
+				},
+				{
+					"icon": "solar:flag-linear",
+					"title": "结束时结算",
+					"description": "一轮结束后换成整轮平均速度，工具执行的时间不计入分母。"
+				},
+				{
+					"icon": "solar:chart-2-linear",
+					"title": "点开就是详情",
+					"description": "固定尺寸的左右两栏：实时走势、首字延迟、本次与本轮平均、生成耗时，以及这一轮调了几次模型。"
+				},
+				{
+					"icon": "solar:shield-check-linear",
+					"title": "只数回复，不读你的提问",
+					"description": "速度来自模型流式返回的正文，来源来自它自己回复里的链接。插件不读你发出去的提示词。"
+				}
+			]
+		},
+		{
+			"type": "feature-grid",
+			"title": "来源就在手边",
+			"items": [
+				{
+					"icon": "solar:link-round-linear",
+					"title": "三个以内逐个列",
+					"description": "来源少时，每个站点带自己的图标和域名；超过三个就叠起图标，写成「caniuse.com 等 4 个来源」。"
+				},
+				{
+					"icon": "solar:square-arrow-right-up-linear",
+					"title": "在你期待的地方打开",
+					"description": "点站点图标，用系统默认浏览器打开那个页面，不塞进侧边栏。"
+				},
+				{
+					"icon": "solar:copy-linear",
+					"title": "复制成 Markdown",
+					"description": "详情里列出每个来源的标题，并标明是回复引用的还是工具打开的，可一键复制成编号列表。"
+				},
+				{
+					"icon": "solar:shield-keyhole-linear",
+					"title": "图标由桌面端自己取",
+					"description": "站点图标由桌面端向那个站点请求，不交给第三方图标服务。"
+				}
+			]
+		},
+		{
+			"type": "feature-grid",
+			"title": "这些数字怎么来的",
+			"items": [
+				{
+					"icon": "solar:bolt-linear",
+					"title": "实时速度",
+					"description": "按流收到的文本折算最近 2 秒的输出 token。模型卡住时读数会掉向 0，慢和停一眼就分得出。"
+				},
+				{
+					"icon": "solar:calculator-minimalistic-linear",
+					"title": "本轮平均",
+					"description": "输出 token ÷ 实际生成时间。工具执行和等首字的时间不算在内。"
+				},
+				{
+					"icon": "solar:stopwatch-linear",
+					"title": "首字延迟",
+					"description": "从发出请求到拿到第一个思考、正文或工具参数 token 的时间。"
+				},
+				{
+					"icon": "solar:tag-price-linear",
+					"title": "≈ 是估算值",
+					"description": "token 数按收到的文本换算（约四个字符一个 token）。宿主若上报真实用量会替换掉它；当前宿主不上报。"
+				}
+			]
+		},
+		{
+			"type": "steps",
+			"title": "三步开始用",
+			"items": [
+				{
+					"title": "从能力市场安装生成速度",
+					"description": "不用配置，也不用连账号。普通会话与项目会话里，它出现在最新一轮回复下方。"
+				},
+				{
+					"title": "照常对话",
+					"description": "模型生成时速度就填进来，一轮结束自动结算；这一轮读过的站点会跟在后面。"
+				},
+				{
+					"title": "点你需要的那处",
+					"description": "点站点图标打开页面；点这一行打开详情，看走势和全部来源。"
+				}
+			]
+		},
+		{
+			"type": "callout",
+			"tone": "info",
+			"title": "要知道的",
+			"content": "这一行上的数字全部由插件按流式文本自己估算，不依赖服务商上报用量，所以始终带「≈」。宿主不上报用量时，token 构成那一块会写明无法显示。图标是从你引用的站点上取的，这也是它需要网络权限的原因。"
+		},
+		{
+			"type": "links",
+			"title": "延伸阅读",
+			"items": [
+				{
+					"label": "这些数字是怎么算的",
+					"href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/generation-speed/README.md"
+				}
+			]
+		}
+	]
+}

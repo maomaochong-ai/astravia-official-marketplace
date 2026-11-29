@@ -33,8 +33,10 @@ export default definePlugin({
       // coloured brand mark, and an explicit lucide glyph replaced it with a mono default.
       component: panel,
       scope_use: ["conversation", "project"],
-      // On the tab bar from the start, so the panel is discoverable without setup.
-      initiallyVisible: true,
+      // Into the "+" pool, not onto the bar: every conversation used to open with a
+      // downloader tab it never asked for. The composer chip below attaches and opens it,
+      // tools do the same, and the host remembers it per workspace once a user adds it.
+      initiallyVisible: false,
       retention: "warm",
     });
 

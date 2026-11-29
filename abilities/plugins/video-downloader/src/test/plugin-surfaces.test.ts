@@ -70,20 +70,18 @@ describe("plugin activation surfaces", () => {
     registrations.agentTool = [];
   });
 
-  it("registers the queue as both a workspace view and an addable activity tab", async () => {
+  it("registers the queue as an addable activity tab", async () => {
     const { context } = createContext();
     await plugin.activate(context as never);
 
-    const view = registrations.workspaceView.find((entry) => entry.id === "downloader");
-    expect(view).toBeDefined();
-    expect(view?.label).toBe("%downloader.title%");
+    // 侧边栏工作区视图已移除（见 src/index.tsx 的注释）：队列只有一个形态，一枚活动标签。
 
     const tab = registrations.activityTab[0];
     expect(tab?.id).toBe("downloads");
     expect(tab?.label).toBe("%downloader.title%");
     expect(tab?.scope_use).toEqual(["conversation", "project"]);
-    // On the tab bar from the start; the composer chip only opens and hides it.
-    expect(tab?.initiallyVisible).toBe(true);
+    // Into the panel's "+" pool; the composer chip below is what attaches and opens it.
+    expect(tab?.initiallyVisible).toBe(false);
   });
 
   it("opens the panel from the composer chip", async () => {
@@ -112,7 +110,7 @@ describe("plugin activation surfaces", () => {
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ message: "error.serviceStart" }));
 
     await dispose();
-    expect(disposed).toEqual(expect.arrayContaining(["action", "tab", "view", "detail"]));
+    expect(disposed).toEqual(expect.arrayContaining(["action", "tab", "detail"]));
   });
 
   it("registers the reverse-direction resolve tool for the agent", async () => {

@@ -103,21 +103,22 @@ describe("the tab is registered", () => {
 		expect(tab).toBeLessThan(conversation);
 	});
 
-	it("attaches itself, clearing a stale detach record", () => {
+	it("stays in the pool: activation does not attach it to the bar", () => {
 		const { ctx, setActivityTabVisible } = context();
 		const dispose = plugin.activate?.(ctx) as (() => void) | void;
-		// A user who pressed the minus leaves `-logocreator:logocreator-canvas`, and that
-		// record beats `initiallyVisible`. Only an explicit attach brings it back.
-		expect(setActivityTabVisible).toHaveBeenCalledWith(LOGO_TAB_ID, true);
+		// `initiallyVisible: false` is the whole point: the composer toggle, a tool call or an
+		// image card attaches the tab for the conversation that asked. Attaching here is what
+		// put a logo canvas in every conversation's strip.
+		expect(setActivityTabVisible).not.toHaveBeenCalledWith(LOGO_TAB_ID, true);
 		if (typeof dispose === "function") dispose();
 	});
 
-	it("shows in every interactive scenario, not just two", () => {
+	it("shows in every interactive scenario, not just two, and off the bar by default", () => {
 		const { ctx, registered } = context();
 		const dispose = plugin.activate?.(ctx) as (() => void) | void;
 		const tab = registered[0] as { id: string; scope_use: string[]; initiallyVisible: boolean };
 		expect(tab.id).toBe(LOGO_TAB_ID);
-		expect(tab.initiallyVisible).toBe(true);
+		expect(tab.initiallyVisible).toBe(false);
 		// Fail-closed list: leaving a scenario out hides the tab there.
 		expect(tab.scope_use).toEqual(expect.arrayContaining(["conversation", "project", "im-claw", "cli"]));
 		if (typeof dispose === "function") dispose();

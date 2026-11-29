@@ -37,6 +37,11 @@ export default definePlugin({
       order: APP.tabOrder,
       // fail-closed in the host: an empty or missing list hides the tab everywhere.
       scope_use: ["conversation", "project"],
+      // Off the bar until somebody asks for it. The editor is reached from the
+      // conversation (the skill plus `excalidraw_open`), and each mount compiles the
+      // editor bundle — a tab parked in every conversation is pure cost. Registering
+      // still puts it in the panel's "+" pool, and `openActivityTab` attaches it.
+      initiallyVisible: false,
       retention: "pinned",
       component: function ExcalidrawActivityTab(): JSX.Element {
         return <EditorTab ctx={ctx} />;

@@ -346,8 +346,8 @@ export default definePlugin({
 		 *
 		 *   1. tab 第一，独占一个 guard；
 		 *   2. 后续每步各自 guard，一步失败不回收前面已注册的东西；
-		 *   3. 注册后再显式 setActivityTabVisible(true)：用户点过减号会留下 detach 记录，
-		 *      而显式记录优先于 initiallyVisible，不主动 attach 就永久消失；
+		 *   3. 注册后**不**主动 attach：`initiallyVisible: false` 把它放进「+」池，上栏由输入框开关、
+		 *      工具调用或「+」菜单决定。以前这里强制 attach，结果每条会话都先摆一张工作台。
 		 *   4. scope_use 是 fail-closed，只写 conversation/project 会让 CLI / IM 会话看不到它。
 		 */
 		try {
@@ -363,8 +363,7 @@ export default definePlugin({
 					initiallyVisible: false,
 				}),
 			);
-			// 清掉历史 detach 记录，让 + 列表里一定能看到它。
-			ctx.ui.setActivityTabVisible(TAB_ID, true);
+			// 注册只入池。detach 记录本来就落在「+」的可添加池里，不需要反向 attach 去覆盖它。
 			console.log("[hanshuang-pojia] activity tab registered");
 		} catch (error) {
 			// 唯一不能静默失败的一步：tab 没注册，插件就等于没装。

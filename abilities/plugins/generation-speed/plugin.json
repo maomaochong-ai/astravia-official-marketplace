@@ -1,0 +1,30 @@
+{
+  "id": "generation-speed",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "icon": "assets/icon.png",
+  "version": "0.1.0",
+  "pluginApiVersion": "^2.0.0",
+  "entry": "dist/mf-manifest.json",
+  "moduleFederation": {
+    "remoteName": "generation_speed",
+    "expose": "./plugin"
+  },
+  "styles": [
+    "dist/style.css"
+  ],
+  "permissions": [
+    "ui.slot.turn-card",
+    "agent.session.read",
+    "shell.openExternal",
+    "network.fetch"
+  ],
+  "author": "Astravia",
+  "guidingWords": [],
+  "defaultLocale": "en",
+  "network": {
+    "allowedHosts": [
+      "*"
+    ]
+  }
+}

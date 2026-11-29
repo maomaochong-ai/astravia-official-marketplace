@@ -420,8 +420,8 @@ describe("visual language stays on host tokens", () => {
 		expect(tab).toContain("ctx.ui.registerActivityTab(");
 		// fail-closed：没声明的场景下一个都不出现。
 		expect(tab).toMatch(/scope_use: \["conversation", "project"\]/);
-		// 默认就上橱：入口不押在宿主条件化的「+」池上（ADR 0025 末尾补注）。
-		expect(tab).toContain("initiallyVisible: true");
+		// 默认只入池：上栏由工具调用 / 章节卡片或用户从「+」添加触发（ADR 0025 末尾补注）。
+		expect(tab).toContain("initiallyVisible: false");
 		expect(tab).toContain("component: WorkbenchMount");
 		expect(SOURCE_FILES.filter((path) => read(path).includes("registerWorkspaceView"))).toEqual([]);
 
