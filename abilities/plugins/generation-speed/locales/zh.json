@@ -29,6 +29,7 @@
 	"details.trend": "本轮实时速度走势",
 	"details.usage": "上一次调用的 token 构成",
 	"details.usageUnavailable": "当前宿主不返回 token 明细。",
+	"details.received": "已收到的输入：{{list}}",
 	"details.model": "模型：{{value}}",
 	"details.estimatedNote": "≈ 由流式文本估算",
 	"turnStatus.running": "生成中",
