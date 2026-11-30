@@ -26,19 +26,11 @@ export function SpeedPanel({
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
 	const running = turn?.status === "running";
-
-	// 没有可显示的调用（思考 / 等首字 / 宿主什么都没送）：
-	// 不再只留一句阶段名——把“收到过什么”一并摆出来，否则用户看到的就是一个空盒子。
+	// 与上游一致：没有可显示的调用时只留一句占位。
 	if (!readout || !call) {
-		const list = (snapshot.received ?? []).length
-			? (snapshot.received ?? []).map((entry) => `${entry.type}×${entry.count}`).join(" · ")
-			: "—";
 		return (
-			<div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-				<span>{running ? t(`phase.${snapshot.phase}`) : t("details.speedEmpty")}</span>
-				<span className="max-w-[80%] truncate text-[11px] leading-4 text-muted-foreground/80">
-					{t("details.received", { list })}
-				</span>
+			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+				{t("details.speedEmpty")}
 			</div>
 		);
 	}
@@ -102,20 +94,15 @@ export function SpeedPanel({
 				</div>
 				<div className="flex flex-col gap-2">
 					<span className="text-xs font-semibold text-foreground">{t("details.usage")}</span>
-					{call.usage ? (
-						<TokenUsageBar
-							usage={call.usage}
-							labels={{
-								input: t("metric.inputTokens"),
-								cacheRead: t("metric.cacheRead"),
-								cacheWrite: t("metric.cacheWrite"),
-								output: t("metric.outputTokens"),
-							}}
-						/>
-					) : (
-						// 连估算都拿不到（没有正文、没有用量）时的兵底。
-						<span className="text-xs text-muted-foreground">{t("details.usageUnavailable")}</span>
-					)}
+					<TokenUsageBar
+						usage={call.usage}
+						labels={{
+							input: t("metric.inputTokens"),
+							cacheRead: t("metric.cacheRead"),
+							cacheWrite: t("metric.cacheWrite"),
+							output: t("metric.outputTokens"),
+						}}
+					/>
 				</div>
 			</section>
 		</div>

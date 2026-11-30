@@ -52,7 +52,7 @@ export function HudDetailsDialog({
 			>
 				<DialogHeader className="gap-3">
 					<DialogTitle>{t("details.title")}</DialogTitle>
-					<ButtonGroup shape="pill" role="tablist" aria-label={t("details.title")} className="self-start">
+					<ButtonGroup role="tablist" aria-label={t("details.title")} className="self-start">
 						<ButtonGroupItem
 							role="tab"
 							aria-selected={tab === "speed"}

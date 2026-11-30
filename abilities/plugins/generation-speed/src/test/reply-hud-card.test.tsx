@@ -136,14 +136,15 @@ describe("reply HUD card: speed row", () => {
 		expect(dialog.textContent).toContain("Shows up while the model is generating");
 	});
 
-	it("says the token breakdown is unavailable instead of drawing an empty bar", async () => {
-		// 当前宿主不返回真实用量：`usage` 恒为 null，界面必须如实说明，而不是画一根全空的条。
+	it("keeps the token bar in place with dashes when there is no usage yet", async () => {
+		// 与上游一致：没有用量时仍然渲染比例条与图例，数值位置显示「—」，布局不跳。
 		snapshot = makeSnapshot({ call: makeCall({ usage: null }), turn: makeTurn() });
 		render(<TurnSpeedCard />);
 		await userEvent.click(screen.getByRole("button", { name: /113 tok\/s/ }));
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog.textContent).toContain("Token usage of the last call");
-		expect(dialog.textContent).toContain("This host does not report a token breakdown.");
+		expect(dialog.textContent).toContain("Input tokens");
+		expect(dialog.textContent).toContain("—");
 	});
 
 	it("draws the live speed trend in the dialog while generating", async () => {
