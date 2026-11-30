@@ -83,4 +83,18 @@ describe("generation metrics store", () => {
 		expect(snapshot.call).not.toBeNull();
 		expect(snapshot.turn?.outputTokens).toBe(100);
 	});
+
+	// 用户看到「模型：—」：attach 重建 state 时把 model 一起清了。模型是会话级属性，
+	// 换会话 / 重挂载都要留着，而且 attach 之后必须能重新填上。
+	it("keeps the model name across attach and refills it after a reset", () => {
+		generationMetricsStore.noteModel("deepseek-v4-flash");
+		expect(generationMetricsStore.getSnapshot().call?.model?.id ?? null).toBeNull();
+
+		generationMetricsStore.attach("s9");
+		generationMetricsStore.noteModel("deepseek-v4-flash");
+		generationMetricsStore.observe({ id: "s9", isStreaming: false }, reply(0));
+		generationMetricsStore.observe({ id: "s9", isStreaming: true }, reply(400));
+
+		expect(generationMetricsStore.getSnapshot().call?.model?.id).toBe("deepseek-v4-flash");
+	});
 });

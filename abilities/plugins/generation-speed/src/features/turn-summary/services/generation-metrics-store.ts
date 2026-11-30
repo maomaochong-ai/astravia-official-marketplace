@@ -75,9 +75,11 @@ class GenerationMetricsStore {
 	 * 宿主的 `useActiveConversation().model` 一直有值，这里补上。
 	 */
 	noteModel = (model: string | null): void => {
-		if (!model || this.state.model === model) return;
+		if (!model) return;
+		// 赋值与通知分开：即使值没变也要保证 state 里有（attach 可能刚重建过）。
+		const changed = this.state.model !== model;
 		this.state.model = model;
-		this.publish();
+		if (changed) this.publish();
 	};
 
 	/**
@@ -100,7 +102,9 @@ class GenerationMetricsStore {
 	attach = (sessionId: string | null): void => {
 		if (sessionId === this.feedSessionId) return;
 		this.feedSessionId = sessionId;
-		this.state = { ...createGenerationMetricsState(), sessionId };
+		// 换会话：读数从零开始，但模型名保留——它是会话级属性，不是本轮数据。
+		// 之前整块重建连 model 一起清掉，详情就显示「模型：—」了。
+		this.state = { ...createGenerationMetricsState(), sessionId, model: this.state.model };
 		this.publish();
 		this.stopClock();
 	};
