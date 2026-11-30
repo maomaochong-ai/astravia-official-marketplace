@@ -6,8 +6,7 @@ import {
 	type GenerationMetricsSnapshot,
 	type GenerationMetricsState,
 } from "./generation-metrics";
-import { readLatestAssistantUsage, subscribeSession } from "./session-feed";
-
+import { measureReplyTokens } from "./reply-token-estimate";
 /** 生成中每 250ms 采一次：与上游宿主的上报节奏一致，肉眼看到的是同一档平滑度。 */
 const SAMPLE_INTERVAL_MS = 250;
 
@@ -29,6 +28,18 @@ function lastUserMessage(messages: readonly ConversationMessage[]): { id: string
 	return null;
 }
 
+/** 倒数第二条助手消息的正文：用来估「上一轮同样注入的上下文」（缓存可命中部分）。 */
+function secondLastAssistantMessage(messages: readonly ConversationMessage[]): string | undefined {
+	let seen = 0;
+	for (let index = messages.length - 1; index >= 0; index -= 1) {
+		const message = messages[index];
+		if (message?.role !== "assistant") continue;
+		seen += 1;
+		if (seen === 2) return message.text;
+	}
+	return undefined;
+}
+
 /**
  * 生成读数。三条来源都收在这里（顺序即可靠性，见 `session-feed.ts` 与 `generation-metrics.ts`）：
  *
@@ -44,10 +55,7 @@ class GenerationMetricsStore {
 	private snapshot: GenerationMetricsSnapshot = sampleGenerationMetrics(this.state, this.state.sampledAt);
 	private readonly listeners = new Set<() => void>();
 	private timer: ReturnType<typeof setInterval> | null = null;
-	private detachFeed: (() => void) | null = null;
 	private feedSessionId: string | null = null;
-	/** 上一次 observe 的输入签名：会话 + 条数 + 末条字数 + 是否流式。 */
-	private readonly hydrated = new Set<string>();
 	private observedSignature = "";
 	private observedActiveId: string | null = null;
 
@@ -61,50 +69,28 @@ class GenerationMetricsStore {
 	getSnapshot = (): GenerationMetricsSnapshot => this.snapshot;
 
 	/**
-	 * 把上一轮的真实用量补回来（重载 / 切回旧会话）。幂等：每个会话只读一次。
-	 * 读失败不影响任何实时链路。
+	 * 历史用量回填已停用。
+	 *
+	 * 它需要 `window.astravia.session.getFullHistory`，而插件侧没有那个访问权（宿主给插件的
+	 * 每个 API 都要求它注入的 token，自行调用会抛 `Host API access denied`，渲染期抛错会
+	 * 把整张卡片清空）。保留成空实现，避免调用方改动；真实用量等 SDK 以后开放转发再说。
 	 */
-	hydrate = (sessionId: string | null): void => {
-		if (!sessionId || this.hydrated.has(sessionId)) return;
-		this.hydrated.add(sessionId);
-		void readLatestAssistantUsage(sessionId).then((usage) => {
-			if (!usage || this.state.sessionId !== sessionId) return;
-			applyMetricsInput(this.state, {
-				type: "history-usage",
-				at: Date.now(),
-				input: usage.input,
-				output: usage.output,
-				cacheRead: usage.cacheRead,
-				cacheWrite: usage.cacheWrite,
-				modelId: usage.modelId,
-			});
-			this.publish();
-		});
-	};
+	hydrate = (_sessionId: string | null): void => {};
 
 	/**
-	 * 接到宿主会话事件流上（真实用量）。换会话时自动换订阅；同一会话重复调用是幂等的。
-	 * 宿主没有这条 IPC 时 `subscribeSession` 返回 null，另两条来源照常工作。
+	 * 换会话：读数从零开始。
+	 *
+	 * 不再自己去订阅宿主会话事件：插件侧没有 `window.astravia.session` 的访问权（那个 API
+	 * 每个函数都要求宿主注入的 token，自行调用会抛 `Host API access denied`，渲染期抛错
+	 * 会把整张卡片清空）。事件只走 SDK 的 `ctx.conversation.on`（见 index.tsx），
+	 * 用量靠 `observe()` 的正文估算。
 	 */
 	attach = (sessionId: string | null): void => {
 		if (sessionId === this.feedSessionId) return;
 		this.feedSessionId = sessionId;
-		this.detachFeed?.();
-		this.detachFeed = null;
-
-		if (this.state.sessionId !== sessionId) {
-			// 换会话：读数从零开始，但保留已建立的监听。
-			this.state = { ...createGenerationMetricsState(), sessionId };
-			this.publish();
-			this.stopClock();
-		}
-		if (!sessionId) return;
-
-		this.detachFeed = subscribeSession(sessionId, (event) => {
-			applyMetricsInput(this.state, event);
-			this.publish();
-			this.syncClock();
-		});
+		this.state = { ...createGenerationMetricsState(), sessionId };
+		this.publish();
+		this.stopClock();
 	};
 
 	/** 插件 SDK 事件：相位、工具调用、轮次边界。 */
@@ -147,6 +133,22 @@ class GenerationMetricsStore {
 			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
 			streaming: active.isStreaming === true,
 		});
+
+		// 宿主不给真实用量时，用正文量一份估算：`<system>` 段是本次发送的上下文，
+		// 剩下的才是模型输出。写进 lastUsage，换轮后仍可展示「上一次调用」。
+		if (reply?.text) {
+			const previousReply = secondLastAssistantMessage(messages);
+			const measured = measureReplyTokens(reply.text, previousReply);
+			this.state.lastUsage = {
+				usage: {
+					input: measured.input,
+					output: measured.output,
+					cacheRead: measured.cacheRead,
+					cacheWrite: measured.cacheWrite,
+				},
+				modelId: this.state.model,
+			};
+		}
 		const after = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
 		if (after === before) return;
 
@@ -161,8 +163,6 @@ class GenerationMetricsStore {
 
 	dispose(): void {
 		this.stopClock();
-		this.detachFeed?.();
-		this.detachFeed = null;
 		this.feedSessionId = null;
 		this.listeners.clear();
 		this.state = createGenerationMetricsState();

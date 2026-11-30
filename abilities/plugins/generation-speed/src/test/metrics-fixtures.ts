@@ -18,6 +18,7 @@ export function makeCall(overrides: Partial<GenerationCallMetrics> = {}): Genera
 		timeToFirstTokenMs: 400,
 		outputTokens: 480,
 		usage: { input: 2000, output: 480, cacheRead: 1500, cacheWrite: 0 },
+		usageEstimated: false,
 		model: { id: "claude-opus-5-5" },
 		...overrides,
 	};

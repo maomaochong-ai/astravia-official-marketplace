@@ -35,6 +35,8 @@ export interface GenerationCallMetrics {
 	outputTokens: number | null;
 	/** 真实用量；宿主没有上报时为 null。 */
 	usage: GenerationTokenUsage | null;
+	/** 这份构成是否由正文折算（`true` = 界面必须带 ≈）。 */
+	usageEstimated: boolean;
 	model: { id: string } | null;
 }
 
@@ -73,6 +75,13 @@ interface Sample {
 
 export interface GenerationMetricsState {
 	sessionId: string | null;
+	/**
+	 * 宿主上报过的最近一次真实用量。
+	 *
+	 * 单独留一份而不是只放在 `callUsage`：`beginTurn` 会把它清掉，但用户问的是
+	 * 「上一次调用的 token 构成」——换轮之后也要能显示。
+	 */
+	lastUsage: { usage: GenerationTokenUsage; modelId: string | null } | null;
 	model: string | null;
 	phase: GenerationPhase;
 	turnId: string | null;
@@ -132,6 +141,7 @@ function callStatus(state: GenerationMetricsState, streaming: boolean): Generati
 export function createGenerationMetricsState(now = Date.now()): GenerationMetricsState {
 	return {
 		sessionId: null,
+		lastUsage: null,
 		model: null,
 		phase: "idle",
 		turnId: null,
@@ -318,6 +328,10 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				cacheRead: input.cacheRead,
 				cacheWrite: input.cacheWrite,
 			};
+			state.lastUsage = {
+				usage: { input: input.input, output: input.output, cacheRead: input.cacheRead, cacheWrite: input.cacheWrite },
+				modelId: input.modelId ?? state.model,
+			};
 			state.realTurnOutput += input.output;
 			state.callEndedAt = input.at;
 			if (input.modelId) state.model = input.modelId;
@@ -398,6 +412,10 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				output: input.output,
 				cacheRead: input.cacheRead,
 				cacheWrite: input.cacheWrite,
+			};
+			state.lastUsage = {
+				usage: { input: input.input, output: input.output, cacheRead: input.cacheRead, cacheWrite: input.cacheWrite },
+				modelId: input.modelId ?? state.model,
 			};
 			state.realTurnOutput = input.output;
 			if (input.modelId) state.model = input.modelId;
@@ -531,8 +549,12 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 						? Math.max(0, state.firstTokenAt - state.turnStartedAt)
 						: null,
 				outputTokens: callOutput > 0 ? callOutput : null,
-				usage: state.callUsage,
+				// 有宿主上报的实时用量就用它；没有就用最近一次量到的（跨轮保留），
+				// 两者都是「上一次调用」的构成，界面靠 estimated 决定要不要带 ≈。
+				usage: state.callUsage ?? state.lastUsage?.usage ?? null,
 				model: state.model ? { id: state.model } : null,
+				/** 这份构成是不是由正文折算出来的。 */
+				usageEstimated: state.callUsage === null,
 			}
 		: null;
 

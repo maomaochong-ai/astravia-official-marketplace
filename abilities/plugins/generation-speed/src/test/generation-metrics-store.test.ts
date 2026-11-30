@@ -51,45 +51,19 @@ describe("generation metrics store", () => {
 		expect(generationMetricsStore.getSnapshot().turn?.outputTokens).toBe(100);
 	});
 
-	it("prefers the host session stream: real usage, real turn id, no estimate marker", () => {
-		// 用一个假的 window.astravia.session 模拟宿主 IPC。
-		let handler: ((event: unknown) => void) | null = null;
-		vi.stubGlobal("window", {
-			astravia: {
-				session: {
-					subscribe: (id: string, next: (event: unknown) => void) => {
-						handler = next;
-						return Promise.resolve(() => {
-							handler = null;
-						});
-					},
-				},
-			},
+	// 曾经直接订阅 `window.astravia.session`：宿主给插件的 API 都要它注入的 token，
+	// 自行调用会抛 `Host API access denied`，渲染期抛错把整张卡片清空。这条钉住
+	// 「attach 不再碰宿主 API」：即使宿主全局对象存在且会抛错，attach 也必须安静。
+	it("never touches window.astravia when attaching", () => {
+		const denied = vi.fn(() => {
+			throw new Error("Host API access denied");
 		});
+		vi.stubGlobal("window", { astravia: { session: { subscribe: denied, getFullHistory: denied } } });
 
-		generationMetricsStore.attach("s1");
-		// 订阅是异步 resolve 的，等一个微任务再灌事件。
-		return Promise.resolve().then(() => {
-			handler?.({ type: "conversation.turn.started", turnId: "turn-9", timestamp: 1_000 });
-			handler?.({ type: "model.request.started", turnId: "turn-9", modelCallIndex: 0, timestamp: 1_010 });
-			handler?.({ type: "text_delta", delta: "x".repeat(400), timestamp: 1_400 });
-			handler?.({
-				type: "usage.update",
-				timestamp: 2_000,
-				input: 1_000,
-				output: 250,
-				cacheRead: 600,
-				cacheWrite: 0,
-				model: { id: "opus" },
-			});
-
-			const snapshot = generationMetricsStore.getSnapshot();
-			expect(snapshot.turn?.turnId).toBe("turn-9");
-			expect(snapshot.turn?.outputTokens).toBe(250);
-			expect(snapshot.turn?.estimated).toBe(false);
-			expect(snapshot.call?.usage).toEqual({ input: 1_000, output: 250, cacheRead: 600, cacheWrite: 0 });
-			expect(snapshot.call?.model?.id).toBe("opus");
-		});
+		expect(() => generationMetricsStore.attach("s1")).not.toThrow();
+		expect(() => generationMetricsStore.hydrate("s1")).not.toThrow();
+		expect(denied).not.toHaveBeenCalled();
+		expect(generationMetricsStore.getSnapshot().supported).toBe(true);
 	});
 
 	it("reports supported as soon as a conversation id is known", () => {

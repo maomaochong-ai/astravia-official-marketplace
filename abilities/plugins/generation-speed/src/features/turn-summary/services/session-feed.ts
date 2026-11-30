@@ -1,13 +1,16 @@
 /**
- * 会话事件流：宿主自己的 IPC（`window.astravia.session.subscribe`）。
+ * 宿主会话事件 → 读数事件。
  *
- * 为什么绕开插件 SDK：SDK 的 `ctx.conversation.on` 只转发少数几种事件，宿主在
- * `plugin-host-bridge.ts#translate` 里把 `usage.update` 整个丢掉了——所以走 SDK 拿不到真实
- * token。可是**数据本身是有的**：`SessionEvent` 里带 `usage.update`（input/output/cacheRead/cacheWrite、
- * model）、`model.request.started`（turnId + modelCallIndex）、`conversation.turn.*`、
- * `tool.end`（durationMs）。这里把它们归一成读数自己的小事件集，就不再是「只靠估算」。
+ * **重要限制（实测）：插件不能直接调用 `window.astravia.session.*`。**
+ * 宿主给插件暴露的每个 API 都是带 token 的守卫函数
+ * （`(token, ...args) => { if (token !== 私有 token) throw new Error("Host API access denied") }`），
+ * 那个 token 只由插件运行时在调用 SDK 方法时注入。插件侧自行访问 `window.astravia` 会把
+ * 业务参数当成 token 传进去，直接抛 `Host API access denied`——渲染期抛错会让整张卡片
+ * 被宿主的错误边界清空（用户看到的就是「回复下方什么都没有」）。
  *
- * 宿主没暴露这条 IPC 时返回 null，调用方回退到 SDK 事件 + 文本长度估算。
+ * 所以这里只保留**纯归一化**：把宿主 `SessionEvent` 的形状收窄成读数需要的那几种，
+ * 供将来由 SDK 转发的同类事件复用，以及给测试用。真正的订阅走 SDK 的
+ * `ctx.conversation.on`（见 `index.tsx`），用量只能靠字符估算。
  */
 
 export type FeedEvent =
@@ -64,7 +67,12 @@ function usageFromMessage(message: unknown, at: number): FeedEvent | null {
 	const candidate = message as {
 		readonly role?: unknown;
 		readonly model?: unknown;
-		readonly usage?: { readonly input?: unknown; readonly output?: unknown; readonly cacheRead?: unknown; readonly cacheWrite?: unknown };
+		readonly usage?: {
+			readonly input?: unknown;
+			readonly output?: unknown;
+			readonly cacheRead?: unknown;
+			readonly cacheWrite?: unknown;
+		};
 	};
 	if (candidate.role !== "assistant" || !candidate.usage) return null;
 	const input = asNumber(candidate.usage.input);
@@ -97,7 +105,6 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 	}
 
 	switch (type) {
-
 		case "model.request.started": {
 			const index = asNumber(event.modelCallIndex);
 			if (index === null) return null;
@@ -132,19 +139,14 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 				modelId: asString(event.model?.id) ?? null,
 			};
 		}
-		// 真实用量的第二条通路：每条已提交的助手消息自带 `usage`。
-		// `usage.update` 是按调用汇总的遥测，某些宿主/会话形态下不发；而这条消息
-		// 是渲染端重建历史必须的，一定会到，且一次调用一条。
+		// 真实用量的另外两条通路：已提交的助手消息、以及模型流的 done。
 		case "conversation.message.appended":
 			return usageFromMessage((event as { message?: unknown }).message, at);
-
-		// 第三条：模型流自带的 done —— 它携带的就是那次调用的完整 AssistantMessage。
 		case "done":
 			return event.channel === "assistant" ? usageFromMessage((event as { message?: unknown }).message, at) : null;
-		case "tool.end": {
+		case "tool.end":
 			// 工具执行时间不进生成速度的分母；这里只用来把相位拨回「两次调用之间」。
 			return { type: "tool-end", at, durationMs: asNumber(event.durationMs) ?? 0 };
-		}
 		case "session.lifecycle": {
 			// 兼容信号：新宿主用 conversation.turn.*，老宿主只有这一条。
 			const phase = asString(event.phase);
@@ -155,98 +157,4 @@ export function normalizeSessionEvent(raw: unknown, now = Date.now()): FeedEvent
 		default:
 			return null;
 	}
-}
-
-interface HistoryEntry {
-	readonly type?: unknown;
-	readonly message?: {
-		readonly role?: unknown;
-		readonly model?: unknown;
-		readonly usage?: {
-			readonly input?: unknown;
-			readonly output?: unknown;
-			readonly cacheRead?: unknown;
-			readonly cacheWrite?: unknown;
-		};
-	};
-}
-
-/**
- * 读回会话历史里最后一条助手消息的真实用量。
- *
- * 为什么需要：三条实时载体都只覆盖「卡片挂上以后的轮次」。重载插件、切回旧会话时，
- * 上一轮的 token 构成就无从得知——上游宿主因为是会话级度量所以不丢，本仓用一次
- * `getFullHistory` 读回来做对等实现。读失败一律当没有，不影响实时链路。
- */
-export async function readLatestAssistantUsage(
-	sessionId: string,
-): Promise<{ input: number; output: number; cacheRead: number; cacheWrite: number; modelId: string | null } | null> {
-	const bridge = sessionBridge() as (SessionBridge & { getFullHistory?: (id: string) => Promise<unknown> }) | null;
-	if (!bridge?.getFullHistory) return null;
-	try {
-		const history = (await bridge.getFullHistory(sessionId)) as HistoryEntry[] | null;
-		if (!Array.isArray(history)) return null;
-		for (let index = history.length - 1; index >= 0; index -= 1) {
-			const message = history[index]?.message;
-			if (!message || message.role !== "assistant" || !message.usage) continue;
-			const input = asNumber(message.usage.input);
-			const output = asNumber(message.usage.output);
-			if (input === null || output === null) continue;
-			return {
-				input,
-				output,
-				cacheRead: asNumber(message.usage.cacheRead) ?? 0,
-				cacheWrite: asNumber(message.usage.cacheWrite) ?? 0,
-				modelId: asString(message.model),
-			};
-		}
-	} catch {
-		/* 读不到就当没有：实时链路仍在。 */
-	}
-	return null;
-}
-
-interface SessionBridge {
-	subscribe?: (sessionId: string, handler: (event: unknown) => void) => Promise<() => void>;
-}
-
-function sessionBridge(): SessionBridge | null {
-	if (typeof window === "undefined") return null;
-	const astravia = (window as unknown as { astravia?: { session?: SessionBridge } }).astravia;
-	return astravia?.session ?? null;
-}
-
-
-/**
- * 订阅一个会话。返回 dispose；宿主没有这条 IPC 时返回 null（调用方回退）。
- *
- * `subscribe` 是异步的：在它 resolve 之前又换了一次会话时，这里会立刻退订，
- * 避免两个会话的读数混在一起。
- */
-export function subscribeSession(sessionId: string, onEvent: (event: FeedEvent) => void): (() => void) | null {
-	const bridge = sessionBridge();
-	if (!bridge?.subscribe) return null;
-
-	let disposed = false;
-	let unsubscribe: (() => void) | null = null;
-
-	void bridge
-		.subscribe(sessionId, (raw) => {
-			if (disposed) return;
-			const event = normalizeSessionEvent(raw);
-			if (event) onEvent(event);
-		})
-		.then((release) => {
-			if (disposed) release();
-			else unsubscribe = release;
-		})
-		.catch(() => {
-			/* 订阅失败保持静默：调用方还有 SDK 事件与文本估算两条后备路径。 */
-		});
-
-	return () => {
-		disposed = true;
-		unsubscribe?.();
-		unsubscribe = null;
-	};
 }

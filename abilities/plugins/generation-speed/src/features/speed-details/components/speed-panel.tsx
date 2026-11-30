@@ -101,7 +101,10 @@ export function SpeedPanel({
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />
 				</div>
 				<div className="flex flex-col gap-2">
-					<span className="text-xs font-semibold text-foreground">{t("details.usage")}</span>
+					<span className="text-xs font-semibold text-foreground">
+						{t("details.usage")}
+						{call.usage && call.usageEstimated ? <span className="ml-1 font-normal text-muted-foreground">≈</span> : null}
+					</span>
 					{call.usage ? (
 						<TokenUsageBar
 							usage={call.usage}
@@ -113,7 +116,7 @@ export function SpeedPanel({
 							}}
 						/>
 					) : (
-						// 只在宿主确实没有上报用量时出现；有 usage.update 就会画真实比例条。
+						// 连估算都拿不到（没有正文、没有用量）时的兵底。
 						<span className="text-xs text-muted-foreground">{t("details.usageUnavailable")}</span>
 					)}
 				</div>
