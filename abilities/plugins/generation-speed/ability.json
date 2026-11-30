@@ -2,12 +2,11 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "generation-speed",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
     "path": "detail.json",
-    "fallback": "README.md",
     "meta": [
       {
         "key": "repository",
