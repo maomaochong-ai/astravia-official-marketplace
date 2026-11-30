@@ -3,8 +3,9 @@
  *
  * **为什么需要**：宿主当前版本（0.6.1）不向插件暴露真实 token 用量——`usage.update` 在插件
  * bridge 里被丢弃，`window.astravia.session.*` 又要宿主注入的 token（插件侧调用会抛
- * `Host API access denied`）。但用量在会话正文里是可量的：正文里的 `<system>` 段就是这次
- * 调用随请求发送的上下文（输入侧），剥掉它剩下的才是模型输出。
+ * `Host API access denied`）。但用量在会话正文里是可量的：
+ *   · 输入侧 = 这次调用随请求发送的上下文（`<system>` 段 + 之前的所有消息）；
+ *   · 输出侧 = 这条回复本身（剥掉注入段）。
  *
  * **怎么量**：真实 tokenizer 拿不到，按字符折算（CJK 1 字 ≈ 1 token、ASCII 4 字符 ≈ 1 token）。
  * 这是估算，界面必须标 ≈；但四个分量之间的相对关系与真实值同向。
@@ -53,21 +54,18 @@ function injectedContext(text: string): string {
  * 估一条回复的 token 构成。
  *
  * @param text 这条助手消息的正文（宿主 `ConversationMessage.text`）
- * @param previousText 同一会话里上一条助手消息的正文，用来估「可复用的前缀」
+ * @param context 这次请求携带的上下文：之前的消息正文 + 注入段。省略时只按本条正文算。
  */
-export function measureReplyTokens(text: string, previousText?: string): ReplyTokenBreakdown {
-	const injected = estimateTokens(injectedContext(text));
+export function measureReplyTokens(text: string, context = ""): ReplyTokenBreakdown {
+	const injected = injectedContext(text);
 	const output = estimateTokens(text.replace(SYSTEM_BLOCK, ""));
+	// 输入 = 本条里的注入段 + 之前所有消息。两者都是这次真正发出去的 token。
+	const input = estimateTokens(context) + estimateTokens(injected);
 
-	// 前缀复用：上一轮同样注入的那段，这一轮多半能命中缓存。
-	const previousInjected = estimateTokens(injectedContext(previousText ?? ""));
-	const cacheRead = Math.min(injected, previousInjected);
+	// 前缀复用：上一轮也发过的那段（上下文的主体）这一轮多半能命中缓存。
+	const reusable = Math.min(input, estimateTokens(context));
+	const cacheRead = reusable;
+	const cacheWrite = Math.max(0, input - cacheRead);
 
-	return {
-		input: injected,
-		output,
-		cacheRead,
-		cacheWrite: Math.max(0, injected - cacheRead),
-		estimated: true,
-	};
+	return { input, output, cacheRead, cacheWrite, estimated: true };
 }

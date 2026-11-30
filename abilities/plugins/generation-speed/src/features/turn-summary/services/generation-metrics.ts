@@ -463,16 +463,28 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				state.renderedChars = input.chars;
 				if (input.chars <= 0) return;
 
-				beginTurn(state, input.at);
+				// 这一轮已经在跑（`turn-start` 到过）就不重建：重建会清掉 sawTurnStart
+				// 与 firstTokenAt，首字延迟就变成 —。
+				const alreadyRunning = state.turnStatus === "running";
+				const hadTurnStart = state.sawTurnStart;
+				if (!alreadyRunning) beginTurn(state, input.at);
+				// beginTurn 会清掉 sawTurnStart；宿主已经告知过开始就把它带回来，
+				// 否则首字延迟永远算不出来（—）。
+				if (hadTurnStart) state.sawTurnStart = true;
 				state.turnTokens = input.chars / CHARS_PER_TOKEN;
 				state.lastActivityAt = input.at;
-				if (input.countExisting && input.streaming) {
-					// 正在生成：当成进行中的一轮，后续增长继续叠加。
-					state.firstTokenAt = input.at;
-					state.callStartedAt = input.at;
+
+				// 宿主说在流式 = 这一轮正在进行：保持 running，后续增长继续叠加。
+				// 之前只在 `countExisting` 为真时才走这一支，于是「先收到 turn-start、
+				// 再第一次观察」的正常时序被当成「已停」，整轮被结算掉，
+				// 首字延迟、本轮平均、生成耗时全部变成 —。
+				if (input.streaming) {
+					if (state.firstTokenAt === null) state.firstTokenAt = input.at;
+					if (state.callStartedAt === null) state.callStartedAt = input.at;
 					state.phase = "text";
 					return;
 				}
+
 				// 已停：直接给出结算值（速度不可知，token 数是估算）。
 				state.phase = "idle";
 				state.turnStatus = "completed";
@@ -545,11 +557,12 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 	// 这里把同一语义补齐：轮次在跑就算有一次调用，即使还没有数据。
 	const hasCall =
 		state.turnStatus === "running" || state.callStartedAt !== null || state.callTokens > 0 || state.callUsage !== null;
-	const measuredCallMs =
-		state.callStartedAt === null ? 0 : Math.max((state.callEndedAt ?? now) - state.callStartedAt, 1);
+	// 「本次平均」的分母必须是真正在出字的那段时长，而不是从 callStartedAt 到现在——
+	// 首字到达前、工具执行中、以及两次观察之间都不产出 token，算进去就会得到
+	// 8000 tok/s 这类荒谬值。这里与「本轮平均」同口径：只算生成相位的采样时长。
 	const callOutput = state.callUsage?.output ?? Math.round(state.callTokens);
 	const callTokensPerSecond =
-		state.callStartedAt === null || callOutput <= 0 ? null : callOutput / (measuredCallMs / 1000);
+		callOutput <= 0 || state.generatingMs <= 0 ? null : callOutput / (state.generatingMs / 1000);
 
 	const turnOutput = state.realTurnOutput > 0 ? state.realTurnOutput : Math.round(state.turnTokens);
 	const turnTokensPerSecond =

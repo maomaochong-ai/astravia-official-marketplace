@@ -1,44 +1,34 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../../../features/turn-summary/services/generation-metrics";
+import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
 import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import { SpeedIcon } from "./speed-icon";
 
 /**
  * 卡片第一行：生成中显示实时速度与阶段，本轮结束后显示整轮汇总，点击打开详情。
- *
- * 可见性只有一条规则：**这一轮开始之后就不消失**。以前是「没有 call 就隐藏」，
- * 于是思考阶段、以及宿主少发一个事件的那些轮次里，这一行会凭空不见——用户看到的就是
- * 「莫名其妙消失」。现在轮次在跑就显示状态，结算后留着上一轮的数字。
- *
- * 细节行的顺序与上游一致：首字 → 输出 token → 调用次数 → 模型名。
+ * 没有生成记录或宿主不支持时不显示。
  */
 export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetricsSnapshot; onOpen: () => void }) {
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
-	const running = turn?.status === "running";
-
-	if (!readout) return null;
-	// 没有任何读数：隐藏。有读数（哪怕已结算）就留着——用户要的就是「回复下方一直有它」。
-	const hasReading = call !== null || (turn?.outputTokens ?? 0) > 0;
-	if (!running && !hasReading) return null;
+	if (!readout || !call || readout.state === "empty") return null;
 
 	const live = readout.state === "live";
-	const waiting = readout.state === "waiting";
-
+	const running = turn?.status === "running";
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
-	const speed = waiting
-		? t("readout.waiting")
-		: !running && turn
+	const speed =
+		!running && turn
 			? formatSpeed(turn.tokensPerSecond, turn.estimated)
-			: formatSpeed(readout.tokensPerSecond, readout.approximate);
+			: readout.state === "waiting"
+				? t("readout.waiting")
+				: formatSpeed(readout.tokensPerSecond, readout.approximate);
 
 	const details = [
-		call?.timeToFirstTokenMs != null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
-		turn?.outputTokens != null ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
+		call.timeToFirstTokenMs !== null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
+		turn ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
-		call?.model?.id ?? null,
+		call.model?.id ?? null,
 	].filter((part): part is string => part !== null);
 
 	return (
@@ -56,7 +46,7 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 				<SpeedIcon live={live} />
 			</span>
 			<span className="shrink-0 font-medium tabular-nums text-foreground">{speed}</span>
-			{running && !waiting ? <span className="shrink-0">{t(`phase.${snapshot.phase}`)}</span> : null}
+			{running ? <span className="shrink-0">{t(`phase.${snapshot.phase}`)}</span> : null}
 			{details.length > 0 ? <span className="min-w-0 truncate tabular-nums">{details.join(" · ")}</span> : null}
 		</button>
 	);

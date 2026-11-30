@@ -43,13 +43,16 @@ describe("measureReplyTokens", () => {
 		expect(onlySystem.input).toBeGreaterThan(0);
 	});
 
-	it("marks the reusable prefix as cache read when the previous turn injected the same block", () => {
+	it("splits the sent context into cache read and cache write", () => {
+		// 输入 = 上一轮的上下文 + 本条注入段；其中「上一轮也发过的那段」算缓存读，
+		// 新增的部分算缓存写。没有上下文时全部算写。
 		const first = measureReplyTokens(`${system}第一轮回答`);
 		expect(first.cacheRead).toBe(0);
+		expect(first.cacheWrite).toBe(first.input);
 
 		const second = measureReplyTokens(`${system}第二轮回答`, `${system}第一轮回答`);
-		expect(second.cacheRead).toBe(second.input);
-		expect(second.cacheWrite).toBe(0);
+		expect(second.cacheRead).toBeGreaterThan(0);
+		expect(second.cacheRead + second.cacheWrite).toBe(second.input);
 	});
 
 	it("reports everything as estimated — never as provider counts", () => {

@@ -50,15 +50,13 @@ const reply = (chars: number, id = "a1"): ConversationMessage[] => [
 ];
 
 describe("the line under the reply", () => {
-	it("shows a settled estimate on an idle conversation that already has a reply", () => {
-		// 重载 / 切回旧对话：不应等到下一轮才有东西，但也不能冒充「正在生成」。
+	it("stays hidden on an idle conversation with no generation record", () => {
+		// 与上游一致：没有 `call` 就没有可显示的读数，行隐藏——不拿历史正文冒充一次调用。
 		vi.stubGlobal("window", { astravia: { session: { subscribe: () => Promise.resolve(() => {}) } } });
 		messages = reply(900);
-		render(<ReplyHudCard />);
+		const { container } = render(<ReplyHudCard />);
 
-		const text = screen.getByRole("button").textContent ?? "";
-		expect(text).toContain("≈225 output tokens");
-		expect(text).not.toContain("waiting");
+		expect(container.textContent).toBe("");
 	});
 
 	it("appears once the reply starts growing, without any host event", () => {

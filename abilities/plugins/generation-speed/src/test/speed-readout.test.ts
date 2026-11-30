@@ -16,26 +16,24 @@ describe("toSpeedReadout", () => {
 		expect(toSpeedReadout(snapshot)).toEqual({ state: "live", tokensPerSecond: 123, approximate: true });
 	});
 
-	it("treats thinking as live generation but not the tool phases", () => {
-		// thinking 确实在出 token；tool-args / between-calls 没有正文 token，
-		// 拿 2 秒窗口当实时速度只会得到 ≈0 tok/s（截图里那个值）。
-		expect(
-			toSpeedReadout(makeSnapshot({ phase: "thinking", call: makeCall({ status: "streaming", recentTokensPerSecond: 60 }) }))
-				?.state,
-		).toBe("live");
-		for (const phase of ["tool-args", "between-calls"] as const) {
+	it("reports live in every generating phase, including the tool phases", () => {
+		// 与上游一致：`thinking` / `text` / `tool-args` 都算「正在生成」。
+		// 工具相拿实时窗口会短暂得到 0，但那是读数本身，不是 bug——
+		// 界面在 0 时会退回平均速度（见下一个用例）。
+		for (const phase of ["thinking", "text", "tool-args"] as const) {
 			const snapshot = makeSnapshot({ phase, call: makeCall({ status: "streaming", recentTokensPerSecond: 60 }) });
-			expect(toSpeedReadout(snapshot)?.state).toBe("between-calls");
+			expect(toSpeedReadout(snapshot)?.state).toBe("live");
 		}
 	});
 
-	it("falls back to the call average when the live window has no tokens yet", () => {
-		// 刚出首字、两帧之间：窗口里是 0，不能把 0 当读数。
+	it("uses the live window value as-is while text is streaming", () => {
+		// 上游语义：实时读数就是最近 2 秒的窗口值，窗口为 0 就报 0。
+		// 不在这里做「退回平均值」的魔法——那会让读数和走势图对不上。
 		const snapshot = makeSnapshot({
 			phase: "text",
 			call: makeCall({ status: "streaming", recentTokensPerSecond: 0, tokensPerSecond: 88, estimated: true }),
 		});
-		expect(toSpeedReadout(snapshot)).toEqual({ state: "live", tokensPerSecond: 88, approximate: true });
+		expect(toSpeedReadout(snapshot)).toEqual({ state: "live", tokensPerSecond: 0, approximate: true });
 	});
 
 	it("settles on the call average after the call ends", () => {

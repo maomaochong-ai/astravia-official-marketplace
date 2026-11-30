@@ -153,8 +153,12 @@ class GenerationMetricsStore {
 		// 宿主不给真实用量时，用正文量一份估算：`<system>` 段是本次发送的上下文，
 		// 剩下的才是模型输出。写进 lastUsage，换轮后仍可展示「上一次调用」。
 		if (reply?.text) {
-			const previousReply = secondLastAssistantMessage(messages);
-			const measured = measureReplyTokens(reply.text, previousReply);
+			// 输入侧要算上这次请求带上的全部上下文：之前所有消息 + 本条里的注入段。
+			const context = messages
+				.filter((message) => message.id !== reply.id)
+				.map((message) => message.text)
+				.join("\n");
+			const measured = measureReplyTokens(reply.text, context);
 			this.state.lastUsage = {
 				usage: {
 					input: measured.input,

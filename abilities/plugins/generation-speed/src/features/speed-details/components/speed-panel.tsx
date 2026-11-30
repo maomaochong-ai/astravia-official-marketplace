@@ -85,9 +85,7 @@ export function SpeedPanel({
 					<StatTile
 						label={t("metric.outputTokens")}
 						value={
-							turn?.outputTokens != null
-								? formatTokens(turn.outputTokens, turn.estimated)
-								: formatTokens(call.outputTokens, call.estimated)
+							turn ? formatTokens(turn.outputTokens, turn.estimated) : formatTokens(call.outputTokens, call.estimated)
 						}
 					/>
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />
