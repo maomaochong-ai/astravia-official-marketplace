@@ -69,6 +69,18 @@ class GenerationMetricsStore {
 	getSnapshot = (): GenerationMetricsSnapshot => this.snapshot;
 
 	/**
+	 * 记下宿主当前会话的模型名。
+	 *
+	 * 插件事件里不一定带 model（`conversation-changed` 才带），只靠它详情会显示「模型：—」。
+	 * 宿主的 `useActiveConversation().model` 一直有值，这里补上。
+	 */
+	noteModel = (model: string | null): void => {
+		if (!model || this.state.model === model) return;
+		this.state.model = model;
+		this.publish();
+	};
+
+	/**
 	 * 历史用量回填已停用。
 	 *
 	 * 它需要 `window.astravia.session.getFullHistory`，而插件侧没有那个访问权（宿主给插件的

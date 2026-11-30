@@ -1,10 +1,10 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { ButtonGroup, ButtonGroupItem, Dialog, DialogContent, DialogHeader, DialogTitle } from "@astravia-org/ui";
 import type { TurnSource } from "../../../domain/turn-sources";
-import type { GenerationMetricsSnapshot } from "../../turn-summary/services/generation-metrics";
-import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
 import { SpeedPanel } from "../../speed-details/components/speed-panel";
 import { SourceListPanel } from "../../turn-sources/components/source-list-panel";
-import { HudOverlay, HudTabs } from "./hud-overlay";
+import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
+import type { GenerationMetricsSnapshot } from "../../turn-summary/services/generation-metrics";
 
 export type HudTab = "speed" | "sources";
 
@@ -17,8 +17,10 @@ const DIALOG_HEIGHT = 456;
 
 /**
  * 回复 HUD 的详情：标签页切换「速度 / 来源」。
- * 用自带的 HudOverlay 而不是宿主的 Dialog：卡片在消息列表底部，宿主弹层在那层子树里
- * 点不出来（见 hud-overlay.tsx 的说明）。
+ * 用宿主设计系统的 Dialog / ButtonGroup——与卡片其余部分同一套观感，焦点、Esc、遮罩都由宿主负责。
+ *
+ * 之前一度换成自绘覆盖层，是因为卡片曾抛 `Host API access denied`；那是 `window.astravia`
+ * 直连造成的，与 UI 组件无关。宿主 UI 在这层子树里渲染正常，改回上游做法。
  */
 export function HudDetailsDialog({
 	tab,
@@ -38,30 +40,40 @@ export function HudDetailsDialog({
 	const { t } = useTranslation();
 
 	return (
-		<HudOverlay
-			title={t("details.title")}
-			width={DIALOG_WIDTH}
-			height={DIALOG_HEIGHT}
-			onClose={() => onOpenChange(false)}
-			tabs={
-				<HudTabs
-					label={t("details.title")}
-					value={tab}
-					onChange={onTabChange}
-					items={[
-						{ value: "speed", label: t("tab.speed") },
-						{ value: "sources", label: t("tab.sources", { count: sources.length }) },
-					]}
-				/>
-			}
-		>
-			<div role="tabpanel" className="h-full min-h-0 overflow-hidden">
-				{tab === "speed" ? (
-					<SpeedPanel snapshot={snapshot} history={history} />
-				) : (
-					<SourceListPanel sources={sources} />
-				)}
-			</div>
-		</HudOverlay>
+		<Dialog open onOpenChange={onOpenChange}>
+			<DialogContent
+				aria-describedby={undefined}
+				style={{
+					width: DIALOG_WIDTH,
+					maxWidth: "calc(100% - 2rem)",
+					height: DIALOG_HEIGHT,
+					gridTemplateRows: "auto minmax(0, 1fr)",
+				}}
+			>
+				<DialogHeader className="gap-3">
+					<DialogTitle>{t("details.title")}</DialogTitle>
+					<ButtonGroup shape="pill" role="tablist" aria-label={t("details.title")} className="self-start">
+						<ButtonGroupItem
+							role="tab"
+							aria-selected={tab === "speed"}
+							active={tab === "speed"}
+							label={t("tab.speed")}
+							onClick={() => onTabChange("speed")}
+						/>
+						<ButtonGroupItem
+							role="tab"
+							aria-selected={tab === "sources"}
+							active={tab === "sources"}
+							label={t("tab.sources", { count: sources.length })}
+							onClick={() => onTabChange("sources")}
+						/>
+					</ButtonGroup>
+				</DialogHeader>
+
+				<div role="tabpanel" className="min-h-0 overflow-hidden">
+					{tab === "speed" ? <SpeedPanel snapshot={snapshot} history={history} /> : <SourceListPanel sources={sources} />}
+				</div>
+			</DialogContent>
+		</Dialog>
 	);
 }

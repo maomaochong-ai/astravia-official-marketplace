@@ -101,10 +101,7 @@ export function SpeedPanel({
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />
 				</div>
 				<div className="flex flex-col gap-2">
-					<span className="text-xs font-semibold text-foreground">
-						{t("details.usage")}
-						{call.usage && call.usageEstimated ? <span className="ml-1 font-normal text-muted-foreground">≈</span> : null}
-					</span>
+					<span className="text-xs font-semibold text-foreground">{t("details.usage")}</span>
 					{call.usage ? (
 						<TokenUsageBar
 							usage={call.usage}
@@ -120,14 +117,6 @@ export function SpeedPanel({
 						<span className="text-xs text-muted-foreground">{t("details.usageUnavailable")}</span>
 					)}
 				</div>
-				{/* 诊断行：把「宿主发了什么、我们收到了什么」摆在用户眼前，省得靠猜。 */}
-				<span className="truncate text-[11px] leading-4 text-muted-foreground/80">
-					{t("details.received", {
-						list: (snapshot.received ?? []).length
-							? (snapshot.received ?? []).map((entry) => `${entry.type}×${entry.count}`).join(" · ")
-							: "—",
-					})}
-				</span>
 			</section>
 		</div>
 	);

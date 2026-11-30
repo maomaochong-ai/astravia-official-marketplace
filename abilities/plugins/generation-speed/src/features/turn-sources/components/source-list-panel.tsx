@@ -1,12 +1,11 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { HudButton } from "../../hud-details/components/hud-overlay";
+import { Button } from "@astravia-org/ui";
 import { useState } from "react";
 import { domainOf, type TurnSource } from "../../../domain/turn-sources";
 import { copySourcesAsMarkdown, openSource } from "../services/open-source";
 
 /**
  * 详情对话框的「来源」页：编号列表，点击在浏览器打开，可一键复制为 Markdown。
- * 不自带样式变量：类名都落在插件作用域里，跟 hud-overlay 一致。
  */
 export function SourceListPanel({ sources }: { sources: readonly TurnSource[] }) {
 	const { t } = useTranslation();
@@ -27,7 +26,9 @@ export function SourceListPanel({ sources }: { sources: readonly TurnSource[] })
 		<div className="flex h-full min-h-0 flex-col gap-3">
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-xs text-muted-foreground">{t("sources.summary", { count: sources.length })}</span>
-				<HudButton onClick={() => void copy()}>{copied ? t("sources.copied") : t("sources.copyMarkdown")}</HudButton>
+				<Button variant="field" size="xs" onClick={() => void copy()}>
+					{copied ? t("sources.copied") : t("sources.copyMarkdown")}
+				</Button>
 			</div>
 			<ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
 				{sources.map((source, index) => (

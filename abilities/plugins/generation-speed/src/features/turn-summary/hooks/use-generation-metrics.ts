@@ -26,6 +26,8 @@ export function useGenerationMetrics(): GenerationMetricsSnapshot {
 
 	useEffect(() => {
 		generationMetricsStore.observe(active, messages);
+		// 模型名优先取宿主当前会话的：插件事件里不一定带 model，光靠它详情会显示「模型：—」。
+		generationMetricsStore.noteModel(active.model ?? null);
 	}, [active, messages]);
 
 	if (snapshot.supported) return snapshot;
