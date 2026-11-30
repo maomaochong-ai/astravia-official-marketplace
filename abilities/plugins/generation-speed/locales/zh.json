@@ -19,6 +19,7 @@
 	"metric.cacheWrite": "缓存写入",
 	"metric.model": "模型",
 	"card.firstToken": "首字 {{value}}",
+	"card.generation": "已生成 {{value}}",
 	"card.output": "输出 {{value}} token",
 	"card.calls": "{{value}} 次模型调用",
 	"card.openDetails": "查看生成详情",
