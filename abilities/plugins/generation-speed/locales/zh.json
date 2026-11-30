@@ -28,8 +28,6 @@
 	"details.callAverage": "上一次调用的平均速度",
 	"details.trend": "本轮实时速度走势",
 	"details.usage": "上一次调用的 token 构成",
-	"details.usageUnavailable": "当前宿主不返回 token 明细。",
-	"diagnostics.noInput": "回复增强已安装，但 12 秒内没有收到任何会话数据。如果回复下方始终没有那一行：到「设置 → 能力 → 插件」重新授权 agent.session.read，或先发一条消息开始一轮。",
 	"details.model": "模型：{{value}}",
 	"details.estimatedNote": "≈ 由流式文本估算",
 	"turnStatus.running": "生成中",

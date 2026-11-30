@@ -28,8 +28,6 @@
 	"details.callAverage": "Average of the last call",
 	"details.trend": "Live speed during this turn",
 	"details.usage": "Token usage of the last call",
-	"details.usageUnavailable": "This host does not report a token breakdown.",
-	"diagnostics.noInput": "Reply Enhancement is installed, but no conversation data reached it in the first 12 s. If the line under the reply never appears, re-grant agent.session.read in Settings → Abilities → Plugins, or send a message to start a turn.",
 	"details.model": "Model: {{value}}",
 	"details.estimatedNote": "≈ estimated from the streamed text",
 	"turnStatus.running": "Generating",
