@@ -16,11 +16,26 @@ describe("toSpeedReadout", () => {
 		expect(toSpeedReadout(snapshot)).toEqual({ state: "live", tokensPerSecond: 123, approximate: true });
 	});
 
-	it("treats thinking and tool arguments as live generation", () => {
-		for (const phase of ["thinking", "tool-args"] as const) {
+	it("treats thinking as live generation but not the tool phases", () => {
+		// thinking 确实在出 token；tool-args / between-calls 没有正文 token，
+		// 拿 2 秒窗口当实时速度只会得到 ≈0 tok/s（截图里那个值）。
+		expect(
+			toSpeedReadout(makeSnapshot({ phase: "thinking", call: makeCall({ status: "streaming", recentTokensPerSecond: 60 }) }))
+				?.state,
+		).toBe("live");
+		for (const phase of ["tool-args", "between-calls"] as const) {
 			const snapshot = makeSnapshot({ phase, call: makeCall({ status: "streaming", recentTokensPerSecond: 60 }) });
-			expect(toSpeedReadout(snapshot)?.state).toBe("live");
+			expect(toSpeedReadout(snapshot)?.state).toBe("between-calls");
 		}
+	});
+
+	it("falls back to the call average when the live window has no tokens yet", () => {
+		// 刚出首字、两帧之间：窗口里是 0，不能把 0 当读数。
+		const snapshot = makeSnapshot({
+			phase: "text",
+			call: makeCall({ status: "streaming", recentTokensPerSecond: 0, tokensPerSecond: 88, estimated: true }),
+		});
+		expect(toSpeedReadout(snapshot)).toEqual({ state: "live", tokensPerSecond: 88, approximate: true });
 	});
 
 	it("settles on the call average after the call ends", () => {

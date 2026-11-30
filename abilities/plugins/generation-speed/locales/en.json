@@ -19,6 +19,7 @@
 	"metric.cacheWrite": "Cache write",
 	"metric.model": "Model",
 	"card.firstToken": "first token {{value}}",
+	"card.generation": "{{value}} generating",
 	"card.output": "{{value}} output tokens",
 	"card.calls": "{{value}} model calls",
 	"card.openDetails": "View generation details",

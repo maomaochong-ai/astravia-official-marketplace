@@ -34,9 +34,12 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 			? formatSpeed(readout.tokensPerSecond, readout.approximate)
 			: formatSpeed(turn.tokensPerSecond, turn.estimated);
 
+// 细节永远尽量有东西：生成中先报「已用时 / 已出多少字」，结算后报总量。
+	// 工具相没有新 token 时也不能只剩一个阶段名——那看起来就是「什么都没显示」。
 	const details = [
 		call?.timeToFirstTokenMs != null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
 		turn?.outputTokens != null ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
+		turn?.generationMs != null ? t("card.generation", { value: formatDuration(turn.generationMs) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
 		call?.model?.id ?? null,
 	].filter((part): part is string => part !== null);

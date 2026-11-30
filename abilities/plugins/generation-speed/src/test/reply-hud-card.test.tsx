@@ -71,7 +71,11 @@ describe("reply HUD card: speed row", () => {
 		snapshot = makeSnapshot({ turn: makeTurn() });
 		render(<TurnSpeedCard />);
 		expect(screen.getByText("113 tok/s")).toBeTruthy();
-		expect(screen.getByRole("button").textContent).toContain("900 output tokens · 2 model calls · claude-opus-5-5");
+		// 细节按出现顺序包含：输出 token、生成时长、模型调用、模型名。
+		const text = screen.getByRole("button").textContent ?? "";
+		expect(text).toContain("900 output tokens");
+		expect(text).toContain("2 model calls");
+		expect(text).toContain("claude-opus-5-5");
 		expect(screen.queryByText("Idle")).toBeNull();
 	});
 

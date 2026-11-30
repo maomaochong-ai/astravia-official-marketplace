@@ -21,7 +21,13 @@ export interface SpeedReadout {
 	approximate: boolean;
 }
 
-const GENERATING_PHASES: readonly GenerationPhase[] = ["thinking", "text", "tool-args"];
+/**
+ * 只有真正在出字的相位才用「最近 2 秒」窗口。
+ *
+ * `tool-args` 与 `between-calls` 期间没有正文 token，窗口里是空的——拿它当实时速度
+ * 只会得到 `≈0 tok/s`，看起来像卡死。这两个相位改用上一次调用的平均速度。
+ */
+const TEXT_PHASES: readonly GenerationPhase[] = ["thinking", "text"];
 
 /**
  * 把宿主快照收窄成顶栏要显示的一个读数。
@@ -34,12 +40,20 @@ export function toSpeedReadout(snapshot: GenerationMetricsSnapshot): SpeedReadou
 	if (phase === "waiting") return { state: "waiting", tokensPerSecond: null, approximate: false };
 	if (!call) return { state: "empty", tokensPerSecond: null, approximate: false };
 
-	if (call.status === "streaming" && GENERATING_PHASES.includes(phase)) {
-		return { state: "live", tokensPerSecond: call.recentTokensPerSecond, approximate: true };
+	if (call.status === "streaming" && TEXT_PHASES.includes(phase)) {
+		// 窗口里还没有 token（刚出首字、或两帧之间）时退回本次调用的平均速度：
+		// 宁可显示「已知的速度」，也不要把 0 当成读数。
+		const live = call.recentTokensPerSecond;
+		if (live !== null && live > 0) return { state: "live", tokensPerSecond: live, approximate: true };
+		return {
+			state: "live",
+			tokensPerSecond: call.tokensPerSecond,
+			approximate: call.estimated || call.tokensPerSecond === null,
+		};
 	}
 
 	return {
-		state: phase === "between-calls" ? "between-calls" : "settled",
+		state: phase === "between-calls" || phase === "tool-args" ? "between-calls" : "settled",
 		tokensPerSecond: call.tokensPerSecond,
 		approximate: call.estimated,
 	};

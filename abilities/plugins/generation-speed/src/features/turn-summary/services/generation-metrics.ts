@@ -88,6 +88,13 @@ export interface GenerationMetricsState {
 	turnStatus: GenerationTurnMetrics["status"] | null;
 	turnStartedAt: number | null;
 	firstTokenAt: number | null;
+	/**
+	 * 本轮是否由宿主显式告知开始（`turn-start`）。
+	 *
+	 * 没有这个事件就没有真正的「开始时刻」：首字延迟算不出来，不能拿第一个 delta
+	 * 的时刻冒充——那会让延迟永远显示 0 ms（用户看到的就是「首字 0 ms」）。
+	 */
+	sawTurnStart: boolean;
 	/** 累计生成时长（不含工具执行与等首字）。 */
 	generatingMs: number;
 	/** 上一次采样时刻：用于把两帧之间的时长记到生成时间里。 */
@@ -147,6 +154,7 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		turnId: null,
 		turnStatus: null,
 		turnStartedAt: null,
+		sawTurnStart: false,
 		firstTokenAt: null,
 		generatingMs: 0,
 		lastSampledAt: null,
@@ -202,6 +210,8 @@ function beginTurn(state: GenerationMetricsState, now: number, turnId?: string):
 	state.turnId = turnId ?? `turn-${now}`;
 	state.turnStatus = "running";
 	state.turnStartedAt = now;
+	state.sawTurnStart = false;
+	state.firstTokenAt = null;
 	state.firstTokenAt = null;
 	state.generatingMs = 0;
 	state.lastSampledAt = now;
@@ -220,7 +230,12 @@ function beginTurn(state: GenerationMetricsState, now: number, turnId?: string):
 	state.phase = "waiting";
 }
 
-/** 没有 `turn-start` 时也要能开一轮：只在尚未进行时补开。 */
+/**
+ * 没有 `turn-start` 时也要能开一轮：只在尚未进行时补开。
+ *
+ * 补开的这一轮 `sawTurnStart` 为 false：没有真正的开始时刻，所以不声称首字延迟。
+ * 之前把「第一个 delta 的时刻」当开始时刻，于是延迟永远算成 0 ms。
+ */
 function ensureTurn(state: GenerationMetricsState, now: number): void {
 	if (state.turnStatus === "running") return;
 	beginTurn(state, now);
@@ -304,6 +319,8 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 		// ── 宿主会话事件流 ───────────────────────────────────────────────
 		case "turn-started":
 			beginTurn(state, input.at, input.turnId);
+			// 宿主会话事件流里的 turn-started 也是显式开始。
+			state.sawTurnStart = true;
 			state.sampledAt = input.at;
 			return;
 		case "call-started":
@@ -366,6 +383,8 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 		// ── 插件 SDK 事件（无 usage，仅相位与边界） ──────────────────────
 		case "turn-start":
 			beginTurn(state, now);
+			// 宿主显式告知本轮开始：从这一刻起首字延迟才有意义。
+			state.sawTurnStart = true;
 			return;
 		case "message-updated": {
 			ensureTurn(state, now);
@@ -544,8 +563,10 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				recentTokensPerSecond: finalizeSpeed(recentTokensPerSecond),
 				// 有真实用量就不再是估算值。
 				estimated: state.callUsage === null,
+				// 只有宿主真的告知过本轮开始，才有「从开始到首字」这个量。
+				// 否则返回 null（界面显示 —），不拿第一个 delta 冒充开始时刻。
 				timeToFirstTokenMs:
-					state.turnStartedAt !== null && state.firstTokenAt !== null
+					state.sawTurnStart && state.turnStartedAt !== null && state.firstTokenAt !== null
 						? Math.max(0, state.firstTokenAt - state.turnStartedAt)
 						: null,
 				outputTokens: callOutput > 0 ? callOutput : null,
