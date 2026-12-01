@@ -1,3 +1,5 @@
+import { CHARS_PER_TOKEN } from "./generation-metrics";
+
 /**
  * 从会话正文里量 token 构成。
  *
@@ -58,7 +60,10 @@ function injectedContext(text: string): string {
  */
 export function measureReplyTokens(text: string, context = ""): ReplyTokenBreakdown {
 	const injected = injectedContext(text);
-	const output = estimateTokens(text.replace(SYSTEM_BLOCK, ""));
+	// 输出 token 必须与「输出 token」指标格同一个口径（`chars / CHARS_PER_TOKEN`）：
+	// 两套折算会让同一条回复在两个地方显示 17 和 40。输入侧没有对应格子，
+	// 继续用 CJK 感知的估算（更接近真实分词）。
+	const output = Math.round(text.replace(SYSTEM_BLOCK, "").length / CHARS_PER_TOKEN);
 	// 输入 = 本条里的注入段 + 之前所有消息。两者都是这次真正发出去的 token。
 	const input = estimateTokens(context) + estimateTokens(injected);
 

@@ -69,6 +69,13 @@ export function SpeedPanel({
 				</div>
 				<div className="mt-auto flex flex-col gap-1 text-xs text-muted-foreground">
 					<span className="truncate">{t("details.model", { value: call.model?.id ?? "—" })}</span>
+					{/*
+					 * 上游这一行始终存在（用 visibility 占位），只是 estimated 为 true 时才可见。
+					 * 本仓 estimated 恒为 false，所以它永远隐藏——保留占位才能与上游布局一致。
+					 */}
+					<span className="truncate" style={{ visibility: "hidden" }} aria-hidden="true">
+						{t("details.estimatedNote")}
+					</span>
 				</div>
 			</section>
 

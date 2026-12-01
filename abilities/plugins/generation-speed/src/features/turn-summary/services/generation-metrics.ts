@@ -481,6 +481,8 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				if (input.streaming) {
 					if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 					if (state.callStartedAt === null) state.callStartedAt = input.at;
+					// 已有正文同样计入本次调用：只给 turnTokens 赋值会让两个平均不一致。
+					state.callTokens = state.turnTokens;
 					state.phase = "text";
 					return;
 				}
