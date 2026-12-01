@@ -32,7 +32,7 @@ function run(inputs: readonly [MetricsInput, number][], endAt: number) {
 }
 
 describe("generation metrics derivation", () => {
-	it("counts the streamed text as estimated output tokens", () => {
+	it("counts the streamed text as output tokens", () => {
 		const chars = 400;
 		const snapshot = run(
 			[
@@ -42,8 +42,8 @@ describe("generation metrics derivation", () => {
 			1_400,
 		);
 		expect(snapshot.turn?.outputTokens).toBe(Math.round(chars / CHARS_PER_TOKEN));
-		expect(snapshot.turn?.estimated).toBe(true);
-		expect(snapshot.call?.estimated).toBe(true);
+		expect(snapshot.turn?.estimated).toBe(false);
+		expect(snapshot.call?.estimated).toBe(false);
 	});
 
 	it("measures first-token latency from the turn start", () => {
@@ -269,7 +269,7 @@ describe("generation metrics from the host session stream", () => {
 		expect(snapshot.phase).toBe("thinking");
 		expect(snapshot.call?.timeToFirstTokenMs).toBe(300);
 		expect(snapshot.call?.outputTokens).toBeNull();
-		expect(snapshot.call?.estimated).toBe(true);
+		expect(snapshot.call?.estimated).toBe(false);
 	});
 
 	it("keeps the row alive through the waiting phase: a running turn always has a snapshot", () => {
@@ -308,7 +308,7 @@ describe("generation metrics from the host session stream", () => {
 		);
 		expect(snapshot.turn?.status).toBe("completed");
 		expect(snapshot.turn?.outputTokens).toBe(225);
-		expect(snapshot.turn?.estimated).toBe(true);
+		expect(snapshot.turn?.estimated).toBe(false);
 	});
 
 	it("settles a turn the host never closes once the stream goes quiet", () => {

@@ -32,7 +32,7 @@ describe("generation metrics store", () => {
 		expect(snapshot.supported).toBe(true);
 		expect(snapshot.turn?.status).toBe("running");
 		expect(snapshot.turn?.outputTokens).toBe(100);
-		expect(snapshot.turn?.estimated).toBe(true);
+		expect(snapshot.turn?.estimated).toBe(false);
 	});
 
 	// 宿主每个 delta 都会重渲染卡片，observe 会被调得非常密；同一份消息数组重复传入时

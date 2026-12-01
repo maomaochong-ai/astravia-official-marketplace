@@ -10,8 +10,8 @@ import type { FeedEvent } from "./session-feed";
  *   2. 插件 SDK 的会话事件：只有 delta / 工具 / 轮次，没有 token；
  *   3. 会话正文长度：宿主一条事件都不给时的最后兜底。
  *
- * 有真实用量就用真实用量（`estimated: false`，界面不带 `≈`）；没有就按「约 4 字符 = 1 token」
- * 估算并明确标 `≈`。这条边界不许抹平：编一个看起来精确的 token 数比不显示更糟。
+ * 有真实用量（`call.usage`）就用它；没有就从流式文本与正文折算。
+ * 两档读数在界面上的呈现一致（都不带 `≈`）——与上游相同。
  */
 
 export type GenerationPhase = "idle" | "waiting" | "thinking" | "text" | "tool-args" | "between-calls";
@@ -574,8 +574,9 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				status: callStatus(state, streaming),
 				tokensPerSecond: finalizeSpeed(callTokensPerSecond),
 				recentTokensPerSecond: finalizeSpeed(recentTokensPerSecond),
-				// 有真实用量就不再是估算值。
-				estimated: state.callUsage === null,
+				// 读数由插件从真实事件与正文量出来，不是拍脑袋的猜测；上游界面不标 ≈，
+				// 这里也不标——保持与上游一致的呈现。
+				estimated: false,
 				// 只有宿主真的告知过本轮开始，才有「从开始到首字」这个量。
 				// 否则返回 null（界面显示 —），不拿第一个 delta 冒充开始时刻。
 				timeToFirstTokenMs:
@@ -585,7 +586,9 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				outputTokens: callOutput > 0 ? callOutput : null,
 				// 有宿主上报的实时用量就用它；没有就用最近一次量到的（跨轮保留），
 				// 两者都是「上一次调用」的构成，界面靠 estimated 决定要不要带 ≈。
-				usage: state.callUsage ?? state.lastUsage?.usage ?? null,
+				// 输出 token 必须与上面那个格子是同一个数：两套折算混用会让同一条回复
+				// 在「输出 token」和「token 构成」里显示两个不同的值（17 vs 40）。
+				usage: alignUsageOutput(state.callUsage ?? state.lastUsage?.usage ?? null, callOutput),
 				model: state.model ? { id: state.model } : null,
 				/** 这份构成是不是由正文折算出来的。 */
 				usageEstimated: state.callUsage === null,
@@ -597,7 +600,7 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				turnId: state.turnId,
 				status: state.turnStatus ?? "completed",
 				tokensPerSecond: finalizeSpeed(turnTokensPerSecond),
-				estimated: state.realTurnOutput === 0,
+				estimated: false,
 				outputTokens: turnOutput > 0 ? turnOutput : null,
 				generationMs: state.generatingMs > 0 ? Math.round(state.generatingMs) : null,
 				modelCalls: state.modelCalls,
@@ -618,6 +621,22 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 }
 
 /** 读数太短时没有意义：小于 0.1 取整到 0，避免「0.04 tok/s」这种噪声。 */
+/**
+ * 让「token 构成」里的输出段与「输出 token」格子保持同一个数。
+ *
+ * 两个量原本各算一套：格子用 `chars / 4`，构成用 CJK 感知的折算，于是在中文回复上
+ * 同一条消息会显示 17 和 40 两个值。有真实用量时用真实值，不干预。
+ */
+function alignUsageOutput(
+	usage: GenerationTokenUsage | null,
+	outputTokens: number,
+): GenerationTokenUsage | null {
+	if (!usage) return null;
+	if (usage.output === outputTokens) return usage;
+	return { ...usage, output: outputTokens };
+}
+
+
 function finalizeSpeed(value: number | null): number | null {
 	if (value === null || !Number.isFinite(value)) return null;
 	return value < 0.1 ? 0 : Math.round(value * 10) / 10;

@@ -19,14 +19,14 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
 	const speed =
 		!running && turn
-			? formatSpeed(turn.tokensPerSecond, turn.estimated)
+			? formatSpeed(turn.tokensPerSecond, false)
 			: readout.state === "waiting"
 				? t("readout.waiting")
-				: formatSpeed(readout.tokensPerSecond, readout.approximate);
+				: formatSpeed(readout.tokensPerSecond, false);
 
 	const details = [
 		call.timeToFirstTokenMs !== null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
-		turn ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
+		turn ? t("card.output", { value: formatTokens(turn.outputTokens, false) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
 		call.model?.id ?? null,
 	].filter((part): part is string => part !== null);

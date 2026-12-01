@@ -28,15 +28,15 @@ function report(label: string) {
 	const { call, turn } = snapshot;
 	const readout = toSpeedReadout(snapshot);
 	const rows = {
-		"回复行速度": readout?.state === "waiting" ? "等待中…" : formatSpeed(readout?.tokensPerSecond ?? null, readout?.approximate ?? true),
+		"回复行速度": readout?.state === "waiting" ? "等待中…" : formatSpeed(readout?.tokensPerSecond ?? null, false),
 		"回复行 首字": call?.timeToFirstTokenMs != null ? formatDuration(call.timeToFirstTokenMs) : "（省略）",
-		"回复行 输出": turn ? formatTokens(turn.outputTokens, turn.estimated) : "（省略）",
+		"回复行 输出": turn ? formatTokens(turn.outputTokens, false) : "（省略）",
 		"回复行 模型": call?.model?.id ?? "（省略）",
 		"格 首字延迟": formatDuration(call?.timeToFirstTokenMs ?? null),
-		"格 本次平均": formatSpeed(call?.tokensPerSecond ?? null, call?.estimated ?? true),
-		"格 本轮平均": turn ? formatSpeed(turn.tokensPerSecond, turn.estimated) : "—",
+		"格 本次平均": formatSpeed(call?.tokensPerSecond ?? null, false),
+		"格 本轮平均": turn ? formatSpeed(turn.tokensPerSecond, false) : "—",
 		"格 生成耗时": turn ? formatDuration(turn.generationMs) : "—",
-		"格 输出token": turn ? formatTokens(turn.outputTokens, turn.estimated) : formatTokens(call?.outputTokens ?? null, true),
+		"格 输出token": turn ? formatTokens(turn.outputTokens, false) : formatTokens(call?.outputTokens ?? null, false),
 		"格 模型调用": turn ? String(turn.modelCalls) : "—",
 		"token 构成": call?.usage
 			? `输入 ${call.usage.input} · 缓存读 ${call.usage.cacheRead} · 缓存写 ${call.usage.cacheWrite} · 输出 ${call.usage.output}`

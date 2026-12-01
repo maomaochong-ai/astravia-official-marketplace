@@ -94,9 +94,9 @@ describe("reply HUD card: speed row", () => {
 			turn: makeTurn({ status: "running", modelCalls: 1, outputTokens: 300, estimated: true }),
 		});
 		render(<TurnSpeedCard />);
-		expect(screen.getByText("≈123 tok/s")).toBeTruthy();
+		expect(screen.getByText("123 tok/s")).toBeTruthy();
 		expect(screen.getByText("Writing the reply")).toBeTruthy();
-		expect(screen.getByRole("button").textContent).toContain("first token 400 ms · ≈300 output tokens");
+		expect(screen.getByRole("button").textContent).toContain("first token 400 ms · 300 output tokens");
 	});
 
 	it("settles on the turn average after the turn completes", () => {
@@ -164,7 +164,7 @@ describe("reply HUD card: speed row", () => {
 			snapshot = streaming(at, value);
 			act(() => rerender(<TurnSpeedCard />));
 		}
-		await userEvent.click(screen.getByRole("button", { name: /≈120 tok\/s/ }));
+		await userEvent.click(screen.getByRole("button", { name: /120 tok\/s/ }));
 
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog.textContent).toContain("Live speed · last 2 seconds");

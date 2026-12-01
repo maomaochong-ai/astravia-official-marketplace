@@ -68,7 +68,7 @@ describe("the line under the reply", () => {
 		messages = reply(400);
 		rerender(<ReplyHudCard />);
 
-		expect(screen.getByRole("button").textContent).toContain("≈100 output tokens");
+		expect(screen.getByRole("button").textContent).toContain("100 output tokens");
 	});
 
 	it("keeps the settled reading after the stream stops", () => {
@@ -84,7 +84,7 @@ describe("the line under the reply", () => {
 		messages = reply(400);
 		rerender(<ReplyHudCard />);
 
-		expect(screen.getByRole("button").textContent).toContain("≈100 output tokens");
+		expect(screen.getByRole("button").textContent).toContain("100 output tokens");
 		expect(screen.getByRole("button").textContent).toContain("tok/s");
 	});
 });

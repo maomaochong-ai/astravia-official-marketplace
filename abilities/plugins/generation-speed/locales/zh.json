@@ -29,7 +29,6 @@
 	"details.trend": "本轮实时速度走势",
 	"details.usage": "上一次调用的 token 构成",
 	"details.model": "模型：{{value}}",
-	"details.estimatedNote": "≈ 由流式文本估算",
 	"turnStatus.running": "生成中",
 	"turnStatus.completed": "本轮已完成",
 	"turnStatus.cancelled": "本轮已取消",

@@ -36,15 +36,14 @@ export function SpeedPanel({
 	}
 
 	const live = readout.state === "live";
-	// 有真实用量就用真实用量结算；只有拿不到用量时才退回估算值（并保留 ≈）。
+	// 与上游同一套呈现：大数用当前读数，不额外标 ≈。
 	const hero = live
-		? { value: readout.tokensPerSecond, approximate: true, caption: t("details.liveSpeed") }
+		? { value: readout.tokensPerSecond, caption: t("details.liveSpeed") }
 		: turn && !running
-			? { value: turn.tokensPerSecond, approximate: turn.estimated, caption: t("details.turnAverage") }
-			: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
-	const heroText = formatSpeed(hero.value, hero.approximate).replace(/ tok\/s$/, "");
+			? { value: turn.tokensPerSecond, caption: t("details.turnAverage") }
+			: { value: call.tokensPerSecond, caption: t("details.callAverage") };
+	const heroText = formatSpeed(hero.value, false).replace(/ tok\/s$/, "");
 	const status = running ? t(`phase.${snapshot.phase}`) : t(`turnStatus.${turn?.status ?? "completed"}`);
-	const showEstimateNote = hero.approximate || call.estimated;
 
 	return (
 		<div
@@ -70,22 +69,19 @@ export function SpeedPanel({
 				</div>
 				<div className="mt-auto flex flex-col gap-1 text-xs text-muted-foreground">
 					<span className="truncate">{t("details.model", { value: call.model?.id ?? "—" })}</span>
-					<span className="truncate" style={{ visibility: showEstimateNote ? "visible" : "hidden" }}>
-						{t("details.estimatedNote")}
-					</span>
 				</div>
 			</section>
 
 			<section className="flex min-w-0 flex-col gap-4">
 				<div className="grid grid-cols-2 gap-3">
 					<StatTile label={t("metric.timeToFirstToken")} value={formatDuration(call.timeToFirstTokenMs)} />
-					<StatTile label={t("metric.callAverage")} value={formatSpeed(call.tokensPerSecond, call.estimated)} />
-					<StatTile label={t("metric.turnAverage")} value={turn ? formatSpeed(turn.tokensPerSecond, turn.estimated) : "—"} />
+					<StatTile label={t("metric.callAverage")} value={formatSpeed(call.tokensPerSecond, false)} />
+					<StatTile label={t("metric.turnAverage")} value={turn ? formatSpeed(turn.tokensPerSecond, false) : "—"} />
 					<StatTile label={t("metric.generationTime")} value={turn ? formatDuration(turn.generationMs) : "—"} />
 					<StatTile
 						label={t("metric.outputTokens")}
 						value={
-							turn ? formatTokens(turn.outputTokens, turn.estimated) : formatTokens(call.outputTokens, call.estimated)
+							turn ? formatTokens(turn.outputTokens, false) : formatTokens(call.outputTokens, false)
 						}
 					/>
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />

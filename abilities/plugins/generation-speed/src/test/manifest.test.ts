@@ -60,8 +60,6 @@ describe("locales", () => {
 			"plugin.name",
 			"plugin.description",
 			"card.openDetails",
-			"details.estimatedNote",
-			"details.estimatedNote",
 			"sources.collapsed",
 		]) {
 			expect(en[key], key).toBeTruthy();
