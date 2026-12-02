@@ -100,7 +100,8 @@ describe("generation metrics derivation", () => {
 		applyMetricsInput(state, { type: "message-updated", delta: "bbbb" }, 500);
 		const snapshot = sampleGenerationMetrics(state, 500);
 		expect(snapshot.phase).toBe("text");
-		expect(snapshot.turn?.modelCalls).toBe(1);
+		// 工具结束后的下一次出字 = 又一次模型调用（插件 SDK 不送 model.request.started）。
+		expect(snapshot.turn?.modelCalls).toBe(2);
 	});
 
 	it("keeps tool time out of the turn average", () => {
@@ -156,6 +157,38 @@ describe("generation metrics derivation", () => {
 
 	it("is unsupported without a conversation, so the card can hide instead of showing zeros", () => {
 		expect(sampleGenerationMetrics(createGenerationMetricsState(0), 0).supported).toBe(false);
+	});
+
+	// 结算后首字延迟不能变回 —（上游结算后仍然显示它）。
+	it("keeps the first-token latency after the turn ends", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-start" }, 1_000],
+				[{ type: "message-updated", delta: "hello" }, 1_400],
+				[{ type: "turn-end", stopReason: "stop" }, 3_000],
+			],
+			3_000,
+		);
+		expect(snapshot.turn?.status).toBe("completed");
+		expect(snapshot.call?.timeToFirstTokenMs).toBe(400);
+	});
+
+	// 工具结束后的下一次出字算一次新调用：插件 SDK 不送 model.request.started。
+	it("counts a new model call after each tool round", () => {
+		const snapshot = run(
+			[
+				[{ type: "turn-start" }, 0],
+				[{ type: "message-updated", delta: "x".repeat(40) }, 100],
+				[{ type: "tool-call-start", toolCallId: "t1", toolName: "read", args: {} }, 200],
+				[{ type: "tool-call-end", toolCallId: "t1", toolName: "read", isError: false }, 900],
+				[{ type: "message-updated", delta: "x".repeat(40) }, 1_000],
+				[{ type: "tool-call-start", toolCallId: "t2", toolName: "read", args: {} }, 1_100],
+				[{ type: "tool-call-end", toolCallId: "t2", toolName: "read", isError: false }, 1_200],
+				[{ type: "message-updated", delta: "x".repeat(40) }, 1_300],
+			],
+			1_300,
+		);
+		expect(snapshot.turn?.modelCalls).toBe(3);
 	});
 
 	// 0.1.0 装上却不出字就是这个原因：代码把 `turn-start` 当必需前提，而宿主不一定把

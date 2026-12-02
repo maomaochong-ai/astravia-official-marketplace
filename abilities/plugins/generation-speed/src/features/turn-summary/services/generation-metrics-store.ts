@@ -146,9 +146,13 @@ class GenerationMetricsStore {
 			// 中途挂上：宿主说在流式，这一轮还没接过读数——已有正文直接计入，别等下一帧。
 			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
 			streaming: active.isStreaming === true,
-			// 本轮「开始」的可观测时刻：取「进入流式前一帧的时刻」。
-			// 用当帧时间会等于首字时刻，首字延迟会算出 0 ms。
-			observedStart: active.isStreaming === true ? previousSeenAt : null,
+			// 本轮「开始」的可观测时刻：优先用「进入流式前一帧」的时刻。
+			// 如果卡片是在流式开始之后才挂上的（首帧就已在流式，没有前一帧），
+			// 退化为「本轮已观测到的最早时刻」——至少不会算出 0 ms。
+			observedStart:
+				active.isStreaming !== true
+					? null
+					: (previousSeenAt ?? this.state.turnStartedAt ?? now - SAMPLE_INTERVAL_MS),
 		});
 
 		// 宿主不给真实用量时，用正文量一份估算：`<system>` 段是本次发送的上下文，

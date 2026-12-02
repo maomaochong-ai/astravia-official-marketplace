@@ -1,8 +1,11 @@
-import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
+import {
+	type SpeedSample,
+	SPEED_HISTORY_WINDOW_MS,
+} from "../../turn-summary/hooks/use-speed-history";
 
 const WIDTH = 320;
-/** 横轴固定窗口：只画最近这么久，新点从右端进入而不是把整条曲线压扁。 */
-const HISTORY_WINDOW_MS = 30_000;
+/** 横轴固定窗口：与采样侧共用同一个时长（`use-speed-history` 的真源）。 */
+const HISTORY_WINDOW_MS = SPEED_HISTORY_WINDOW_MS;
 
 /**
  * 实时速度走势，固定高度：数据不足时显示占位文字，不改变占位尺寸。

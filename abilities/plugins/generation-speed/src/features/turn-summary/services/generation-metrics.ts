@@ -136,6 +136,8 @@ export interface GenerationMetricsState {
 	streaming: boolean;
 	/** 是否已见过这个会话的内容（用来区分「历史重建」与「新增长」）。 */
 	primed: boolean;
+	/** 刚才有一次工具结束：下一次出字算新的一次模型调用。 */
+	awaitingNewCall: boolean;
 }
 
 const GENERATING_PHASES: readonly GenerationPhase[] = ["text", "tool-args"];
@@ -181,6 +183,7 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 		received: {},
 		streaming: false,
 		primed: false,
+		awaitingNewCall: false,
 		lastActivityAt: now,
 		source: "none",
 	};
@@ -217,9 +220,9 @@ function beginTurn(state: GenerationMetricsState, now: number, turnId?: string):
 	state.turnStartedAt = now;
 	state.sawTurnStart = false;
 	state.firstTokenAt = null;
-	state.firstTokenAt = null;
 	state.generatingMs = 0;
 	state.lastSampledAt = now;
+	// 首次出字算 1 次；之后每「工具结束再继续出字」再 +1（见 rendered-reply 分支）。
 	state.modelCalls = 1;
 	state.turnTokens = 0;
 	state.source = "none";
@@ -398,6 +401,11 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			return;
 		case "message-updated": {
 			ensureTurn(state, now);
+			// 工具刚结束、现在又开始出字 = 又一次模型调用。
+			if (state.awaitingNewCall) {
+				state.awaitingNewCall = false;
+				state.modelCalls += 1;
+			}
 			if (state.firstTokenAt === null) state.firstTokenAt = now;
 			if (state.callStartedAt === null) {
 				state.callStartedAt = now;
@@ -423,6 +431,9 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 		case "tool-call-end": {
 			ensureTurn(state, now);
 			state.phase = "between-calls";
+			// 工具结束后的下一次出字属于新的一次模型调用：先打标记，由 rendered-reply 计数。
+			// （插件 SDK 不送 model.request.started，只能靠这个边界推断。）
+			state.awaitingNewCall = true;
 			return;
 		}
 		case "turn-end":
@@ -471,7 +482,17 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				state.userMessageId = input.userMessageId;
 				state.renderedMessageId = input.messageId;
 				state.renderedChars = input.chars;
-				if (input.chars <= 0) return;
+				// 正文为空但已在流式：这一帧就是本轮最早的可靠起点。
+				// 在这里就开轮并记下起点，否则首字延迟只能拿到 0 ms。
+				if (input.chars <= 0) {
+					if (!input.streaming) return;
+					beginTurn(state, input.at);
+					state.turnStartedAt = input.observedStart ?? input.at;
+					state.sawTurnStart = true;
+					state.phase = "waiting";
+					state.lastActivityAt = input.at;
+					return;
+				}
 
 				// 这一轮已经在跑（`turn-start` 到过）就不重建：重建会清掉 sawTurnStart
 				// 与 firstTokenAt，首字延迟就变成 —。
@@ -494,7 +515,10 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				// 再第一次观察」的正常时序被当成「已停」，整轮被结算掉，
 				// 首字延迟、本轮平均、生成耗时全部变成 —。
 				if (input.streaming) {
+					// 首字时刻是「这一帧刚开始出字」；开始时刻用 observedStart（进入流式前一帧），
+					// 两个都取 input.at 会让首字延迟恒为 0 ms。
 					if (state.firstTokenAt === null) state.firstTokenAt = input.at;
+					if (state.turnStartedAt === null) state.turnStartedAt = input.observedStart ?? input.at;
 					if (state.callStartedAt === null) state.callStartedAt = input.at;
 					// 已有正文同样计入本次调用：只给 turnTokens 赋值会让两个平均不一致。
 					state.callTokens = state.turnTokens;
@@ -532,10 +556,18 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			state.renderedChars = input.chars;
 			if (newUserTurn || (newReply && state.turnStatus !== "running")) {
 				beginTurn(state, input.at);
-				// 正文第一次长出来的时刻就是首次观察到「已开始本轮」的时刻。
-				state.turnStartedAt = input.at;
+				// 开始时刻优先用「进入流式前一帧的时刻」：用当帧时间会等于首字时刻，
+				// 首字延迟会算出 0 ms。拿不到时才退化为当帧。
+				state.turnStartedAt = input.observedStart ?? input.at;
 				state.sawTurnStart = true;
-			} else ensureTurn(state, input.at);
+			} else {
+				ensureTurn(state, input.at);
+				// 工具刚结束、现在又开始出字 = 又一次模型调用。
+				if (state.awaitingNewCall) {
+					state.awaitingNewCall = false;
+					state.modelCalls += 1;
+				}
+			}
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
@@ -603,10 +635,11 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				// 读数由插件从真实事件与正文量出来，不是拍脑袋的猜测；上游界面不标 ≈，
 				// 这里也不标——保持与上游一致的呈现。
 				estimated: false,
-				// 只有宿主真的告知过本轮开始，才有「从开始到首字」这个量。
-				// 否则返回 null（界面显示 —），不拿第一个 delta 冒充开始时刻。
+				// 首字延迟只看「开始时刻 + 首字时刻」是否都已知。
+				// 不再额外要求 `sawTurnStart`：结算后本就不该丢掉这个值（上游也不会）。
+				// 两个时间戳都在就一定有可展示的延迟。
 				timeToFirstTokenMs:
-					state.sawTurnStart && state.turnStartedAt !== null && state.firstTokenAt !== null
+					state.turnStartedAt !== null && state.firstTokenAt !== null
 						? Math.max(0, state.firstTokenAt - state.turnStartedAt)
 						: null,
 				outputTokens: callOutput > 0 ? callOutput : null,

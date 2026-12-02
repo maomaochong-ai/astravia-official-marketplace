@@ -68,7 +68,11 @@ export function SpeedPanel({
 					<span className="truncate text-xs text-muted-foreground">{t("details.trend")}</span>
 				</div>
 				<div className="mt-auto flex flex-col gap-1 text-xs text-muted-foreground">
-					<span className="truncate">{t("details.model", { value: call.model?.id ?? "—" })}</span>
+					{/* 模型 ID 可能很长（provider/model/...），truncate 负责省略号；
+					 * 额外加 title 让鼠标悬停能看到完整名。不改布局、不新增样式类。 */}
+					<span className="truncate" title={call.model?.id ?? undefined}>
+						{t("details.model", { value: call.model?.id ?? "—" })}
+					</span>
 					{/*
 					 * 上游这一行始终存在（用 visibility 占位），只是 estimated 为 true 时才可见。
 					 * 本仓 estimated 恒为 false，所以它永远隐藏——保留占位才能与上游布局一致。

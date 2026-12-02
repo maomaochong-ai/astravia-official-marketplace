@@ -8,8 +8,17 @@ export interface SpeedSample {
 	value: number;
 }
 
-/** 约 30 秒：宿主生成中每 250ms 推一次。 */
-export const SPEED_HISTORY_LIMIT = 120;
+/**
+ * 走势图的采样窗口。
+ *
+ * 这里定义的时长是唯一真源：样本上限由它和采样间隔推导，
+ * `speed-sparkline` 的横轴窗口也从这里取，避免两处各写一个「约 30 秒」而漂移。
+ */
+export const SPEED_HISTORY_WINDOW_MS = 30_000;
+/** 宿主生成中每 250ms 采样一次（store 的 `SAMPLE_INTERVAL_MS`）。 */
+export const SPEED_SAMPLE_INTERVAL_MS = 250;
+/** 保留的样本上限：由窗口时长推导，不手写常数。 */
+export const SPEED_HISTORY_LIMIT = Math.ceil(SPEED_HISTORY_WINDOW_MS / SPEED_SAMPLE_INTERVAL_MS);
 
 /**
  * 记录当前轮次生成中的实时速度，供详情里的走势图使用。
