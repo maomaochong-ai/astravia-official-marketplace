@@ -2213,7 +2213,7 @@
       "slug": "generation-speed",
       "name": "Reply Enhancement",
       "description": "A heads-up line under the latest reply: generation speed in tok/s, the token counts the provider reported and the pages this turn read, with a details panel for first-token latency, the speed trend and copyable sources.",
-      "version": "0.3.15",
+      "version": "0.3.16",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

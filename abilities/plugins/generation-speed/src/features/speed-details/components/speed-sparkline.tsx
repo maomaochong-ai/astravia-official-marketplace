@@ -30,9 +30,10 @@ export function SpeedSparkline({
 		);
 	}
 
-	// 纵轴上限只向上抬，不回落：否则新数据一多，已画出的历史点会跟着被压扁，
-	// 看到的不是「走势」而是整条曲线在跳。
-	const max = Math.max(...samples.map((sample) => sample.value), 1);
+	// 纵轴上限取「本窗口内最大值」并不低于 10 tok/s：
+	// 全部点都很小（窗口里几乎没新 token）时，至少给 10 一个参照标尺，
+	// 否则曲线会贴在底边、看起来像没有数据。
+	const max = Math.max(...samples.map((sample) => sample.value), 10);
 	// 横轴用固定窗口（最近 HISTORY_WINDOW_MS），而不是从首点伸缩：
 	// 时间跨度一直在变，固定像素宽度才会让新点从左到右稳稳推进。
 	const last = samples[samples.length - 1].at;
