@@ -9,8 +9,8 @@
  * 被宿主的错误边界清空（用户看到的就是「回复下方什么都没有」）。
  *
  * 所以这里只保留**纯归一化**：把宿主 `SessionEvent` 的形状收窄成读数需要的那几种，
- * 供将来由 SDK 转发的同类事件复用，以及给测试用。真正的订阅走 SDK 的
- * `ctx.conversation.on`（见 `index.tsx`），用量只能靠字符估算。
+ * 供将来由 SDK 转发的同类事件复用，以及给测试用。当前真正的订阅走 SDK 的
+ * `ctx.conversation.on`（见 `index.tsx`），用量由 `reply-token-estimate.ts` 从正文量。
  */
 
 export type FeedEvent =

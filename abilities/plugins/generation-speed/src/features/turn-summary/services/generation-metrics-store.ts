@@ -55,7 +55,8 @@ class GenerationMetricsStore {
 	private snapshot: GenerationMetricsSnapshot = sampleGenerationMetrics(this.state, this.state.sampledAt);
 	private readonly listeners = new Set<() => void>();
 	private timer: ReturnType<typeof setInterval> | null = null;
-	private feedSessionId: string | null = null;
+	/** 当前读数归属的会话：换会话时才清空读数。 */
+	private attachedSessionId: string | null = null;
 	private observedSignature = "";
 	/** 上一帧 observe 的时刻：进入流式的那一帧拿它当本轮起点。 */
 	private pendingStartAt: number | null = null;
@@ -84,28 +85,18 @@ class GenerationMetricsStore {
 		if (changed) this.publish();
 	};
 
-	/**
-	 * 历史用量回填已停用。
-	 *
-	 * 它需要 `window.astravia.session.getFullHistory`，而插件侧没有那个访问权（宿主给插件的
-	 * 每个 API 都要求它注入的 token，自行调用会抛 `Host API access denied`，渲染期抛错会
-	 * 把整张卡片清空）。保留成空实现，避免调用方改动；真实用量等 SDK 以后开放转发再说。
-	 */
-	hydrate = (_sessionId: string | null): void => {};
 
 	/**
-	 * 换会话：读数从零开始。
+	 * 切换到给定会话：清空本轮读数，保留会话级属性（模型名）。
 	 *
-	 * 不再自己去订阅宿主会话事件：插件侧没有 `window.astravia.session` 的访问权（那个 API
-	 * 每个函数都要求宿主注入的 token，自行调用会抛 `Host API access denied`，渲染期抛错
-	 * 会把整张卡片清空）。事件只走 SDK 的 `ctx.conversation.on`（见 index.tsx），
-	 * 用量靠 `observe()` 的正文估算。
+	 * 不订阅任何东西：插件侧没有 `window.astravia.session` 的访问权（那个 API 每个函数
+	 * 都要求宿主注入的 token，自行调用会抛 `Host API access denied`，渲染期抛错会把整张
+	 * 卡片清空）。事件走 SDK 的 `ctx.conversation.on`（见 index.tsx），用量靠 `observe()`。
 	 */
 	attach = (sessionId: string | null): void => {
-		if (sessionId === this.feedSessionId) return;
-		this.feedSessionId = sessionId;
-		// 换会话：读数从零开始，但模型名保留——它是会话级属性，不是本轮数据。
-		// 之前整块重建连 model 一起清掉，详情就显示「模型：—」了。
+		if (sessionId === this.attachedSessionId) return;
+		this.attachedSessionId = sessionId;
+		// 重建时保留 model：它是会话级属性，不是本轮数据。
 		this.state = { ...createGenerationMetricsState(), sessionId, model: this.state.model };
 		this.publish();
 		this.stopClock();
@@ -193,7 +184,7 @@ class GenerationMetricsStore {
 
 	dispose(): void {
 		this.stopClock();
-		this.feedSessionId = null;
+		this.attachedSessionId = null;
 		this.listeners.clear();
 		this.state = createGenerationMetricsState();
 		this.snapshot = sampleGenerationMetrics(this.state);

@@ -10,7 +10,8 @@ import { CHARS_PER_TOKEN } from "./generation-metrics";
  *   · 输出侧 = 这条回复本身（剥掉注入段）。
  *
  * **怎么量**：真实 tokenizer 拿不到，按字符折算（CJK 1 字 ≈ 1 token、ASCII 4 字符 ≈ 1 token）。
- * 这是估算，界面必须标 ≈；但四个分量之间的相对关系与真实值同向。
+ * 输出侧与「输出 token」指标格同口径（`CHARS_PER_TOKEN`），保证同一个量不会两处不一致。
+ * 界面不做额外标记（与上游一致）。
  *
  * **边界**：只读正文文本，不读任何宿主内部状态。
  */

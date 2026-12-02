@@ -35,7 +35,12 @@ export interface GenerationCallMetrics {
 	outputTokens: number | null;
 	/** 真实用量；宿主没有上报时为 null。 */
 	usage: GenerationTokenUsage | null;
-	/** 这份构成是否由正文折算（`true` = 界面必须带 ≈）。 */
+	/**
+	 * 这份构成是不是由正文折算出来的（不是服务商计数）。
+	 *
+	 * 目前界面不用它做任何标记：上游的详情不区分二者，本插件保持一致。
+	 * 留着是为了将来要区分时不必再改快照形状。
+	 */
 	usageEstimated: boolean;
 	model: { id: string } | null;
 }
@@ -606,7 +611,7 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 						: null,
 				outputTokens: callOutput > 0 ? callOutput : null,
 				// 有宿主上报的实时用量就用它；没有就用最近一次量到的（跨轮保留），
-				// 两者都是「上一次调用」的构成，界面靠 estimated 决定要不要带 ≈。
+				// 两者都是「上一次调用」的构成。界面不根据它加任何标记（与上游一致）。
 				// 输出 token 必须与上面那个格子是同一个数：两套折算混用会让同一条回复
 				// 在「输出 token」和「token 构成」里显示两个不同的值（17 vs 40）。
 				usage: alignUsageOutput(state.callUsage ?? state.lastUsage?.usage ?? null, callOutput),

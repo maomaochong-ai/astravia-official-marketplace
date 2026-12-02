@@ -61,7 +61,6 @@ describe("generation metrics store", () => {
 		vi.stubGlobal("window", { astravia: { session: { subscribe: denied, getFullHistory: denied } } });
 
 		expect(() => generationMetricsStore.attach("s1")).not.toThrow();
-		expect(() => generationMetricsStore.hydrate("s1")).not.toThrow();
 		expect(denied).not.toHaveBeenCalled();
 		expect(generationMetricsStore.getSnapshot().supported).toBe(true);
 	});
