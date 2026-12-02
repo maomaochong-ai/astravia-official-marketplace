@@ -57,6 +57,8 @@ class GenerationMetricsStore {
 	private timer: ReturnType<typeof setInterval> | null = null;
 	private feedSessionId: string | null = null;
 	private observedSignature = "";
+	/** 上一帧 observe 的时刻：进入流式的那一帧拿它当本轮起点。 */
+	private pendingStartAt: number | null = null;
 	private observedActiveId: string | null = null;
 
 	subscribe = (listener: () => void): (() => void) => {
@@ -136,18 +138,26 @@ class GenerationMetricsStore {
 			this.publish();
 		}
 
+		const now = Date.now();
+		// 记录「上一次看到的时刻」：一旦本帧进入流式，它就是本轮的起点（首字之前的时刻）。
+		const previousSeenAt = this.pendingStartAt;
+		this.pendingStartAt = now;
+
 		const reply = lastAssistantMessage(messages);
 		const userMessage = lastUserMessage(messages);
 		const before = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
 		applyMetricsInput(this.state, {
 			type: "rendered-reply",
-			at: Date.now(),
+			at: now,
 			messageId: reply?.id ?? null,
 			userMessageId: userMessage?.id ?? null,
 			chars: reply?.text.length ?? 0,
 			// 中途挂上：宿主说在流式，这一轮还没接过读数——已有正文直接计入，别等下一帧。
 			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
 			streaming: active.isStreaming === true,
+			// 本轮「开始」的可观测时刻：取「进入流式前一帧的时刻」。
+			// 用当帧时间会等于首字时刻，首字延迟会算出 0 ms。
+			observedStart: active.isStreaming === true ? previousSeenAt : null,
 		});
 
 		// 宿主不给真实用量时，用正文量一份估算：`<system>` 段是本次发送的上下文，

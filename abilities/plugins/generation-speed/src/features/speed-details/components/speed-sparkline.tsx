@@ -1,6 +1,8 @@
 import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
 
 const WIDTH = 320;
+/** 横轴固定窗口：只画最近这么久，新点从右端进入而不是把整条曲线压扁。 */
+const HISTORY_WINDOW_MS = 30_000;
 
 /**
  * 实时速度走势，固定高度：数据不足时显示占位文字，不改变占位尺寸。
@@ -28,14 +30,21 @@ export function SpeedSparkline({
 		);
 	}
 
+	// 纵轴上限只向上抬，不回落：否则新数据一多，已画出的历史点会跟着被压扁，
+	// 看到的不是「走势」而是整条曲线在跳。
 	const max = Math.max(...samples.map((sample) => sample.value), 1);
-	const first = samples[0].at;
-	const span = Math.max(samples[samples.length - 1].at - first, 1);
-	const points = samples.map((sample) => {
-		const x = ((sample.at - first) / span) * WIDTH;
-		const y = height - 4 - (sample.value / max) * (height - 8);
-		return `${x.toFixed(1)},${y.toFixed(1)}`;
-	});
+	// 横轴用固定窗口（最近 HISTORY_WINDOW_MS），而不是从首点伸缩：
+	// 时间跨度一直在变，固定像素宽度才会让新点从左到右稳稳推进。
+	const last = samples[samples.length - 1].at;
+	const windowStart = Math.max(samples[0].at, last - HISTORY_WINDOW_MS);
+	const span = Math.max(last - windowStart, 1);
+	const points = samples
+		.filter((sample) => sample.at >= windowStart)
+		.map((sample) => {
+			const x = ((sample.at - windowStart) / span) * WIDTH;
+			const y = height - 4 - (sample.value / max) * (height - 8);
+			return `${x.toFixed(1)},${y.toFixed(1)}`;
+		});
 	const line = points.join(" ");
 	const area = `0,${height} ${line} ${WIDTH},${height}`;
 

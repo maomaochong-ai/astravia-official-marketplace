@@ -269,6 +269,11 @@ export type MetricsInput =
 			countExisting: boolean;
 			/** 宿主此刻是否在流式输出。流式期间不按空闲结算——正文可能只是被合并上报。 */
 			streaming: boolean;
+			/**
+			 * 本轮「开始」的可观测时刻：宿主没发 `turn-start` 时用它代替。
+			 * 没有这个量，首字延迟会恒为 —。
+			 */
+			observedStart?: number | null;
 	  }
 	/** 从历史里读回的上一次真实用量：建一条已完成轮次，不冒充当前轮。 */
 	| {
@@ -468,9 +473,14 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				const alreadyRunning = state.turnStatus === "running";
 				const hadTurnStart = state.sawTurnStart;
 				if (!alreadyRunning) beginTurn(state, input.at);
-				// beginTurn 会清掉 sawTurnStart；宿主已经告知过开始就把它带回来，
-				// 否则首字延迟永远算不出来（—）。
+				// beginTurn 会清掉 sawTurnStart；宿主已经告知过开始就把它带回来。
 				if (hadTurnStart) state.sawTurnStart = true;
+				// 宿主没发 `turn-start` 时，用「首次观察到本轮进入流式」当开始时刻：
+				// 它是插件侧能拿到的最接近「请求发出」的时间点。没有它首字延迟永远是 —。
+				else if (input.observedStart !== null && input.observedStart !== undefined) {
+					state.turnStartedAt = input.observedStart;
+					state.sawTurnStart = true;
+				}
 				state.turnTokens = input.chars / CHARS_PER_TOKEN;
 				state.lastActivityAt = input.at;
 
@@ -504,14 +514,23 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			// 没有新内容：只有「用户刚发了新问题」才开一轮（还在等首字），
 			// 否则不开——不然上一轮已经结算的读数会被一次重渲染重新拉回「等待中」。
 			if (grew <= 0) {
-				if (newUserTurn) beginTurn(state, input.at);
+				if (newUserTurn) {
+					beginTurn(state, input.at);
+					// 已开始等首字：把这一刻记下来，否则首字延迟永远算不出来。
+					state.turnStartedAt = input.at;
+					state.sawTurnStart = true;
+				}
 				return;
 			}
 
 			state.renderedMessageId = input.messageId;
 			state.renderedChars = input.chars;
-			if (newUserTurn || (newReply && state.turnStatus !== "running")) beginTurn(state, input.at);
-			else ensureTurn(state, input.at);
+			if (newUserTurn || (newReply && state.turnStatus !== "running")) {
+				beginTurn(state, input.at);
+				// 正文第一次长出来的时刻就是首次观察到「已开始本轮」的时刻。
+				state.turnStartedAt = input.at;
+				state.sawTurnStart = true;
+			} else ensureTurn(state, input.at);
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
