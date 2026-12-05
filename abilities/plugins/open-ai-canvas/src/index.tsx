@@ -5,6 +5,7 @@ import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./engagement";
 import { getCanvasSettings, loadCanvasSettings } from "./embed-settings";
+import { BRAND_ICON_DATA_URL } from "./brand-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
@@ -51,10 +52,11 @@ export default definePlugin({
 
 		const view = ctx.ui.registerWorkspaceView({
 			id: VIEW_ID,
-			// 与上游不同的一处：不传 iconify class。侧栏导航项由宿主渲染，不在插件的
-			// CSS scope 里，省略后回落到 `plugin.json#icon`（品牌位图）更稳。
-			label: "Open AI Canvas",
-			description: "Open-source AI canvas integrated into Astravia",
+			// 显式给图标：侧栏按钮由宿主渲染，插件 CSS 的 iconify 规则（被 @scope 包住）管不到；
+			// data: URL 的 mask 一定能加载，也不靠宿主那份只覆盖内置插件的图标白名单。
+			icon: BRAND_ICON_DATA_URL,
+			label: "%view.label%",
+			description: "%view.description%",
 			badge: { kind: "beta" },
 			component: function CanvasWorkspaceView(): JSX.Element {
 				return <CanvasView controller={controller} />;
@@ -65,6 +67,7 @@ export default definePlugin({
 		const tab = ctx.ui.registerActivityTab({
 			id: TAB_ID,
 			label: "%tab.label%",
+			icon: <img src={BRAND_ICON_DATA_URL} alt="" className="h-4 w-4 shrink-0" draggable={false} />,
 			scope_use: ["conversation", "project"],
 			// 注册只入池：打开画布时才上栏，别在每条会话的标签栏里占一个位。
 			initiallyVisible: false,

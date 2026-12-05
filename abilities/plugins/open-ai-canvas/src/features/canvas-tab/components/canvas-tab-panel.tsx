@@ -35,22 +35,16 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 		);
 	}
 
+	// 只给画布本体：地址与「在浏览器打开」属于侧栏视图（状态条那排），
+	// 标签栏里多一行工具条只会白占画布高度。
 	return (
-		<div className="flex h-full min-h-0 flex-col">
-			<div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2">
-				<span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">{baseUrl}</span>
-				<Button variant="ghost" size="sm" onClick={() => void controller.openInBrowser()}>
-					{t("tab.openInBrowser")}
-				</Button>
-			</div>
-			<iframe
-				title="Open AI Canvas"
-				src={baseUrl}
-				className="min-h-0 w-full flex-1 border-0 bg-background"
-				// 画布要读写自己的 localStorage / 剪贴板；不给 allow-same-origin 会变成不透明源，
-				// 前端路由与本地存储全部失效。父页面是 astravia-plugin://，跨源隔离仍然成立。
-				sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
-			/>
-		</div>
+		<iframe
+			title="Yingce Canvas"
+			src={baseUrl}
+			className="h-full w-full border-0 bg-background"
+			// 画布要读写自己的 localStorage / 剪贴板；不给 allow-same-origin 会变成不透明源，
+			// 前端路由与本地存储全部失效。父页面是 astravia-plugin://，跨源隔离仍然成立。
+			sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+		/>
 	);
 }
