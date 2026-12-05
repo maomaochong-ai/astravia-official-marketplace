@@ -2254,7 +2254,7 @@
       "slug": "gh-workbench",
       "name": "GitHub Workbench",
       "description": "See every pull request and issue waiting on you across your repositories, then hand one to the AI in its own clone with the PR, CI and review context already filled in.",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

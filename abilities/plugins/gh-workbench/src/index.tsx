@@ -96,13 +96,19 @@ export default definePlugin({
 
 		const disposables = [
 			keepRepoTabInTabBar(ctx, probes),
-            ctx.ui.registerWorkspaceView({
-                id: VIEW_ID,
-                label: "%view.label%",
-                description: "%view.description%",
-                icon: "icon-[octicon--mark-github-16]",
-                component: () => <WorkbenchView deps={deps} />,
-            }),
+			ctx.ui.registerWorkspaceView({
+				id: VIEW_ID,
+				label: "%view.label%",
+				description: "%view.description%",
+				/*
+				 * 故意不传 icon：侧栏导航项由**宿主**渲染，它不在插件的 CSS scope 里，
+				 * 而插件的 iconify 规则被 plugin-vite 包进
+				 * `@scope ([data-astravia-plugin-root="gh-workbench"])`，挂到宿主侧栏的
+				 * class 匹配不到。省略后宿主回落到 `plugin.json#icon`（品牌位图），
+				 * 由它生成 mask class 并注入 <style>，不受 scope 限制且跟随主题。
+				 */
+				component: () => <WorkbenchView deps={deps} />,
+			}),
 			ctx.ui.registerActivityTab({
 				id: "repo",
 				label: "%tab.repo.label%",
