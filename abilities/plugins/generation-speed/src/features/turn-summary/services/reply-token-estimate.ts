@@ -1,4 +1,4 @@
-import { CHARS_PER_TOKEN } from "./generation-metrics";
+import { estimateTextTokens } from "./generation-metrics";
 
 /**
  * 从会话正文里量 token 构成。
@@ -16,24 +16,13 @@ import { CHARS_PER_TOKEN } from "./generation-metrics";
  * **边界**：只读正文文本，不读任何宿主内部状态。
  */
 
-/** 与生成速度同一口径：ASCII 4 字符 1 token，CJK 1 字 1 token。 */
+/**
+ * 与生成速度同一口径：直接用 `estimateTextTokens`（CJK 1 字 1 token、ASCII 4 字符 1 token）。
+ *
+ * 这里只做取整：字符折算没有小数 token，输入侧向上取整更保守。
+ */
 export function estimateTokens(text: string): number {
-	if (!text) return 0;
-	let cjk = 0;
-	let ascii = 0;
-	for (const char of text) {
-		const code = char.codePointAt(0) ?? 0;
-		const wide =
-			(code >= 0x3040 && code <= 0x30ff) || // 日文假名
-			(code >= 0x3400 && code <= 0x4dbf) || // CJK 扩展 A
-			(code >= 0x4e00 && code <= 0x9fff) || // CJK 基本区
-			(code >= 0xac00 && code <= 0xd7af) || // 韩文
-			(code >= 0xf900 && code <= 0xfaff) || // CJK 兼容
-			(code >= 0xff00 && code <= 0xffef); // 全角标点
-		if (wide) cjk += 1;
-		else ascii += 1;
-	}
-	return cjk + Math.ceil(ascii / 4);
+	return Math.ceil(estimateTextTokens(text));
 }
 
 export interface ReplyTokenBreakdown {
@@ -62,9 +51,10 @@ function injectedContext(text: string): string {
 export function measureReplyTokens(text: string, context = ""): ReplyTokenBreakdown {
 	const injected = injectedContext(text);
 	// 输出 token 必须与「输出 token」指标格同一个口径（`chars / CHARS_PER_TOKEN`）：
-	// 两套折算会让同一条回复在两个地方显示 17 和 40。输入侧没有对应格子，
-	// 继续用 CJK 感知的估算（更接近真实分词）。
-	const output = Math.round(text.replace(SYSTEM_BLOCK, "").length / CHARS_PER_TOKEN);
+	// 输出 token 与「输出 token」指标格、tok/s 的分子共用 `estimateTextTokens`：
+	// 三套折算会让同一条回复在不同位置显示不同值；旧实现按 `chars / 4` 算，
+	// 中文回复会被低估约四倍。
+	const output = Math.round(estimateTextTokens(text.replace(SYSTEM_BLOCK, "")));
 	// 输入 = 本条里的注入段 + 之前所有消息。两者都是这次真正发出去的 token。
 	const input = estimateTokens(context) + estimateTokens(injected);
 

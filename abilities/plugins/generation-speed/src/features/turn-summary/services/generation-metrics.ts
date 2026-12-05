@@ -73,6 +73,25 @@ export const RECENT_WINDOW_MS = 2_000;
 /** 流式文本的 token 折算系数（只在没有真实用量时使用）。 */
 export const CHARS_PER_TOKEN = 4;
 
+/**
+ * 正文 → token 估算（CJK 感知）。
+ *
+ * CJK / 全角字符按 1 字符 1 token（比真实分词器宽松一点，但方向正确），
+ * 其余按 4 字符 1 token。上游拿宿主的真实用量，这里没有那条通道，
+ * 所以**必须**用同一个函数算 tok/s 的分子与输出 token，否则两个数会互相矛盾。
+ */
+export function estimateTextTokens(text: string): number {
+	if (!text) return 0;
+	let wide = 0;
+	let narrow = 0;
+	for (const char of text) {
+		const code = char.codePointAt(0) ?? 0;
+		if (code > 0x2e7f) wide += 1;
+		else narrow += 1;
+	}
+	return wide + narrow / CHARS_PER_TOKEN;
+}
+
 interface Sample {
 	at: number;
 	tokens: number;
@@ -190,15 +209,15 @@ export function createGenerationMetricsState(now = Date.now()): GenerationMetric
 }
 
 /** 把一帧里积攒的字符折成 token（可带小数，出读时再取整）。 */
-function drainTokens(state: GenerationMetricsState, now: number, chars: number): void {
-	if (chars <= 0) return;
-	state.pendingChars += chars;
-	const tokens = state.pendingChars / CHARS_PER_TOKEN;
-	if (tokens <= 0) return;
+/** 把一帧里积攒的字符折成 token（可带小数，出读时再取整）。 */
+function drainTokens(state: GenerationMetricsState, now: number, chars: number, text?: string): void {
+	const tokens = text !== undefined ? estimateTextTokens(text) : 0;
+	const measured = tokens > 0 ? tokens : chars > 0 ? chars / CHARS_PER_TOKEN : 0;
+	if (measured <= 0) return;
 	state.pendingChars = 0;
-	state.turnTokens += tokens;
-	state.callTokens += tokens;
-	state.recent.push({ at: now, tokens });
+	state.turnTokens += measured;
+	state.callTokens += measured;
+	state.recent.push({ at: now, tokens: measured });
 }
 
 /**
@@ -282,6 +301,11 @@ export type MetricsInput =
 			 * 没有这个量，首字延迟会恒为 —。
 			 */
 			observedStart?: number | null;
+			/**
+			 * 本帧新增的正文（不是全文）。有它就用 CJK 感知的估算算 token——
+			 * 只凭字符数除以 4 会把中文回复低估约四倍，tok/s 与输出 token 一起偏小。
+			 */
+			deltaText?: string;
 	  }
 	/** 从历史里读回的上一次真实用量：建一条已完成轮次，不冒充当前轮。 */
 	| {
@@ -507,7 +531,9 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 					state.turnStartedAt = input.observedStart;
 					state.sawTurnStart = true;
 				}
-				state.turnTokens = input.chars / CHARS_PER_TOKEN;
+				// 中途挂上：已有正文按 CJK 感知估算，与卡片里的输出 token 同一口径。
+				state.turnTokens =
+					input.deltaText !== undefined ? estimateTextTokens(input.deltaText) : input.chars / CHARS_PER_TOKEN;
 				state.lastActivityAt = input.at;
 
 				// 宿主说在流式 = 这一轮正在进行：保持 running，后续增长继续叠加。
@@ -572,7 +598,7 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
 			state.lastActivityAt = input.at;
-			drainTokens(state, input.at, grew);
+			drainTokens(state, input.at, grew, input.deltaText);
 			return;
 		}
 

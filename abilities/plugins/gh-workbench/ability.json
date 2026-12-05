@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "gh-workbench",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -19,6 +19,15 @@
     ],
     "i18n": {
       "zh": {
+        "name": "GitHub 工作台",
+        "description": "一个页面看清所有等你处理的 PR 和 Issue，点一条就在它自己的克隆里交给 AI。",
+        "tags": [
+          "GitHub",
+          "拉取请求",
+          "代码审查",
+          "Issue",
+          "CI"
+        ],
         "path": "detail.zh.json",
         "meta": [
           {

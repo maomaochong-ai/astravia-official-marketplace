@@ -4,8 +4,13 @@ import type { Disposable } from "@astravia-org/plugin-sdk";
 import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./engagement";
+import { getCanvasSettings, loadCanvasSettings } from "./embed-settings";
 import { VIEW_ID } from "./runtime-contract";
+import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
+
+/** 活动面板里的画布 tab id。 */
+const TAB_ID = "canvas";
 
 /**
  * 一次激活独占的资源。宿主升级插件时会先激活新版本、再拆旧版本，两段生命周期
@@ -14,9 +19,7 @@ import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
  */
 interface Activation {
   controller: CanvasController;
-  view: Disposable;
-  /** The composer chip. Released with the view so a reload leaves no orphan toggle. */
-  action: Disposable | null;
+  disposables: Disposable[];
   timer: ReturnType<typeof setTimeout>;
   released: boolean;
 }
@@ -28,9 +31,8 @@ function release(activation: Activation): void {
   if (activation.released) return;
   activation.released = true;
   clearTimeout(activation.timer);
-  activation.action?.dispose();
   setCanvasEngaged(false);
-  activation.view.dispose();
+  for (const disposable of activation.disposables) disposable.dispose();
   void activation.controller.dispose();
   if (current === activation) current = null;
 }
@@ -45,16 +47,31 @@ export default definePlugin({
     // 就该有人接。它自己会一直重试，shim 没起也不算错。
     controller.startBridge();
 
-    const view = ctx.ui.registerWorkspaceView({
-      id: VIEW_ID,
-      label: "Open AI Canvas",
-      icon: "icon-[solar--palette-2-linear]",
-      description: "Open-source AI canvas integrated into Astravia",
-      badge: { kind: "beta" },
-      component: function CanvasWorkspaceView(): JSX.Element {
-        return <CanvasView controller={controller} />;
-      },
-    });
+		void loadCanvasSettings(ctx);
+
+		const view = ctx.ui.registerWorkspaceView({
+			id: VIEW_ID,
+			// 与上游不同的一处：不传 iconify class。侧栏导航项由宿主渲染，不在插件的
+			// CSS scope 里，省略后回落到 `plugin.json#icon`（品牌位图）更稳。
+			label: "Open AI Canvas",
+			description: "Open-source AI canvas integrated into Astravia",
+			badge: { kind: "beta" },
+			component: function CanvasWorkspaceView(): JSX.Element {
+				return <CanvasView controller={controller} />;
+			},
+		});
+
+		// 画布本体就在活动面板的 tab 里；侧栏视图负责启动/配置/诊断，两者不复用一块屏幕。
+		const tab = ctx.ui.registerActivityTab({
+			id: TAB_ID,
+			label: "%tab.label%",
+			scope_use: ["conversation", "project"],
+			// 注册只入池：打开画布时才上栏，别在每条会话的标签栏里占一个位。
+			initiallyVisible: false,
+			component: function CanvasActivityTab(): JSX.Element {
+				return <CanvasTabPanel controller={controller} />;
+			},
+		});
 
 		// 输入框开关：行内条目 + 激活后的胶囊。
 		//
@@ -70,11 +87,12 @@ export default definePlugin({
 					onToggle(active) {
 						setCanvasEngaged(active === true);
 						if (active !== true) return;
-						// 先等后端就绪再开浏览器：没就绪时 openInBrowser() 拿不到 baseUrl，
-						// 会安静地什么都不做，看起来就像开关点了没反应。
+						ctx.ui.openActivityTab(TAB_ID);
+						// 先把服务拉起来：没就绪时 iframe 只会看到一个空面板。
+						// 是否同时在系统浏览器里开一份，由侧栏视图的开关决定。
 						void controller
 							.ensureRunning()
-							.then(() => controller.openInBrowser())
+							.then(() => (getCanvasSettings().externalBrowser ? controller.openInBrowser() : undefined))
 							.catch(() => undefined);
 					},
 					decoratePrompt: () => {
@@ -100,7 +118,13 @@ export default definePlugin({
     }, 0);
 
     // 整套资源建好后才入册：中途抛错不会留下半份注册。
-    const activation: Activation = { controller, view, action, timer, released: false };
+		// 整套资源建好后才入册：中途抛错不会留下半份注册。
+		const activation: Activation = {
+			controller,
+			disposables: [...[view, tab], ...(action ? [action] : [])],
+			timer,
+			released: false,
+		};
     current = activation;
 
     return () => release(activation);

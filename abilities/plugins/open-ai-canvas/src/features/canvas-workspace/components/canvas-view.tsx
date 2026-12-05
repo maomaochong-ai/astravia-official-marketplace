@@ -1,6 +1,7 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { cn } from "@astravia-org/ui";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
+import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import type { CanvasController } from "../../../runtime.ts";
 import { ContentColumn } from "../../../shared/components/content-column.tsx";
 import { CanvasDiagnosticsPanel } from "./canvas-diagnostics-panel.tsx";
@@ -19,6 +20,29 @@ type Tab = (typeof TABS)[number];
  * 这里只做三件事：订阅控制器状态、钉住顶部状态条、切 Tab。
  * 具体内容交给各自的 panel，避免重新长成一个什么都管的单文件。
  */
+/**
+ * 侧栏唯一的「外部浏览器」开关。
+ *
+ * 读写同一份模块级设置（`embed-settings`）：输入栏开关打开画布时读它，这里改它。
+ * 用 useSyncExternalStore 订阅，两处永远看到同一个值。
+ */
+function ExternalBrowserToggle(): JSX.Element {
+	const { t } = useTranslation();
+	const subscribe = useCallback((onChange: () => void) => subscribeCanvasSettings(onChange), []);
+	const enabled = useSyncExternalStore(subscribe, () => getCanvasSettings().externalBrowser, () => false);
+	return (
+		<label className="flex shrink-0 items-center gap-2 px-4 py-1.5 text-[11px] text-muted-foreground">
+			<input
+				type="checkbox"
+				checked={enabled}
+				aria-label={t("settings.externalBrowser")}
+				onChange={(event) => setExternalBrowser(event.currentTarget.checked)}
+			/>
+			{t("settings.externalBrowser")}
+		</label>
+	);
+}
+
 export function CanvasView({ controller }: { controller: CanvasController }): JSX.Element {
   const { t } = useTranslation();
   const subscribe = useCallback(
@@ -67,6 +91,9 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
         onOpen={() => void controller.openInBrowser()}
       />
 
+
+		{/* 画布往哪儿开，只在这里定义。输入栏开关和 tab 都读它。 */}
+		<ExternalBrowserToggle />
       {/* 分段控件而不是下划线 Tab：下划线自带一条横贯整屏的线，正是这轮要去掉的东西。 */}
       <nav>
         <ContentColumn>

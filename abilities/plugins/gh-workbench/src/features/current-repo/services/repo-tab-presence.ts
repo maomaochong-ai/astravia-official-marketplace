@@ -3,26 +3,27 @@ import type { PluginContext } from "@astravia-org/plugin-sdk";
 /**
  * 决定 `repo` 活动标签何时进标签栏。
  *
- * 标签注册时不带 `initiallyVisible`（false = 只入池），出现条件完全由插件掌握：
- * 只有当前会话目录是一个 GitHub 克隆时，它才上栏。
+ * 标签注册时不带 `initiallyVisible`（false = 只入池），出现条件由插件掌握：当前会话
+ * 目录是一个 GitHub 克隆时上栏。
  *
- * **为什么不在 activate 里订阅会话**：`ctx.conversation.on()` 要 `agent.session.read`
- * 权限，而 manifest 与上游一致只声明了 `agent.session.write`。少这一个权限时
- * `require()` 直接抛错，宿主会把这次激活的全部贡献回滚——workspace view、活动标签、
- * 工具一起消失，界面上只表现为「插件装上了但什么都没有」。
+ * **只写「上栏」，从不写「下栏」。** 这条规则来自宿主的记录粒度：
+ * `setActivityTabVisible` 的写入键是**活动工作区**（`resolveActivityWorkspaceKey`），
+ * 不是会话——同一个项目下的多个会话共用一个键。早先的实现按会话目录写 true/false，
+ * 于是一个克隆会话说 true、同项目里另一个非克隆会话说 false，同一个键被反复翻转，
+ * 标签就跟着一进一出地闪。
  *
- * 所以这里只负责「去重 + 调用」，订阅交给常驻的 `RepoPresenceHost`：它用
- * `useActiveConversation()`（纯 hook，不跨权限边界）拿当前目录。
+ * 现在只做单向提升：见过克隆就把这条工作区记录成上栏，之后不再撤销。非克隆目录本来
+ * 就没有记录（`initiallyVisible: false` 让它留在「+」池里），所以不会因此冒出来；
+ * 真正想让它消失的用户可以按减号——宿主会尊重那次手动隐藏。
  */
 export function createRepoTabVisibility(ctx: PluginContext): (cwd: string, probe: string | false) => void {
-	let lastKey = "";
+	/** 已经提升过的目录：同一目录重复调用是纯噪音。 */
+	const promoted = new Set<string>();
 
 	return (cwd, probe) => {
-		const visible = probe !== false;
-		// 同一目录同一结论只推一次：宿主按 cwd 持久化这条记录，重复调用是纯噪音。
-		const key = `${cwd}\u0000${visible}`;
-		if (key === lastKey) return;
-		lastKey = key;
-		ctx.ui.setActivityTabVisible("repo", visible, { cwd });
+		if (probe === false) return;
+		if (promoted.has(cwd)) return;
+		promoted.add(cwd);
+		ctx.ui.setActivityTabVisible("repo", true, { cwd });
 	};
 }

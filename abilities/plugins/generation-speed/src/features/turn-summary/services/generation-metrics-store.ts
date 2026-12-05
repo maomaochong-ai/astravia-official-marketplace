@@ -137,12 +137,21 @@ class GenerationMetricsStore {
 		const reply = lastAssistantMessage(messages);
 		const userMessage = lastUserMessage(messages);
 		const before = `${this.state.turnTokens}:${this.state.realTurnOutput}:${this.state.renderedChars}:${this.state.turnStatus}`;
+		// 本帧新增的正文：同一条消息就用截出来的尾巴，换了消息就是整段。
+		// 摘要只用字符数时中文会被当成 4 字符 1 token，tok/s 直接小四倍。
+		const sameMessage = reply?.id != null && reply.id === this.state.renderedMessageId;
+		const deltaText = reply?.text
+			? sameMessage
+				? reply.text.slice(this.state.renderedChars)
+				: reply.text
+			: "";
 		applyMetricsInput(this.state, {
 			type: "rendered-reply",
 			at: now,
 			messageId: reply?.id ?? null,
 			userMessageId: userMessage?.id ?? null,
 			chars: reply?.text.length ?? 0,
+			deltaText,
 			// 中途挂上：宿主说在流式，这一轮还没接过读数——已有正文直接计入，别等下一帧。
 			countExisting: active.isStreaming === true && this.state.turnStatus !== "running",
 			streaming: active.isStreaming === true,

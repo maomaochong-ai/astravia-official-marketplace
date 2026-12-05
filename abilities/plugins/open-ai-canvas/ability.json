@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "open-ai-canvas",
-  "version": "0.1.20",
+  "version": "0.1.21",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -19,6 +19,14 @@
     ],
     "i18n": {
       "zh": {
+        "name": "Open AI Canvas",
+        "description": "开源 AI 画布，集成在图生图、图生视频等创作流程里。",
+        "tags": [
+          "画布",
+          "图生图",
+          "图生视频",
+          "创作"
+        ],
         "path": "detail.zh.json"
       }
     }

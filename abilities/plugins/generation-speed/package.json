@@ -1,6 +1,6 @@
 {
   "name": "@astravia-marketplace/generation-speed",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "private": true,
   "type": "module",
   "scripts": {
