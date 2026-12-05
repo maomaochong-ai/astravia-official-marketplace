@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "type": "plugin",
+  "slug": "gh-workbench",
+  "version": "0.0.1",
+  "icon": "assets/icon.png",
+  "detail": {
+    "format": "blocks",
+    "path": "detail.json",
+    "meta": [
+      {
+        "key": "repository",
+        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace"
+      },
+      {
+        "key": "docs",
+        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/gh-workbench/README.md"
+      }
+    ],
+    "i18n": {
+      "zh": {
+        "path": "detail.zh.json",
+        "meta": [
+          {
+            "label": "文档",
+            "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/gh-workbench/README.md"
+          }
+        ]
+      }
+    }
+  }
+}
