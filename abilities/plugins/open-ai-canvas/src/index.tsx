@@ -5,7 +5,7 @@ import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./engagement";
 import { getCanvasSettings, loadCanvasSettings } from "./embed-settings";
-import { BRAND_ICON_DATA_URL } from "./brand-icon";
+import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
@@ -52,9 +52,11 @@ export default definePlugin({
 
 		const view = ctx.ui.registerWorkspaceView({
 			id: VIEW_ID,
-			// 显式给图标：侧栏按钮由宿主渲染，插件 CSS 的 iconify 规则（被 @scope 包住）管不到；
-			// data: URL 的 mask 一定能加载，也不靠宿主那份只覆盖内置插件的图标白名单。
-			icon: BRAND_ICON_DATA_URL,
+			// 侧栏导航项由宿主渲染，图标最终是 CSS `mask-image`，取的是不透明度。
+			// 所以必须用透明底的 mark.svg；带底色的 icon.svg 做 mask 会变成一整块实心方块。
+			// data: URL 也绕开了两个坑：插件 CSS 的 iconify 规则被 @scope 包住（管不到侧栏），
+			// 宿主那份 @source inline(…) 白名单又只覆盖内置插件。
+			icon: BRAND_MARK_DATA_URL,
 			label: "%view.label%",
 			description: "%view.description%",
 			badge: { kind: "beta" },
