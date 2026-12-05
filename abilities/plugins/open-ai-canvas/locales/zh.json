@@ -245,5 +245,8 @@
   "tab.openInBrowser": "在浏览器打开",
   "settings.externalBrowser": "同时在系统浏览器打开",
   "name": "影策",
-  "view.label": "影策"
+  "view.label": "影策",
+  "tab.preparing": "正在准备画布运行时",
+  "tab.starting": "启动中…",
+  "description": "在本地运行开源 AI 画布：文生图、图生视频与短剧批产，直接用宿主里配好的模型，画布就开在活动面板里。"
 }
