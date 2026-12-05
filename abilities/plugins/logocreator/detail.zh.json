@@ -17,8 +17,8 @@
       "showcase": {
         "template": "chat-thread",
         "brand_name": "LogoCreator",
-        "user_prompt": "给山上茶馆做个标志",
-        "assistant_reply": "叶形图形已生成，品牌套件就绪。"
+        "user_prompt": "给山上茶馆做个标志，要素一点，配暖色。",
+        "assistant_reply": "叶形图形已生成，暖陶土底色；SVG、各尺寸 PNG 和品牌说明都在套件里。"
       }
     },
     {

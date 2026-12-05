@@ -12,8 +12,8 @@
 			"type": "showcase",
 			"showcase": {
 				"template": "chat-thread",
-				"user_prompt": "连一下家里台式机：123 456 789",
-				"assistant_reply": "已交给 ToDesk，请在它的窗口里确认。"
+				"user_prompt": "连一下家里台式机：123 456 789，密码回头我自己填。",
+				"assistant_reply": "已交给 ToDesk，请在它弹出的窗口里确认连接，密码不会经过我。"
 			}
 		},
 		{

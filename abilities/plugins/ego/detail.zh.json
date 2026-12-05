@@ -5,8 +5,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "帮我在 X 上关注 @ego_agent",
-        "assistant_reply": "已完成——我用你的登录态进入，关注了 @ego_agent。",
+        "user_prompt": "帮我在 X 上关注 @ego_agent，再读一下它最近的三条帖子。",
+        "assistant_reply": "已完成——我用你的登录态进入，关注了 @ego_agent，最近三条也读出来了。",
         "canvas": "generic",
         "brand_name": "ego-browser",
         "brand_icon_url": "assets/composer-icon.png"

@@ -18,8 +18,8 @@
 				"template": "chat-thread",
 				"canvas": "generic",
 				"brand_name": "Strix",
-				"user_prompt": "对 staging.example.com 做渗透测试。",
-				"assistant_reply": "沙箱已起，记录一个严重越权。"
+				"user_prompt": "对 staging.example.com 做渗透测试，找到的问题要能复现。",
+				"assistant_reply": "沙箱已起，记录一个严重越权，附带可直接重放的 PoC 请求。"
 			}
 		},
 		{

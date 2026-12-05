@@ -18,8 +18,8 @@
         "template": "chat-thread",
         "canvas": "generic",
         "brand_name": "magpie",
-        "user_prompt": "把本机 magpie 打开，用它的模型。",
-        "assistant_reply": "网关起来了，37 个模型已写进 Astravia。"
+        "user_prompt": "把本机 magpie 打开，让它提供的模型出现在模型选择器里。",
+        "assistant_reply": "网关已在 8788 端口起来，37 个模型可以直接在模型选择器里选。"
       }
     },
     {

@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Take me to the Boardmix AI flowchart.",
-        "assistant_reply": "Open there. Sign in and take over."
+        "user_prompt": "Take me to the Boardmix AI flowchart and build one from the doc I just opened.",
+        "assistant_reply": "Flowchart entry is open. Sign in once on the page that appeared; the canvas is yours from there."
       }
     },
     {

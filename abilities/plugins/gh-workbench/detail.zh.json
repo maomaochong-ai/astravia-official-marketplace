@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "审查 PR acme/web#128 离线模式",
-        "assistant_reply": "已切到该 PR。e2e 失败：service worker 缓存了 /login。"
+        "user_prompt": "审查 PR acme/web#128「新增离线模式」，作者 @lin，6 个文件 +214/−18，e2e 失败。",
+        "assistant_reply": "已切到该 PR。e2e 失败是因为新的 service worker 缓存了 /login，登出后仍看到旧页面。"
       }
     },
     {

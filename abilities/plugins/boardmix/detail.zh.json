@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "带我去 Boardmix 的 AI 流程图入口。",
-        "assistant_reply": "入口已打开，登录后画布由你来操作。"
+        "user_prompt": "带我去 Boardmix 的 AI 流程图入口，用它把我刚写的文档画成流程。",
+        "assistant_reply": "入口已打开，在页面上登录一次就能用；画布和生成按钮都由你点，我不代劳。"
       }
     },
     {

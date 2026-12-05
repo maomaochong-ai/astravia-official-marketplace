@@ -45,8 +45,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Why does this APK score 62?",
-        "assistant_reply": "Three exported components, no guard."
+        "user_prompt": "Why does this APK score 62? Which checks pushed it that high?",
+        "assistant_reply": "Three exported components carry no permission guard; a token sits unencrypted in resources."
       }
     },
     {
