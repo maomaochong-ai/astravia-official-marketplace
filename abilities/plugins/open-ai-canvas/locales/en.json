@@ -238,5 +238,10 @@
   "tool.search_skill_files.description": "Full-text search inside one skill package and get path + line + snippet hits. Use it on the large skills (dozens of cards) instead of reading every file.",
   "tool.list_added_skills.description": "List the skills this account has added to its own library — the set the canvas offers while working.",
   "tool.set_skill_added.description": "Add a skill to the account library or remove it. Adding changes what the user sees in the canvas, so ask before calling it unless the user already said to.",
-  "tool.list_skill_presets.description": "List scene presets: a plain-language task (e.g. a 15-second product film) mapped to the skill IDs that cover it, with a rationale. Good first call when the user describes a goal instead of naming a skill."
+  "tool.list_skill_presets.description": "List scene presets: a plain-language task (e.g. a 15-second product film) mapped to the skill IDs that cover it, with a rationale. Good first call when the user describes a goal instead of naming a skill.",
+  "tab.label": "Canvas",
+  "tab.notRunning": "The canvas service is not running yet.",
+  "tab.start": "Start canvas",
+  "tab.openInBrowser": "Open in browser",
+  "settings.externalBrowser": "Also open in the system browser"
 }
