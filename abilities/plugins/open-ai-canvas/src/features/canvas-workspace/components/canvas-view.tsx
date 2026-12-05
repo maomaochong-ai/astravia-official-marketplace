@@ -1,5 +1,4 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { cn } from "@astravia-org/ui";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import type { CanvasController } from "../../../runtime.ts";
@@ -9,6 +8,7 @@ import { CanvasModelsPanel } from "./canvas-models-panel.tsx";
 import { CanvasOverviewPanel } from "./canvas-overview-panel.tsx";
 import { CanvasStatusBar } from "./canvas-status-bar.tsx";
 import { CanvasToolsPanel } from "./canvas-tools-panel.tsx";
+import { SegmentedControl } from "../../../shared/components/segmented-control.tsx";
 
 // Tab 顺序即使用顺序：先看能不能用，再配模型，再发现工具，出问题才看诊断。
 const TABS = ["overview", "models", "tools", "diagnostics"] as const;
@@ -82,23 +82,12 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
       {/* 分段控件而不是下划线 Tab：下划线自带一条横贯整屏的线，正是这轮要去掉的东西。 */}
       <nav>
         <ContentColumn>
-          <div className="flex w-fit gap-1 rounded-full bg-muted/60 p-1">
-            {TABS.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setTab(item)}
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-[12px] transition-colors",
-                  tab === item
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t(`tab.${item}`)}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label={t("tab.label")}
+            value={tab}
+            onChange={setTab}
+            options={TABS.map((item) => ({ value: item, label: t(`tab.${item}`) }))}
+          />
         </ContentColumn>
       </nav>
 

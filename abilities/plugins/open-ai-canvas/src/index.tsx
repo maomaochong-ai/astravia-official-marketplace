@@ -71,12 +71,13 @@ export default definePlugin({
 			label: "%tab.label%",
 			icon: <img src={BRAND_ICON_DATA_URL} alt="" className="h-4 w-4 shrink-0" draggable={false} />,
 			scope_use: ["conversation", "project"],
-			// 注册只入池：打开画布时才上栏，别在每条会话的标签栏里占一个位。
+			// 注册只入池：打开画布时才上栏。
 			initiallyVisible: false,
 			component: function CanvasActivityTab(): JSX.Element {
 				return <CanvasTabPanel controller={controller} />;
 			},
 		});
+
 
 		// 输入框开关：行内条目 + 激活后的胶囊。
 		//
@@ -116,13 +117,15 @@ export default definePlugin({
 				})
 			: null;
 
-    // 放到下一个宏任务：激活本身处在一轮渲染里，同步触发的状态广播会让宿主
-    // 在同一轮里再次进入渲染（React #185 的直接来源）。
-    const timer = setTimeout(() => {
-      void controller.ensureLoaded();
-    }, 0);
+		// 先把它拉回「不上栏」再加载：`initiallyVisible` 只管「没记录时」，而用户先前用过
+		// 输入栏开关后宿主会把 attach 记录按工作区持久化 —— 那些记录会让 tab 每次启动都
+		// 自己回来，白白多一份 iframe。需要时用输入栏开关或面板的「+」打开。
+		// 放在下一个宏任务：激活本身处在一轮渲染里，同步广播会让宿主同轮重入渲染。
+		const timer = setTimeout(() => {
+			ctx.ui.setActivityTabVisible(TAB_ID, false);
+			void controller.ensureLoaded();
+		}, 0);
 
-    // 整套资源建好后才入册：中途抛错不会留下半份注册。
 		// 整套资源建好后才入册：中途抛错不会留下半份注册。
 		const activation: Activation = {
 			controller,
@@ -130,7 +133,8 @@ export default definePlugin({
 			timer,
 			released: false,
 		};
-    current = activation;
+		current = activation;
+		// 定时器已交给 activation.timer 管；这里不额外持有。
 
     return () => release(activation);
   },
