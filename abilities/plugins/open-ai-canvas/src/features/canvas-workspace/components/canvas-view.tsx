@@ -1,39 +1,35 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type JSX } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from "react";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import type { CanvasController } from "../../../runtime.ts";
-import { ContentColumn } from "../../../shared/components/content-column.tsx";
+import { CanvasBridgePanel } from "./canvas-bridge-panel.tsx";
+import { CanvasCapabilitiesPanel } from "./canvas-capabilities-panel.tsx";
 import { CanvasDiagnosticsPanel } from "./canvas-diagnostics-panel.tsx";
-import { CanvasModelsPanel } from "./canvas-models-panel.tsx";
-import { CanvasOverviewPanel } from "./canvas-overview-panel.tsx";
-import { CanvasStatusBar } from "./canvas-status-bar.tsx";
-import { CanvasToolsPanel } from "./canvas-tools-panel.tsx";
-import { SegmentedControl } from "../../../shared/components/segmented-control.tsx";
-
-// Tab 顺序即使用顺序：先看能不能用，再配模型，再发现工具，出问题才看诊断。
-const TABS = ["overview", "models", "tools", "diagnostics"] as const;
-type Tab = (typeof TABS)[number];
+import { CanvasRunPanel } from "./canvas-run-panel.tsx";
+import { CanvasTabStrip, type CanvasTab } from "./canvas-tab-strip.tsx";
+import { CanvasToolbar } from "./canvas-toolbar.tsx";
 
 /**
- * 画布工作区视图。
+ * 画布工作区视图（宿主 registerWorkspaceView 贡献的整页 surface）。
  *
- * 这里只做三件事：订阅控制器状态、钉住顶部状态条、切 Tab。
- * 具体内容交给各自的 panel，避免重新长成一个什么都管的单文件。
+ * 这里只做三件事：订阅控制器状态、钉住内容级工具条、切 Tab。具体内容交给
+ * 各自的 panel，避免重新长成一个什么都管的单文件。
+ *
+ * 版式对齐 gh-workbench：一条工具条 + 一行胶囊 Tab + 两列闭合卡片，全部使用宿主
+ * 语义令牌（`bg-card` / `border-border` / `text-muted-foreground`），主题随宿主
+ * `data-mode` 切换，组件里不出现任何色值。
  */
-
 export function CanvasView({ controller }: { controller: CanvasController }): JSX.Element {
-  const { t } = useTranslation();
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      const subscription = controller.subscribe(() => onChange());
-      return () => subscription.dispose();
-    },
-    [controller],
-  );
+	const subscribe = useCallback(
+		(onChange: () => void) => {
+			const subscription = controller.subscribe(() => onChange());
+			return () => subscription.dispose();
+		},
+		[controller],
+	);
 	const getSnapshot = useCallback(() => controller.getState(), [controller]);
 	const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-	// 侧栏唯一的「外部浏览器」开关。输入栏开关打开画布时读同一份设置。
+	// 「同时在系统浏览器打开」是工具条上唯一的持久化偏好；输入栏开关读同一份设置。
 	const subscribeSettings = useCallback((onChange: () => void) => subscribeCanvasSettings(onChange), []);
 	const externalBrowser = useSyncExternalStore(
 		subscribeSettings,
@@ -41,10 +37,7 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 		() => false,
 	);
 
-  const [tab, setTab] = useState<Tab>("overview");
-  // 维护动作的结果只活在这一屏：一次性反馈，不该进全局状态。
-  const [hint, setHint] = useState<string | null>(null);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	const [tab, setTab] = useState<CanvasTab>("overview");
 
 	// 补一次拉取，但不与渲染同相：同步触发的状态广播会让宿主在同一轮里再次入口。
 	useEffect(() => {
@@ -54,30 +47,21 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 		return () => clearTimeout(timer);
 	}, [controller]);
 
-	// 准备期间按秒自拉进度：宿主下载时不推 statusChange，
-	// 只靠事件会让面板停在「进行中」而看不到百分比。就绪后自动停。
+	// 准备期间按秒自拉进度：宿主下载时不推 statusChange，只靠事件会让面板停在
+	// 「进行中」而看不到百分比。就绪后自动停。
 	useEffect(() => {
 		if (state.phase === "running") return undefined;
 		const timer = setInterval(() => void controller.refreshProgress(), 1000);
 		return () => clearInterval(timer);
 	}, [state.phase, controller]);
 
-  useEffect(() => () => clearTimeout(hintTimer.current), []);
+	const busy = state.busy;
 
-  const showHint = useCallback((message: string) => {
-    setHint(message);
-    clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => setHint(null), 4000);
-  }, []);
+	return (
+		<div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
+			<div className="drag-region h-6 shrink-0" />
 
-  const busy = state.busy;
-
-  return (
-    <div className="relative flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
-      <div className="drag-region h-6 shrink-0" />
-
-			{/* 「画布往哪儿开」就在状态条的打开方式位置上，与地址、复制同排。 */}
-			<CanvasStatusBar
+			<CanvasToolbar
 				state={state}
 				busy={busy}
 				externalBrowser={externalBrowser}
@@ -86,44 +70,18 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 				onStop={() => void controller.stop()}
 				onRestart={() => void controller.restart()}
 				onOpen={() => void controller.openInBrowser()}
-				controller={controller}
+				onGoModels={() => setTab("models")}
 			/>
-      {/* 分段控件而不是下划线 Tab：下划线自带一条横贯整屏的线，正是这轮要去掉的东西。 */}
-      <nav>
-        <ContentColumn>
-          <SegmentedControl
-            label={t("tab.label")}
-            value={tab}
-            onChange={setTab}
-            options={TABS.map((item) => ({ value: item, label: t(`tab.${item}`) }))}
-          />
-        </ContentColumn>
-      </nav>
+			<CanvasTabStrip active={tab} onChange={setTab} />
 
-      <div className="flex-1 overflow-y-auto">
-        <ContentColumn className="flex flex-col gap-4 py-4 pb-10">
-          {hint ? (
-            <p className="w-fit rounded-full bg-muted/60 px-3 py-1 text-[11px] text-muted-foreground">
-              {hint}
-            </p>
-          ) : null}
-
-          {tab === "overview" ? (
-            <CanvasOverviewPanel
-              state={state}
-              busy={busy}
-              controller={controller}
-              onResidueCleared={showHint}
-              onGoModels={() => setTab("models")}
-            />
-          ) : null}
-          {tab === "models" ? <CanvasModelsPanel state={state} controller={controller} /> : null}
-          {tab === "tools" ? <CanvasToolsPanel state={state} controller={controller} /> : null}
-          {tab === "diagnostics" ? (
-            <CanvasDiagnosticsPanel state={state} busy={busy} controller={controller} />
-          ) : null}
-        </ContentColumn>
-      </div>
-    </div>
-  );
+			<div className="flex min-h-0 flex-1 flex-col">
+				{tab === "overview" ? (
+					<CanvasRunPanel state={state} busy={busy} controller={controller} onGoTools={() => setTab("tools")} />
+				) : null}
+				{tab === "models" ? <CanvasBridgePanel state={state} busy={busy} controller={controller} /> : null}
+				{tab === "tools" ? <CanvasCapabilitiesPanel state={state} busy={busy} controller={controller} /> : null}
+				{tab === "diagnostics" ? <CanvasDiagnosticsPanel state={state} busy={busy} controller={controller} /> : null}
+			</div>
+		</div>
+	);
 }

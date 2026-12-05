@@ -1,13 +1,11 @@
 /**
- * 状态条里那个「同时在系统浏览器打开」开关的位置与契约。
+ * 工具条的两条契约：外部浏览器开关的位置，以及主按钮随阶段变化。
  *
- * 它曾经被挂在 CanvasView 的根 div 上（任何 ContentColumn 之外），于是贴在窗口最左边缘、
- * 与居中的状态条和内容列完全对不齐 —— 用户看到的就是「UI 位置不对」。
- *
- * 这条测试钉住三件事：
- *   ① 开关在状态条**内部**（状态条本身被 ContentColumn 包着，位置自然对齐）；
- *   ② 用宿主的 Switch（`role="switch"`），不是裸 checkbox；
- *   ③ 点击它真的把值写回设置，输入栏开关读的是同一份。
+ * ① 开关必须落在 `[data-canvas-toolbar]` 内。它曾经被挂在 CanvasView 的根
+ *    div 上（任何内容列之外），于是贴在窗口最左边缘、与工具条完全对不齐 ——
+ *    用户看到的就是「UI 位置不对」。
+ * ② 未运行时主按钮是「启动画布」，运行中才是「打开画布」；否则空状态下没有
+ *    任何入口能把服务拉起来。
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,7 +36,7 @@ vi.mock("@astravia-org/ui", () => ({
 	),
 }));
 
-const { CanvasStatusBar } = await import("../features/canvas-workspace/components/canvas-status-bar");
+const { CanvasToolbar } = await import("../features/canvas-workspace/components/canvas-toolbar");
 
 const idle = {
 	phase: "idle",
@@ -47,12 +45,12 @@ const idle = {
 	baseUrl: undefined,
 	detail: undefined,
 	messageKey: undefined,
-} as unknown as Parameters<typeof CanvasStatusBar>[0]["state"];
+} as unknown as Parameters<typeof CanvasToolbar>[0]["state"];
 
-function renderBar(overrides: Partial<Parameters<typeof CanvasStatusBar>[0]> = {}) {
+function renderToolbar(overrides: Partial<Parameters<typeof CanvasToolbar>[0]> = {}) {
 	const onExternalBrowserChange = vi.fn();
 	render(
-		<CanvasStatusBar
+		<CanvasToolbar
 			state={idle}
 			busy={false}
 			externalBrowser={false}
@@ -61,7 +59,7 @@ function renderBar(overrides: Partial<Parameters<typeof CanvasStatusBar>[0]> = {
 			onStop={vi.fn()}
 			onRestart={vi.fn()}
 			onOpen={vi.fn()}
-			controller={{ clearPayloadResidue: async () => undefined } as never}
+			onGoModels={vi.fn()}
 			{...overrides}
 		/>,
 	);
@@ -70,22 +68,29 @@ function renderBar(overrides: Partial<Parameters<typeof CanvasStatusBar>[0]> = {
 
 afterEach(cleanup);
 
-describe("canvas status bar", () => {
-	it("puts the external-browser switch inside the status bar, as a host switch", () => {
-		renderBar();
+describe("canvas toolbar", () => {
+	it("puts the external-browser switch inside the toolbar, as a host switch", () => {
+		renderToolbar();
 		const toggle = screen.getByRole("switch", { name: "settings.externalBrowser" });
-		// 状态条本体是 role=status 之外的一层常驻条；开关必须在它内部而不是页面根节点。
-		expect(toggle.closest(".bg-card\\/70")).toBeTruthy();
+		expect(toggle.closest("[data-canvas-toolbar]")).toBeTruthy();
 	});
 
-	it("reports the new value when the switch is clicked", async () => {
-		const { onExternalBrowserChange } = renderBar();
+	it("reports the new value when the switch is clicked", () => {
+		const { onExternalBrowserChange } = renderToolbar();
 		screen.getByRole("switch", { name: "settings.externalBrowser" }).click();
 		expect(onExternalBrowserChange).toHaveBeenCalledWith(true);
 	});
 
 	it("reflects the stored value", () => {
-		renderBar({ externalBrowser: true });
+		renderToolbar({ externalBrowser: true });
 		expect(screen.getByRole("switch", { name: "settings.externalBrowser" }).getAttribute("aria-checked")).toBe("true");
+	});
+
+	it("offers start while idle and open while running", () => {
+		renderToolbar();
+		expect(screen.getByRole("button", { name: "action.start" })).toBeTruthy();
+		cleanup();
+		renderToolbar({ state: { ...idle, phase: "running" } as never });
+		expect(screen.getByRole("button", { name: "action.openBrowser" })).toBeTruthy();
 	});
 });

@@ -4,3 +4,11 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 /* 图标库：与宿主一致，用 iconify 的 `icon-[solar--*]` 工具类。 */
 @plugin "@iconify/tailwind4";
+
+/* 主题切换跟随宿主，而不是操作系统偏好。
+ *
+ * Tailwind v4 的 `dark:` 默认编译成 `@media (prefers-color-scheme: dark)`；
+ * 插件里写 `dark:text-emerald-400` 时，若用户是浅色系统 + 深色宿主，就会拿到
+ * 浅色那一档，深色卡片上几乎看不见。宿主把模式挂在 `data-mode` 上，所以这里
+ * 覆写 dark 变体（与 gh-workbench 的写法一致）。 */
+@custom-variant dark (&:is([data-mode="dark"] *));
