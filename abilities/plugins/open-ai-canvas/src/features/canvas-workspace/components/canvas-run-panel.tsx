@@ -16,11 +16,16 @@ function featureLabel(translate: (key: string) => string, key: string): string {
 	return translated === `features.name.${key}` ? key : translated;
 }
 
-
 /**
- * 运行页：只回答「现在能不能用、桥通到哪、上次改了什么、版本旧不旧」。
+ * 运行页。
  *
- * 两列卡片，四边闭合；数据全部来自控制器状态，没有写死的示例值。
+ * 版式按「一行读完」组织，而不是两列等高对齐：
+ *   1. 运行时（整行，读数 4 列 + 环境行 + 最近工作流）
+ *   2. 模型桥（整行，两个方向并排）
+ *   3. 功能开放 / 智能体工具 / 版本与更新（三列，各自按内容收口）
+ *
+ * 上一版用两列 + 卡片 `flex-1` 强行拉齐底边，结果是矮列的最后一张卡拉得很高、
+ * 里面却只有三行——这才是「卡片之间空荡荡」的来源。现在没有任何卡片被拉伸。
  */
 export function CanvasRunPanel({
 	state,
@@ -96,133 +101,43 @@ export function CanvasRunPanel({
 				</PanelCard>
 			) : null}
 
-			<div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
-				<div className="flex flex-col gap-4">
-					<PanelCard title={t("run.title")} meta={t("run.subtitle")}>
-						<MetricGrid
-							items={[
-								{ label: t("run.metric.payload"), value: state.payloadVersion ?? "—" },
-								{ label: t("run.metric.models"), value: String(bridge.models) },
-								{
-									label: t("run.metric.media"),
-									value: formatRegisteredMedia(mediaRegistered),
-									note: counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : undefined,
-								},
-								{
-									label: t("run.metric.tools"),
-									value: String(tools.length),
-									note: t("run.metric.groups", { count: toolGroupCount }),
-								},
-							]}
+			{/* 1. 运行时：整行；读数 4 列，环境与工作流接在同一张卡里 */}
+			<PanelCard title={t("run.title")} meta={t("run.subtitle")}>
+				<MetricGrid
+					columns={4}
+					items={[
+						{ label: t("run.metric.payload"), value: state.payloadVersion ?? "—" },
+						{ label: t("run.metric.models"), value: String(bridge.models) },
+						{
+							label: t("run.metric.media"),
+							value: formatRegisteredMedia(mediaRegistered),
+							note: counts ? `${counts.image} / ${counts.video} / ${counts.text}` : undefined,
+						},
+						{
+							label: t("run.metric.tools"),
+							value: String(tools.length),
+							note: t("run.metric.groups", { count: toolGroupCount }),
+						},
+					]}
+				/>
+				<div className="grid grid-cols-1 divide-y divide-border border-t border-border md:grid-cols-2 md:divide-x md:divide-y-0">
+					<div className="divide-y divide-border">
+						<MetricRow label={t("run.row.origin")} value={state.origin ?? state.baseUrl ?? "—"} mono />
+						<MetricRow
+							label={t("run.row.upstream")}
+							value={state.canvasVersion ?? state.canvasCommit?.slice(0, 12) ?? "—"}
+							mono
+							hint={update?.installedAt ? formatWhen(update.installedAt) : undefined}
 						/>
-						<div className="divide-y divide-border border-t border-border">
-							<MetricRow label={t("run.row.origin")} value={state.origin ?? state.baseUrl ?? "—"} mono />
-							<MetricRow
-								label={t("run.row.upstream")}
-								value={state.canvasVersion ?? state.canvasCommit?.slice(0, 12) ?? "—"}
-								mono
-								hint={update?.installedAt ? formatWhen(update.installedAt) : undefined}
-							/>
-							<MetricRow
-								label={t("run.row.session")}
-								value={t(state.loginRequired ? "run.session.missing" : "run.session.ready")}
-								tone={state.loginRequired ? "warning" : "success"}
-							/>
-						</div>
-					</PanelCard>
-
-					<PanelCard
-						title={t("bridge.title")}
-						actions={
-							<>
-								<StatusPill
-									tone={bridge.executorOnline ? "success" : "muted"}
-									dot={bridge.executorOnline ? "bg-emerald-500" : "bg-muted-foreground"}
-								>
-									{t(bridge.executorOnline ? "bridge.online" : "bridge.offline")}
-								</StatusPill>
-								{/* 不用 !running 置灰：能不能打开是就绪判定的事，而能打开的画布必然能同步；
-								    真没跑时先拉起来再同步，比把按钮变灰更有用。 */}
-								<Button
-									size="xs"
-									variant="ghost"
-									disabled={bridge.busy}
-									onClick={() => {
-										void (async () => {
-											if (state.phase !== "running") await controller.ensureRunning();
-											await controller.resyncModels();
-										})();
-									}}
-								>
-									{t("overview.syncResync")}
-								</Button>
-							</>
-						}
-						footer={t("overview.syncHint")}
-					>
-						<div className="grid grid-cols-2 divide-x divide-border">
-							<div>
-								<p className="px-3.5 pt-2.5 pb-1 text-[11px] text-muted-foreground">{t("run.bridgeToCanvas")}</p>
-								<div className="divide-y divide-border">
-									<MetricRow
-										label={t("run.textModels")}
-										value={String(bridge.models)}
-										tone={bridge.models > 0 ? "success" : "muted"}
-									/>
-									<MetricRow
-										label={t("run.projected")}
-										value={
-											bridge.projection
-												? t("run.bridgeProjected", {
-														usable: bridge.projection.usable,
-														requested: bridge.projection.requested,
-													})
-												: t("overview.syncPending")
-										}
-										tone={bridge.projection ? "success" : "muted"}
-									/>
-								</div>
-							</div>
-							<div>
-								<p className="px-3.5 pt-2.5 pb-1 text-[11px] text-muted-foreground">{t("run.bridgeToHost")}</p>
-								<div className="divide-y divide-border">
-									<MetricRow
-										label={t("run.registered")}
-										value={
-											typeof mediaRegistered === "number"
-												? t("run.bridgeRegistered", { count: mediaRegistered })
-												: t("overview.syncPending")
-										}
-										tone={typeof mediaRegistered === "number" ? "success" : "muted"}
-									/>
-									<MetricRow
-										label={t("run.catalog")}
-										value={counts ? `${counts.image} / ${counts.video} / ${counts.text}` : "—"}
-										mono
-										tone="muted"
-									/>
-								</div>
-							</div>
-						</div>
-					</PanelCard>
-
-					<PanelCard
-						title={t("workflow.title")}
-						meta={workflow ? t("workflow.replay") : undefined}
-						actions={
-							workflow ? (
-								<StatusPill tone="muted">
-									{t("workflow.summary", {
-										nodes: workflow.nodes,
-										edges: workflow.edges,
-										revision: workflow.revision,
-									})}
-								</StatusPill>
-							) : null
-						}
-					>
+						<MetricRow
+							label={t("run.row.session")}
+							value={t(state.loginRequired ? "run.session.missing" : "run.session.ready")}
+							tone={state.loginRequired ? "warning" : "success"}
+						/>
+					</div>
+					<div className="divide-y divide-border">
 						{workflow ? (
-							<div className="divide-y divide-border">
+							<>
 								<MetricRow label={t("workflow.canvas")} value={workflow.canvasId} mono />
 								<MetricRow
 									label={t("workflow.generation")}
@@ -234,123 +149,207 @@ export function CanvasRunPanel({
 									tone="muted"
 									hint={workflow.at > 0 ? formatWhen(new Date(workflow.at).toISOString()) : undefined}
 								/>
-							</div>
+								<MetricRow
+									label={t("workflow.title")}
+									value={t("workflow.summary", {
+										nodes: workflow.nodes,
+										edges: workflow.edges,
+										revision: workflow.revision,
+									})}
+									tone="muted"
+									hint={workflow.idempotent ? t("workflow.replay") : undefined}
+								/>
+							</>
 						) : (
-							<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("run.workflowEmpty")}</p>
-						)}
-					</PanelCard>
-				</div>
-
-				<div className="flex flex-col gap-4">
-					<PanelCard
-						title={t("features.title")}
-						meta={
-							featureItems.length > 0
-								? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })
-								: undefined
-						}
-						actions={
-							<Button size="xs" variant="ghost" onClick={onGoTools}>
-								{t("run.openCapabilities")}
-							</Button>
-						}
-						footer={workbenchOff ? t("features.workbenchOff") : t("features.description")}
-					>
-						{state.featuresError === "pending" ? (
-							<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("features.loading")}</p>
-						) : state.featuresError === "loginRequired" ? (
-							<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("features.loginRequired")}</p>
-						) : state.featuresError ? (
-							<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("features.unavailable")}</p>
-						) : featureItems.length === 0 ? (
-							<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">
-								{running ? t("features.loading") : t("features.unavailable")}
+							<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">
+								{t("run.workflowEmpty")}
 							</p>
-						) : (
-							<ul className="divide-y divide-border">
-								{featureItems.slice(0, 8).map(([key, on]) => (
-									<li key={key} className="flex h-[26px] items-center gap-2 px-3.5">
-										<span
-											className={`min-w-0 flex-1 truncate text-[12px] ${on ? "text-card-foreground" : "text-muted-foreground"}`}
-										>
-											{featureLabel(t, key)}
-										</span>
-										{on ? (
-											<span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
-										) : (
-											<span className="text-[10.5px] text-amber-700 dark:text-amber-400">{t("features.off")}</span>
-										)}
-									</li>
-								))}
-							</ul>
 						)}
-					</PanelCard>
+					</div>
+				</div>
+			</PanelCard>
 
-					<PanelCard
-						title={t("update.title")}
-						meta={update?.current ?? state.payloadVersion}
-						actions={
-							<Button
-								size="xs"
-								variant="ghost"
-								disabled={busy || !running || update?.checking || update?.upgrading}
-								onClick={() => void controller.checkForUpdates()}
-							>
-								{update?.checking ? t("update.checking") : t("update.check")}
-							</Button>
-						}
-						footer={
-							update?.bundled
-								? t("update.bundled")
-								: update?.upgradeAvailable
-									? t("update.available", { version: update.available ?? "" })
-									: update?.checkedAt
-										? t("update.upToDate")
-										: t("update.neverChecked")
-						}
-					>
+			{/* 2. 模型桥：整行，两个方向各占一半 */}
+			<PanelCard
+				title={t("bridge.title")}
+				actions={
+					<>
+						<StatusPill
+							tone={bridge.executorOnline ? "success" : "muted"}
+							dot={bridge.executorOnline ? "bg-emerald-500" : "bg-muted-foreground"}
+						>
+							{t(bridge.executorOnline ? "bridge.online" : "bridge.offline")}
+						</StatusPill>
+						{/* 不用 !running 置灰：能打开的画布必然能同步；真没跑时先拉起来再同步。 */}
+						<Button
+							size="xs"
+							variant="ghost"
+							disabled={bridge.busy}
+							onClick={() => {
+								void (async () => {
+									if (state.phase !== "running") await controller.ensureRunning();
+									await controller.resyncModels();
+								})();
+							}}
+						>
+							{t("overview.syncResync")}
+						</Button>
+					</>
+				}
+				footer={t("overview.syncHint")}
+			>
+				<div className="grid grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+					<div>
+						<p className="px-3.5 pt-2.5 pb-1 text-[11px] text-muted-foreground">{t("run.bridgeToCanvas")}</p>
 						<div className="divide-y divide-border">
-							<MetricRow label={t("update.current")} value={update?.current ?? state.payloadVersion ?? "—"} mono />
+							<MetricRow label={t("run.textModels")} value={String(bridge.models)} tone={bridge.models > 0 ? "success" : "muted"} />
 							<MetricRow
-								label={t("update.upstreamTag")}
-								value={update?.upstreamCurrent ?? state.canvasVersion ?? "—"}
-								mono
-								tone="muted"
+								label={t("run.projected")}
+								value={
+									bridge.projection
+										? t("run.bridgeProjected", {
+												usable: bridge.projection.usable,
+												requested: bridge.projection.requested,
+											})
+										: t("overview.syncPending")
+								}
+								tone={bridge.projection ? "success" : "muted"}
+							/>
+						</div>
+					</div>
+					<div>
+						<p className="px-3.5 pt-2.5 pb-1 text-[11px] text-muted-foreground">{t("run.bridgeToHost")}</p>
+						<div className="divide-y divide-border">
+							<MetricRow
+								label={t("run.registered")}
+								value={
+									typeof mediaRegistered === "number"
+										? t("run.bridgeRegistered", { count: mediaRegistered })
+										: t("overview.syncPending")
+								}
+								tone={typeof mediaRegistered === "number" ? "success" : "muted"}
 							/>
 							<MetricRow
-								label={t("diag.commit")}
-								value={state.canvasCommit ? state.canvasCommit.slice(0, 12) : "—"}
+								label={t("run.catalog")}
+								value={counts ? `${counts.image} / ${counts.video} / ${counts.text}` : "—"}
 								mono
 								tone="muted"
 							/>
 						</div>
-						{update?.upgradeAvailable ? (
-							<div className="border-t border-border px-3.5 py-2">
-								<Button
-									size="sm"
-									variant="primary"
-									disabled={busy || !running || update.upgrading}
-									onClick={() => void controller.upgradeRuntime()}
-								>
-									{update.upgrading ? t("update.upgrading") : t("update.upgrade")}
-								</Button>
-							</div>
-						) : null}
-					</PanelCard>
-
-					<PanelCard
-						title={t("tools.title")}
-						meta={tools.length > 0 ? t("tools.count", { count: tools.length }) : undefined}
-						actions={
-							<Button size="xs" variant="ghost" onClick={onGoTools}>
-								{t("run.openCapabilities")}
-							</Button>
-						}
-						footer={t("tools.usageHint")}
-					>
-						<ToolGroupRows state={state} onGoTools={onGoTools} />
-					</PanelCard>
+					</div>
 				</div>
+			</PanelCard>
+
+			{/* 3. 三列：功能开关 / 工具分组 / 版本。都按内容收口，不拉高。 */}
+			<div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 min-[1200px]:grid-cols-3">
+				<PanelCard
+					title={t("features.title")}
+					meta={
+						featureItems.length > 0
+							? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })
+							: undefined
+					}
+					actions={
+						<Button size="xs" variant="ghost" onClick={onGoTools}>
+							{t("run.openCapabilities")}
+						</Button>
+					}
+					footer={workbenchOff ? t("features.workbenchOff") : t("features.description")}
+				>
+					{state.featuresError === "pending" ? (
+						<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("features.loading")}</p>
+					) : state.featuresError === "loginRequired" ? (
+						<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("features.loginRequired")}</p>
+					) : state.featuresError ? (
+						<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("features.unavailable")}</p>
+					) : featureItems.length === 0 ? (
+						<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">
+							{running ? t("features.loading") : t("features.unavailable")}
+						</p>
+					) : (
+						<ul className="divide-y divide-border">
+							{featureItems.slice(0, 8).map(([key, on]) => (
+								<li key={key} className="flex h-[26px] items-center gap-2 px-3.5">
+									<span
+										className={`min-w-0 flex-1 truncate text-[12px] ${on ? "text-card-foreground" : "text-muted-foreground"}`}
+									>
+										{featureLabel(t, key)}
+									</span>
+									{on ? (
+										<span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
+									) : (
+										<span className="text-[10.5px] text-amber-700 dark:text-amber-400">{t("features.off")}</span>
+									)}
+								</li>
+							))}
+						</ul>
+					)}
+				</PanelCard>
+
+				<PanelCard
+					title={t("tools.title")}
+					meta={tools.length > 0 ? t("tools.count", { count: tools.length }) : undefined}
+					actions={
+						<Button size="xs" variant="ghost" onClick={onGoTools}>
+							{t("run.openCapabilities")}
+						</Button>
+					}
+					footer={t("tools.usageHint")}
+				>
+					<ToolGroupRows state={state} onGoTools={onGoTools} />
+				</PanelCard>
+
+				<PanelCard
+					title={t("update.title")}
+					meta={update?.current ?? state.payloadVersion}
+					actions={
+						<Button
+							size="xs"
+							variant="ghost"
+							disabled={busy || !running || update?.checking || update?.upgrading}
+							onClick={() => void controller.checkForUpdates()}
+						>
+							{update?.checking ? t("update.checking") : t("update.check")}
+						</Button>
+					}
+					footer={
+						update?.bundled
+							? t("update.bundled")
+							: update?.upgradeAvailable
+								? t("update.available", { version: update.available ?? "" })
+								: update?.checkedAt
+									? t("update.upToDate")
+									: t("update.neverChecked")
+					}
+				>
+					<div className="divide-y divide-border">
+						<MetricRow label={t("update.current")} value={update?.current ?? state.payloadVersion ?? "—"} mono />
+						<MetricRow
+							label={t("update.upstreamTag")}
+							value={update?.upstreamCurrent ?? state.canvasVersion ?? "—"}
+							mono
+							tone="muted"
+						/>
+						<MetricRow
+							label={t("diag.commit")}
+							value={state.canvasCommit ? state.canvasCommit.slice(0, 12) : "—"}
+							mono
+							tone="muted"
+						/>
+					</div>
+					{update?.upgradeAvailable ? (
+						<div className="border-t border-border px-3.5 py-2">
+							<Button
+								size="sm"
+								variant="primary"
+								disabled={busy || !running || update.upgrading}
+								onClick={() => void controller.upgradeRuntime()}
+							>
+								{update.upgrading ? t("update.upgrading") : t("update.upgrade")}
+							</Button>
+						</div>
+					) : null}
+				</PanelCard>
 			</div>
 		</div>
 	);

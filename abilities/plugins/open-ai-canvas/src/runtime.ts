@@ -958,9 +958,20 @@ export class CanvasController {
     this.autoSyncDone = false;
     await this.autoSyncModels();
   }
-  getBaseUrl(): string | undefined {
-    return this.baseUrl;
-  }
+	getBaseUrl(): string | undefined {
+		return this.baseUrl;
+	}
+
+	/**
+	 * 活动面板 iframe 该加载的地址：优先固定 origin。
+	 *
+	 * 宿主给的是随机端口的 baseUrl，而登录态、localStorage、已装技能都绑定在固定
+	 * origin 上（ADR-0010）。iframe 用随机端口时，用户在系统浏览器里登录完，面板里
+	 * 看到的还是另一个 origin 的世界——表现就是「浏览器能登录，插件侧登不上」。
+	 */
+	getViewUrl(): string | undefined {
+		return this.origin ?? this.baseUrl;
+	}
 
   /**
    * 拉一次工具目录（/__canvas/tools）。

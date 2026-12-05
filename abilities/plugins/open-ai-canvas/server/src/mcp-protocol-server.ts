@@ -62,6 +62,13 @@ export async function callCanvasApi(method: string, pathname: string, body?: any
   if (!SESSION_TOKEN) {
     return errorResult("No active session. Please open the canvas in a browser and log in first. The session is captured automatically after login.");
   }
+  // goPort 为空 = 后端还没监听（重启/升级窗口）。不拦的话 http.request 会用
+  // 默认端口 80，报出来的就是 `connect ECONNREFUSED 127.0.0.1:80`——用户看到的是
+  // 一个根本不存在于本机的地址。
+  if (!goPort) return errorResult("The canvas backend is not ready yet. Try again in a moment.");
+  if (!SESSION_TOKEN) {
+    return errorResult("No active session. Please open the canvas in a browser and log in first. The session is captured automatically after login.");
+  }
   return new Promise((resolve) => {
     const req = http.request(
       {
@@ -111,6 +118,10 @@ export async function rawCanvasApi(
   body?: any,
 ): Promise<{ status: number; body: any }> {
   if (!SESSION_TOKEN) return { status: 401, body: { code: "canvas-login-required" } };
+  // 同上：端口未定时早退，别让 Node 用 80 冒充本机服务。
+  if (!goPort) {
+    return { status: 503, body: { code: "canvas-unreachable", message: "canvas backend is starting" } };
+  }
   return new Promise<{ status: number; body: any }>((resolve) => {
     const req = http.request(
       {
@@ -608,7 +619,32 @@ export function handleMcpRequest(req, res) {
       return;
     }
 
-    const { method, id, params } = rpc;
+		const { method, id, params } = rpc;
+
+		// 通知（notifications/initialized、notifications/cancelled…）没有 id，也不需要响应体。
+		// 旧实现只认三个方法，其余一律 -32601；宿主的 MCP 客户端把初始化后的
+		// notifications/initialized 也当必需步骤，于是整场握手被判失败（"Failed to
+		// initialize server"），工具列表自然全空。
+		if (typeof method === "string" && method.startsWith("notifications/")) {
+			res.writeHead(202, { "Content-Type": "application/json" });
+			res.end("");
+			return;
+		}
+
+		if (method === "ping") {
+			res.writeHead(200, { "Content-Type": "application/json" });
+			res.end(JSON.stringify({ jsonrpc: "2.0", id, result: {} }));
+			return;
+		}
+
+		// 客户端会按 capabilities 探测这几个列表；返回空而不是 -32601，否则它会把
+		// 整台 server 标成不兼容。
+		if (method === "resources/list" || method === "prompts/list") {
+			const key = method === "resources/list" ? "resources" : "prompts";
+			res.writeHead(200, { "Content-Type": "application/json" });
+			res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { [key]: [] } }));
+			return;
+		}
 
     if (method === "initialize") {
       res.writeHead(200, { "Content-Type": "application/json" });

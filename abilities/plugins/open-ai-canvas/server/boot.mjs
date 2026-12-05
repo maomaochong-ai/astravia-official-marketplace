@@ -2066,6 +2066,10 @@ async function callCanvasApi(method, pathname, body) {
   if (!SESSION_TOKEN) {
     return errorResult("No active session. Please open the canvas in a browser and log in first. The session is captured automatically after login.");
   }
+  if (!goPort) return errorResult("The canvas backend is not ready yet. Try again in a moment.");
+  if (!SESSION_TOKEN) {
+    return errorResult("No active session. Please open the canvas in a browser and log in first. The session is captured automatically after login.");
+  }
   return new Promise((resolve) => {
     const req = http2.request(
       {
@@ -2108,6 +2112,9 @@ async function callCanvasApi(method, pathname, body) {
 }
 async function rawCanvasApi(method, pathname, body) {
   if (!SESSION_TOKEN) return { status: 401, body: { code: "canvas-login-required" } };
+  if (!goPort) {
+    return { status: 503, body: { code: "canvas-unreachable", message: "canvas backend is starting" } };
+  }
   return new Promise((resolve) => {
     const req = http2.request(
       {
@@ -2302,13 +2309,13 @@ async function handleMcpToolCall(name, args) {
         return jsonResult({ applied: false, reason: "nothing-to-do", mapping: compiled.mapping, depth: compiled.depth });
       }
       const baseRevision = args.base_revision ?? payload.revision;
-      const applied = await applyCanvasOperations(args.canvas_id, compiled.operations, baseRevision);
-      if (applied.isError) {
-        const text2 = applied.content?.[0]?.text ?? "";
+      const applied2 = await applyCanvasOperations(args.canvas_id, compiled.operations, baseRevision);
+      if (applied2.isError) {
+        const text2 = applied2.content?.[0]?.text ?? "";
         if (/\b409\b|revision/i.test(text2)) {
           return errorResult(`revision_conflict: ${text2}（当前 revision ${payload.revision}，请重新读取后再提交）`);
         }
-        return applied;
+        return applied2;
       }
       const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true) : [];
       const results = [];
@@ -2517,6 +2524,22 @@ function handleMcpRequest(req, res) {
       return;
     }
     const { method, id, params } = rpc;
+    if (typeof method === "string" && method.startsWith("notifications/")) {
+      res.writeHead(202, { "Content-Type": "application/json" });
+      res.end("");
+      return;
+    }
+    if (method === "ping") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: {} }));
+      return;
+    }
+    if (method === "resources/list" || method === "prompts/list") {
+      const key = method === "resources/list" ? "resources" : "prompts";
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { [key]: [] } }));
+      return;
+    }
     if (method === "initialize") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(
@@ -2558,6 +2581,28 @@ function waitForBackend(timeoutMs) {
       resolve(true);
     });
   });
+}
+
+// server/src/cookie-headers.ts
+function embeddableSetCookie(values) {
+  return values.map((value) => {
+    let cookie = value.replace(/;\s*SameSite\s*=\s*(?:Lax|Strict)\b/gi, "; SameSite=None");
+    if (!/;\s*SameSite\s*=/i.test(cookie)) cookie += "; SameSite=None";
+    if (!/;\s*Secure\b/i.test(cookie)) cookie += "; Secure";
+    return cookie;
+  });
+}
+function embeddableResponseHeaders(headers) {
+  const next = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (value === void 0) continue;
+    if (key.toLowerCase() !== "set-cookie") {
+      next[key] = value;
+      continue;
+    }
+    next[key] = embeddableSetCookie(Array.isArray(value) ? value : [value]);
+  }
+  return next;
 }
 
 // server/src/service-routes.ts
@@ -3340,6 +3385,45 @@ async function seedLocalFeatureDefaults(features) {
   return written;
 }
 
+// server/src/registration-defaults-body.ts
+function registrationPatchFor(settings) {
+  const verificationUsable = settings.smsAndEmailRegistration === true || settings.emailEnabled === true || settings.smsLogin === true;
+  if (settings.registrationEnabled === true && (verificationUsable || settings.emailVerificationRequired !== true)) {
+    return null;
+  }
+  return {
+    enabled: true,
+    ...settings.emailRequired === true ? { emailRequired: false } : {},
+    emailVerificationRequired: false
+  };
+}
+
+// server/src/local-defaults.ts
+var applied = false;
+async function applyLocalDefaults() {
+  if (applied || !SESSION_TOKEN) return;
+  const features = await rawCanvasApi("GET", "/api/features").catch(() => null);
+  const featureBody = features?.status === 200 ? features.body?.data?.features : void 0;
+  if (featureBody && featureBody.configured !== true) {
+    const seeded2 = await rawCanvasApi("PATCH", "/api/admin/settings/features", seededFeatureRequest(featureBody)).catch(
+      () => null
+    );
+    if (seeded2?.status === 200) console.log("[open-ai-canvas] seeded local feature defaults");
+  }
+  const auth = await rawCanvasApi("GET", "/api/auth/settings").catch(() => null);
+  const authBody = auth?.status === 200 ? auth.body?.data : void 0;
+  if (authBody) {
+    const patch = registrationPatchFor(authBody);
+    if (patch) {
+      const written = await rawCanvasApi("PATCH", "/api/admin/settings/registration", patch).catch(() => null);
+      if (written?.status === 200) {
+        console.log("[open-ai-canvas] registration made usable on this machine (no verification channel)");
+      }
+    }
+  }
+  applied = true;
+}
+
 // server/src/host-model-bridge.ts
 import crypto5 from "node:crypto";
 import fs10 from "node:fs";
@@ -4045,6 +4129,7 @@ function handlePayloadReset(res) {
   });
 }
 function stateSnapshot(runtime = {}) {
+  void applyLocalDefaults();
   return {
     ...progressSnapshot(),
     ready: Boolean(goPort) && STATE.phase === "ready",
@@ -4280,7 +4365,7 @@ function startProxy() {
             }
           }
         }
-        res.writeHead(proxyRes.statusCode, proxyRes.headers);
+        res.writeHead(proxyRes.statusCode, embeddableResponseHeaders(proxyRes.headers));
         proxyRes.pipe(res);
       }
     );

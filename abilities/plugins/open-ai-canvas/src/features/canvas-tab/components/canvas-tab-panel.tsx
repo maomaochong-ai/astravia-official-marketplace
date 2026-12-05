@@ -31,7 +31,8 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 		return () => clearInterval(timer);
 	}, [state.phase, controller]);
 
-	const baseUrl = state.phase === "running" ? controller.getBaseUrl() : undefined;
+	// 优先固定 origin：登录态与 localStorage 都在那个 origin 上，用随机端口会落到另一个世界。
+	const baseUrl = state.phase === "running" ? controller.getViewUrl() : undefined;
 
 	if (!baseUrl) {
 		// 准备中必须看得见进度：首次要下 250 MB payload，十几分钟里如果只写「未运行」，
@@ -74,7 +75,8 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 			className="h-full w-full border-0 bg-background"
 			// 画布要读写自己的 localStorage / 剪贴板；不给 allow-same-origin 会变成不透明源，
 			// 前端路由与本地存储全部失效。父页面是 astravia-plugin://，跨源隔离仍然成立。
-			sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
+			// allow-modals：画布的登录/确认走浏览器原生确认框，缺了它按钮点了没反应。
+			sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
 		/>
 	);
 }

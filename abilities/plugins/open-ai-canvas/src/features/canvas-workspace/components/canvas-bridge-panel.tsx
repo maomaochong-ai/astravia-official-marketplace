@@ -52,7 +52,8 @@ export function CanvasBridgePanel({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4">
-			<div className="grid min-h-0 grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
+			{/* 左表决定高度；右列 items-stretch + 最后一张卡 flex-1，底边与表格对齐。 */}
+			<div className="grid min-h-0 grid-cols-1 items-stretch gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
 				<PanelCard
 					title={t("bridge.catalogTitle")}
 					meta={
@@ -150,7 +151,7 @@ export function CanvasBridgePanel({
 					)}
 				</PanelCard>
 
-				<div className="flex flex-col gap-4">
+				<div className="flex h-full flex-col gap-4">
 					<PanelCard title={t("bridge.metric.title")} meta={t("run.bridgeToCanvas")}>
 						<MetricGrid
 							items={[
@@ -219,7 +220,7 @@ export function CanvasBridgePanel({
 						</div>
 					</PanelCard>
 
-					<PanelCard title={t("bridge.boundaries")}>
+					<PanelCard className="flex-1" title={t("bridge.boundaries")}>
 						<ul className="divide-y divide-border">
 							{[
 								{ icon: "icon-[solar--key-minimalistic-square-linear]", body: t("bridge.projectionScope") },

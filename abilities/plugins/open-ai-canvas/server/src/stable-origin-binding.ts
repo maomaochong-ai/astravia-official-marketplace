@@ -11,6 +11,7 @@ import { DATA_DIR, HOST_PORT, ORIGIN_FILE, STABLE_ORIGIN_PORTS } from "./service
 import { SESSION_TOKEN, saveSession, setSessionToken } from "./canvas-session-store.ts";
 import { goPort } from "./backend-process.ts";
 import { handleMcpRequest } from "./mcp-protocol-server.ts";
+import { embeddableResponseHeaders } from "./cookie-headers.ts";
 import { handlePayloadReset, sendJson, servePreparation, stateSnapshot } from "./service-routes.ts";
 
 // 稳定 origin 的产物：只有本模块写，其他模块只读。
@@ -220,7 +221,9 @@ export function startProxy() {
           }
         }
 
-        res.writeHead(proxyRes.statusCode, proxyRes.headers);
+		// Cookie 改写成 SameSite=None; Secure：活动面板里的画布是跨站 iframe，
+		// Lax 的会话 Cookie 在 iframe 后续请求里不会被带上（见 cookie-headers.ts）。
+		res.writeHead(proxyRes.statusCode, embeddableResponseHeaders(proxyRes.headers));
         proxyRes.pipe(res);
       },
     );
