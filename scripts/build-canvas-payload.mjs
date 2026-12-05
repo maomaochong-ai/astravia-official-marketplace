@@ -33,9 +33,9 @@ function run(command, args, cwd) {
 	execFileSync(command, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
 }
 
-function have(command) {
+function have(command, args = ["--version"]) {
 	try {
-		execFileSync(command, ["--version"], { stdio: "ignore" });
+		execFileSync(command, args, { stdio: "ignore" });
 		return true;
 	} catch {
 		return false;
@@ -48,8 +48,9 @@ const goArch = PLATFORM.endsWith("arm64") ? "arm64" : "amd64";
 const goOs = PLATFORM.split("-")[0];
 
 const missing = [];
+// 注意：`go --version` 是无效调用（Go 只认 `go version`），用 `--version` 探它会误报缺工具。
 if (!have("bun")) missing.push("bun（上游 web 用 bun@1.3.9）");
-if (!have("go")) missing.push("go（后端是 Go 服务）");
+if (!have("go", ["version"])) missing.push("go（后端是 Go 服务）");
 if (missing.length) {
 	console.error(`缺少构建工具：${missing.join("、")}`);
 	console.error("装好后再跑一次；脚本不会伪造产物。");
@@ -62,10 +63,13 @@ if (!process.argv.includes("--skip-web")) {
 	run("bun", ["run", "build"], join(UPSTREAM, "web"));
 }
 
-// 2) 后端：交叉编译出单文件二进制
+// 2) 后端：交叉编译出单文件二进制。
+// ldflags 用 `-X=importpath.name=value` 这种**不带空格**的写法：Windows 上
+// execFileSync 把含空格的参数交给 CreateProcess 时会被重新分词，`-s -w` 会被当成
+// go 自己的 flag 并报 `flag provided but not defined: -w`。
 run(
 	"go",
-	["build", "-trimpath", "-ldflags", `-s -w -X main.version=v${version}`, "-o", join(OUT, BINARY), "./cmd/server"],
+	["build", "-trimpath", `-ldflags=-X=main.version=v${version}`, "-o", join(OUT, BINARY), "./cmd/server"],
 	join(UPSTREAM, "backend"),
 );
 

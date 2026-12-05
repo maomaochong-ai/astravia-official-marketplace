@@ -31,9 +31,39 @@ function git(repo, args) {
 	return execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" }).trim();
 }
 
-const response = await fetch(MANIFEST_URL, { redirect: "follow" });
-if (!response.ok) throw new Error(`payload manifest ${response.status}`);
-const manifest = await response.json();
+/**
+ * 读远端 payload manifest。
+ *
+ * 直连 github.com 在部分网络下会连超时（10s 无应答），所以优先用 gh（它自己管凭据与代理），
+ * 失败再退回 fetch。
+ */
+async function readManifest() {
+	try {
+		const { execFileSync } = await import("node:child_process");
+		const out = execFileSync(
+			"gh",
+			[
+				"release",
+				"download",
+				"plugin-open-ai-canvas-payloads",
+				"--repo",
+				"maomaochong-ai/astravia-official-marketplace",
+				"--pattern",
+				"payload-manifest.json",
+				"--output",
+				"-",
+			],
+			{ encoding: "utf8", maxBuffer: 8 * 1024 * 1024 },
+		);
+		return JSON.parse(out);
+	} catch {
+		const response = await fetch(MANIFEST_URL, { redirect: "follow" });
+		if (!response.ok) throw new Error(`payload manifest ${response.status}`);
+		return response.json();
+	}
+}
+
+const manifest = await readManifest();
 
 console.log(`远端 payloadVersion : ${manifest.payloadVersion}`);
 console.log(`远端上游 tag       : ${manifest.upstream?.tag ?? "?"}`);
