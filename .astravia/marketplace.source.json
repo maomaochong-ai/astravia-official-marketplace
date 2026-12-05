@@ -2251,6 +2251,47 @@
     },
     {
       "type": "plugin",
+      "slug": "gh-workbench",
+      "name": "GitHub Workbench",
+      "description": "See every pull request and issue waiting on you across your repositories, then hand one to the AI in its own clone with the PR, CI and review context already filled in.",
+      "version": "0.0.1",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Developer Tools",
+      "categoryI18n": {
+        "zh": "开发工具",
+        "en": "Developer Tools"
+      },
+      "tags": [
+        "github",
+        "pull request",
+        "code review",
+        "issue",
+        "ci"
+      ],
+      "source": {
+        "path": "abilities/plugins/gh-workbench"
+      },
+      "minAppVersion": "0.5.59",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "GitHub 工作台",
+            "description": "一个页面看清所有等你处理的 PR 和 Issue，点一条就在它自己的克隆里交给 AI，PR、CI 与 review 的上下文已经写好。",
+            "tags": [
+              "GitHub",
+              "拉取请求",
+              "代码审查",
+              "Issue",
+              "CI"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "plugin",
       "slug": "astravia-memory",
       "name": "Memory",
       "description": "Long-term memory for the AI: preferences, facts and decisions that persist across conversations, plus a daily log and a follow-up checklist, all managed on one page.",
