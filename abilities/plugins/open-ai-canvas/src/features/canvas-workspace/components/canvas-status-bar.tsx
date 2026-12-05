@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { Button, cn } from "@astravia-org/ui";
+import { Button, Switch, cn } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasState } from "../../../runtime.ts";
 import { ContentColumn } from "../../../shared/components/content-column.tsx";
@@ -27,6 +27,8 @@ export function CanvasStatusBar({
   onStop,
   onRestart,
   onOpen,
+  externalBrowser,
+  onExternalBrowserChange,
 }: {
   state: CanvasState;
   busy: boolean;
@@ -34,6 +36,9 @@ export function CanvasStatusBar({
   onStop: () => void;
   onRestart: () => void;
   onOpen: () => void;
+  /** 打开画布时是否同时推到系统浏览器。侧栏是它唯一的写入方。 */
+  externalBrowser: boolean;
+  onExternalBrowserChange: (enabled: boolean) => void;
 }): JSX.Element {
   const { t } = useTranslation();
   const tone = PHASE_TONE[state.phase];
@@ -58,6 +63,16 @@ export function CanvasStatusBar({
         ) : null}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* 打开方式与地址同排：它只影响「打开」，不属于任何一个 Tab 的内容。 */}
+          <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <Switch
+              size="sm"
+              checked={externalBrowser}
+              onCheckedChange={onExternalBrowserChange}
+              aria-label={t("settings.externalBrowser")}
+            />
+            {t("settings.externalBrowser")}
+          </label>
           {running ? (
             <>
               <Button size="sm" disabled={busy} onClick={onOpen}>
