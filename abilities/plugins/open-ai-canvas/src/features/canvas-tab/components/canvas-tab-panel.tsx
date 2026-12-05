@@ -25,11 +25,32 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 	const baseUrl = state.phase === "running" ? controller.getBaseUrl() : undefined;
 
 	if (!baseUrl) {
+		// 准备中必须看得见进度：首次要下 250 MB payload，十几分钟里如果只写「未运行」，
+		// 用户会以为点了没反应、再点一次又因为 operationInFlight 没反应。
+		const progress = state.progress;
+		const preparing = state.busy || (progress?.percent ?? 0) > 0;
+		const percent = Math.min(100, Math.max(0, Math.round(progress?.percent ?? 0)));
+		const megabytes = progress?.totalBytes
+			? `${Math.round(progress.receivedBytes / 1048576)} / ${Math.round(progress.totalBytes / 1048576)} MB`
+			: null;
+
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-				<p className="text-[13px] text-muted-foreground">{t("tab.notRunning")}</p>
+				<p className="text-[13px] text-muted-foreground">
+					{preparing ? (state.detail ?? t("tab.preparing")) : t("tab.notRunning")}
+				</p>
+				{percent > 0 ? (
+					<div className="w-full max-w-sm">
+						<div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+							<div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+						</div>
+						<p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">
+							{percent}%{megabytes ? ` · ${megabytes}` : ""}
+						</p>
+					</div>
+				) : null}
 				<Button size="sm" disabled={state.busy} onClick={() => void controller.ensureRunning()}>
-					{t("tab.start")}
+					{state.busy ? t("tab.starting") : t("tab.start")}
 				</Button>
 			</div>
 		);

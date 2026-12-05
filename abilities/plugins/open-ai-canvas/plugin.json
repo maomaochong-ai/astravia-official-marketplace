@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "assets/icon.png",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -124,6 +124,6 @@
       }
     }
   },
-  "description": "Open-source AI canvas for text-to-image, image-to-video and more, integrated into Astravia as a plugin.",
+  "description": "%description%",
   "author": "Astravia Community"
 }

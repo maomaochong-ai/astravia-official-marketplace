@@ -193,11 +193,11 @@ if (process.argv.includes("--no-zip")) {
 
 const zip = join(OUT, `payload-${version}-${PLATFORM}.zip`);
 rmSync(zip, { force: true });
-if (process.platform === "win32") {
-	run("powershell", ["-NoProfile", "-Command", `Compress-Archive -Path '${stage}\\*' -DestinationPath '${zip}' -Force`], OUT);
-} else {
-	run("zip", ["-r", "-q", zip, "."], stage);
-}
+// 打包用 `zip-files-only.mjs`：只写文件条目，不写目录条目。
+// Compress-Archive / tar 会写 `dir/` 条目，而 payload 解包器把这种条目当普通文件写，
+// 于是 `web-dist/canvas/` 变成 0 字节文件 `canvas`，随后 mkdir 报
+// `ENOTDIR: not a directory` —— 首次启动就卡在 100%。
+run(process.execPath, [join(import.meta.dirname, "zip-files-only.mjs"), stage, zip], OUT);
 
 // 4) 打印要写回 manifest 的那几项
 const bytes = statSync(zip).size;
@@ -207,4 +207,3 @@ console.log(`  bytes  ${bytes}`);
 console.log(`  sha256 ${sha256}`);
 console.log(`\n把它写进 payload-manifest.json 的 platforms["${PLATFORM}"].payload，然后：`);
 console.log(`  gh release upload plugin-open-ai-canvas-payloads ${zip.split(/[\\/]/).pop()} --clobber`);
-console.log("  gh release upload plugin-open-ai-canvas-payloads payload-manifest.json --clobber");

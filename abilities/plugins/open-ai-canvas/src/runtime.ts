@@ -658,17 +658,26 @@ export class CanvasController {
    * 以前这里读的是宿主 getStatus()，而宿主靠 /api/health/ready 的 200 判就绪——
    * 准备期与永久失败都是 200，于是界面先显示「运行中」，再跳到「运行时准备失败」。
    */
-  private async waitForReady(): Promise<"ready" | "failed" | "timeout"> {
-    const deadline = Date.now() + READY_TIMEOUT_MS;
-    for (;;) {
-      const probe = await this.probeState();
-      if (probe) {
-        if (probe.phase === "ready") return "ready";
-        if (probe.phase === "failed") {
-          this.failFromProbe(probe);
-          return "failed";
-        }
-        this.setState({ detail: progressDetail(probe) });
+	private async waitForReady(): Promise<"ready" | "failed" | "timeout"> {
+		let deadline = Date.now() + READY_TIMEOUT_MS;
+		// 首次下载 250 MB payload 要十几分钟，远超 READY_TIMEOUT_MS。
+		// 只要还在灌字节，就把截止时间往后推——否则「启动画布」永远以「启动失败」收场，
+		// 而实际上服务正在后台下载、稍后会成功。
+		let lastReceived = -1;
+		for (;;) {
+			const probe = await this.probeState();
+			if (probe) {
+				if (probe.phase === "ready") return "ready";
+				if (probe.phase === "failed") {
+					this.failFromProbe(probe);
+					return "failed";
+				}
+				const received = typeof probe.receivedBytes === "number" ? probe.receivedBytes : 0;
+				if (received > lastReceived) {
+					lastReceived = received;
+					deadline = Date.now() + READY_TIMEOUT_MS;
+				}
+				this.setState({ detail: progressDetail(probe), progress: transferProgress(probe) });
       } else {
         // 探针不可达（旧 shim / 端口尚未监听）：退回宿主状态，保持旧行为可用。
         const status = await this.ctx.services.getStatus(SERVICE_ID).catch(() => undefined);

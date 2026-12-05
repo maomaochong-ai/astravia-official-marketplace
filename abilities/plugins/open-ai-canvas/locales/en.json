@@ -245,5 +245,8 @@
   "tab.openInBrowser": "Open in browser",
   "settings.externalBrowser": "Also open in the system browser",
   "name": "Yingce",
-  "view.label": "Yingce"
+  "view.label": "Yingce",
+  "tab.preparing": "Preparing the canvas runtime",
+  "tab.starting": "Starting…",
+  "description": "Run the open-source AI canvas locally: text-to-image, image-to-video and short-drama batches with the models you already configured in the host. The canvas opens inside the activity panel."
 }
