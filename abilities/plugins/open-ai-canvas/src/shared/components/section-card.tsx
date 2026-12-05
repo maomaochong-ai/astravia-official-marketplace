@@ -29,18 +29,20 @@ export function SectionCard({
   children?: ReactNode;
 }): JSX.Element {
   return (
-    <section className={cn("rounded-[22px] bg-card/55 p-4", className)}>
+    // GitHub 侧栏读法：细线分区 + 小号标题，不做卡片。
+    // 卡片会把每一块变成独立的可操作对象，列表才读成一条从上到下的操作路径。
+    <section className={cn("border-t border-border/60 pt-4 first:border-t-0 first:pt-0", className)}>
       {title ? (
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[14px] font-medium">{title}</h2>
+          <h2 className="text-[12px] font-semibold tracking-tight text-foreground">{title}</h2>
           {badge}
           {actions ? <div className="ml-auto flex flex-wrap gap-2">{actions}</div> : null}
         </div>
       ) : null}
       {description ? (
-        <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{description}</p>
+        <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
-      {children}
+      <div className="mt-2">{children}</div>
     </section>
   );
 }

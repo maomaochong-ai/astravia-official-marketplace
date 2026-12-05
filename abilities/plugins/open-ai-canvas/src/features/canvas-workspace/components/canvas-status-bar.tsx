@@ -1,7 +1,7 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button, Switch, cn } from "@astravia-org/ui";
-import type { JSX } from "react";
-import type { CanvasState } from "../../../runtime.ts";
+import { useState, type JSX } from "react";
+import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { ContentColumn } from "../../../shared/components/content-column.tsx";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
 
@@ -27,6 +27,7 @@ export function CanvasStatusBar({
   onStop,
   onRestart,
   onOpen,
+  controller,
   externalBrowser,
   onExternalBrowserChange,
 }: {
@@ -36,11 +37,15 @@ export function CanvasStatusBar({
   onStop: () => void;
   onRestart: () => void;
   onOpen: () => void;
+  /** 「清理」需要控制器：清残留是它的能力，不属于单个按钮的状态。 */
+  controller: CanvasController;
   /** 打开画布时是否同时推到系统浏览器。侧栏是它唯一的写入方。 */
   externalBrowser: boolean;
   onExternalBrowserChange: (enabled: boolean) => void;
 }): JSX.Element {
   const { t } = useTranslation();
+  // 清理结果需要当场反馈：它是破坏性动作，不能静默。
+  const [hint, setHint] = useState<string | null>(null);
   const tone = PHASE_TONE[state.phase];
   const running = state.phase === "running";
   const working =
@@ -79,30 +84,45 @@ export function CanvasStatusBar({
             />
             {t("settings.externalBrowser")}
           </label>
-          {running ? (
-            <>
-              <Button size="sm" disabled={busy} onClick={onOpen}>
-                {t("action.openBrowser")}
-              </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={onRestart}>
-                {t("action.restart")}
-              </Button>
-              <Button size="sm" variant="secondary" disabled={busy} onClick={onStop}>
-                {t("action.stop")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button size="sm" disabled={busy || working} onClick={onStart}>
-                {working ? t(`status.${state.phase}`) : t("action.start")}
-              </Button>
-              {state.phase === "error" ? (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={onRestart}>
-                  {t("action.restart")}
-                </Button>
-              ) : null}
-            </>
-          )}
+			{running ? (
+				<>
+					<Button size="sm" disabled={busy} onClick={onOpen}>
+						{t("action.openBrowser")}
+					</Button>
+					<Button size="sm" variant="secondary" disabled={busy} onClick={onRestart}>
+						{t("action.restart")}
+					</Button>
+				</>
+			) : (
+				<Button size="sm" disabled={busy || working} onClick={onStart}>
+					{working ? t(`status.${state.phase}`) : t("action.start")}
+				</Button>
+			)}
+			{/* 「停止」与「清理」不看当前阶段：下载中、解包中、跑起来之后都可能需要停手，
+			    把按钮藏在所谓「合适」的阶段后面只会让人在卡住时找不到出口。 */}
+			<Button size="sm" variant="secondary" disabled={busy} onClick={onStop}>
+				{t("action.stop")}
+			</Button>
+			<Button
+				size="sm"
+				variant="ghost"
+				disabled={busy}
+				title={t("action.clearResidueHint")}
+				onClick={async () => {
+					const result = await controller.clearPayloadResidue();
+					if (!result) {
+						setHint(t("action.residueFailed"));
+						return;
+					}
+					setHint(
+						result.removed > 0
+							? t("action.residueCleared", { count: result.removed, mb: (result.freedBytes / 1048576).toFixed(1) })
+							: t("action.residueNone"),
+					);
+				}}
+			>
+				{t("action.clearResidue")}
+			</Button>
           {address ? (
             <CopyButton
               text={address}

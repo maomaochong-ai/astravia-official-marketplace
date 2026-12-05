@@ -248,5 +248,6 @@
   "view.label": "Yingce",
   "tab.preparing": "Preparing the canvas runtime",
   "tab.starting": "Starting…",
-  "description": "Run the open-source AI canvas locally: text-to-image, image-to-video and short-drama batches with the models you already configured in the host. The canvas opens inside the activity panel."
+  "description": "Run the open-source AI canvas locally: text-to-image, image-to-video and short-drama batches with the models you already configured in the host. The canvas opens inside the activity panel.",
+  "action.clearResidueHint": "Delete downloaded leftovers and partial files (use when stuck)"
 }

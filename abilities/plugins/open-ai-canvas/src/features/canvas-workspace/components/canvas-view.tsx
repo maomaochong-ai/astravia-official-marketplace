@@ -86,6 +86,7 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 				onStop={() => void controller.stop()}
 				onRestart={() => void controller.restart()}
 				onOpen={() => void controller.openInBrowser()}
+				controller={controller}
 			/>
       {/* 分段控件而不是下划线 Tab：下划线自带一条横贯整屏的线，正是这轮要去掉的东西。 */}
       <nav>

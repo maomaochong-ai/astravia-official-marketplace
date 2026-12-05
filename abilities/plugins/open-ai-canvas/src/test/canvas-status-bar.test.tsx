@@ -61,6 +61,7 @@ function renderBar(overrides: Partial<Parameters<typeof CanvasStatusBar>[0]> = {
 			onStop={vi.fn()}
 			onRestart={vi.fn()}
 			onOpen={vi.fn()}
+			controller={{ clearPayloadResidue: async () => undefined } as never}
 			{...overrides}
 		/>,
 	);

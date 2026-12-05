@@ -2,11 +2,11 @@ import { cn } from "@astravia-org/ui";
 import type { JSX, ReactNode } from "react";
 
 /**
- * 卡片内部的次级容器。
+ * 分区内部的次级容器。
  *
- * 为什么需要它：区块之间一旦都用边框分隔，页面很快就变成一张表格。这里给的是
- * 「圆角套圆角」的层次——外层 `SectionCard` 用底色分层，内层用更深一档的底色和
- * 更小的圆角包住一组行，读起来有嵌套关系，却不需要多画一条线。
+ * 外层 SectionCard 现在是 GitHub 式的「细线分区」而不是卡片，所以内层不再需要
+ * 「圆角套圆角」：改用一档浅底色 + 小圆角就够了，不额外加边框。
+ * 它与外层的关系是「一块内容」而不是「一张卡片」。
  */
 export function InsetPanel({
   tone = "sunken",
