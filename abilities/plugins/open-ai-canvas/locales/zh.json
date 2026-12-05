@@ -1,5 +1,5 @@
 {
-  "view.description": "开源 AI 画布，支持文生图、图生视频等，已集成到 Astravia。",
+  "view.description": "启动画布、配置模型与工具，并在这里看诊断",
   "meta.address": "地址",
   "meta.upstream": "上游版本",
   "login.title": "需要登录画布",
@@ -239,9 +239,11 @@
   "tool.list_added_skills.description": "列出本账号已加入自己技能库的技能——也就是画布工作时实际会提供的那一套。",
   "tool.set_skill_added.description": "把技能加入账号技能库或从中移除。加入会改变用户在画布中看到的内容，除非用户已经交代过，否则先问再调。",
   "tool.list_skill_presets.description": "列出场景预设：把一句自然语言任务（例如「15 秒产品短片」）映射到覆盖它的技能 ID，并给出理由。用户描述的是目标而不是技能名时，先调它。",
-  "tab.label": "画布",
+  "tab.label": "影策",
   "tab.notRunning": "画布服务还没启动。",
   "tab.start": "启动画布",
   "tab.openInBrowser": "在浏览器打开",
-  "settings.externalBrowser": "同时在系统浏览器打开"
+  "settings.externalBrowser": "同时在系统浏览器打开",
+  "name": "影策",
+  "view.label": "影策"
 }
