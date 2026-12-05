@@ -45,8 +45,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "这个 APK 为什么风险 62？",
-        "assistant_reply": "三个组件对外导出，没有权限保护。"
+        "user_prompt": "这个 APK 为什么风险 62？是哪几项把它拉高的？",
+        "assistant_reply": "三个组件对外导出且没有权限保护，资源里还有一个未加密的 token。"
       }
     },
     {

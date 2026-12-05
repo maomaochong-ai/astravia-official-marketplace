@@ -18,8 +18,8 @@
         "template": "chat-thread",
         "canvas": "generic",
         "brand_name": "magpie",
-        "user_prompt": "Start my local magpie and use its models.",
-        "assistant_reply": "Gateway up; 37 models published to Astravia."
+        "user_prompt": "Start my local magpie gateway and use its models in this app.",
+        "assistant_reply": "Gateway is up on 8788 and 37 models are now selectable in the model picker."
       }
     },
     {

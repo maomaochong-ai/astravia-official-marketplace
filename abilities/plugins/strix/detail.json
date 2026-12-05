@@ -18,8 +18,8 @@
 				"template": "chat-thread",
 				"canvas": "generic",
 				"brand_name": "Strix",
-				"user_prompt": "Pentest staging.example.com.",
-				"assistant_reply": "Sandbox up; one critical IDOR filed."
+				"user_prompt": "Pentest staging.example.com and prove whatever you find.",
+				"assistant_reply": "Sandbox is up; one critical IDOR is filed with a working proof-of-concept request."
 			}
 		},
 		{

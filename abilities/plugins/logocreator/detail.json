@@ -17,8 +17,8 @@
       "showcase": {
         "template": "chat-thread",
         "brand_name": "LogoCreator",
-        "user_prompt": "Logo for a mountain teahouse.",
-        "assistant_reply": "Leaf mark, warm palette, kit ready."
+        "user_prompt": "Logo for a mountain teahouse — calm, leaf mark, warm palette.",
+        "assistant_reply": "Leaf mark on a warm clay ground; SVG, PNG sizes and the brand guide are in the kit."
       }
     },
     {
