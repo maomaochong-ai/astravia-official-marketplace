@@ -54,7 +54,13 @@ export function CanvasStatusBar({
       <ContentColumn>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-card/70 px-4 py-2.5 backdrop-blur">
         <span className={cn("h-2 w-2 shrink-0 rounded-full", tone.dot)} aria-hidden />
-        <span className={cn("text-[13px] font-medium", tone.text)}>{t(`status.${state.phase}`)}</span>
+				<span className={cn("text-[13px] font-medium", tone.text)}>
+					{t(`status.${state.phase}`)}
+					{/* 准备期间把百分比贴在状态后面：单独一句「启动中…」看不出还在不在跑。 */}
+					{(state.progress?.percent ?? 0) > 0 && state.phase !== "running"
+						? ` ${Math.min(100, Math.round(state.progress?.percent ?? 0))}%`
+						: null}
+				</span>
         {state.messageKey ? (
           <span className="truncate text-[11px] text-destructive/80">{t(state.messageKey)}</span>
         ) : null}

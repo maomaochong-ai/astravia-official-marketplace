@@ -46,13 +46,21 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // 补一次拉取，但不与渲染同相：同步触发的状态广播会让宿主在同一轮里再次入口。
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void controller.ensureLoaded();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [controller]);
+	// 补一次拉取，但不与渲染同相：同步触发的状态广播会让宿主在同一轮里再次入口。
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			void controller.ensureLoaded();
+		}, 0);
+		return () => clearTimeout(timer);
+	}, [controller]);
+
+	// 准备期间按秒自拉进度：宿主下载时不推 statusChange，
+	// 只靠事件会让面板停在「进行中」而看不到百分比。就绪后自动停。
+	useEffect(() => {
+		if (state.phase === "running") return undefined;
+		const timer = setInterval(() => void controller.refreshProgress(), 1000);
+		return () => clearInterval(timer);
+	}, [state.phase, controller]);
 
   useEffect(() => () => clearTimeout(hintTimer.current), []);
 

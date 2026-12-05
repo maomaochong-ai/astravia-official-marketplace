@@ -339,6 +339,33 @@ export class CanvasController {
     return this.state;
   }
 
+	/**
+	 * 拉一次 shim 自述状态并广播。
+	 *
+	 * 下载/解包期间宿主不会推 statusChange，面板与标签卡只看事件就永远停在
+	 * 「启动中…」这一个静态文案上。让可见的界面自己按秒拉一次——
+	 * 不可见时没人调，不会白白抳。
+	 */
+	async refreshProgress(): Promise<void> {
+		if (this.disposed) return;
+		const probe = await this.probeState();
+		if (this.disposed || !probe) return;
+		if (probe.phase === "ready") {
+			if (this.state.phase !== "running") this.applyReady();
+			return;
+		}
+		if (probe.phase === "failed") {
+			if (this.state.phase !== "error") this.failFromProbe(probe);
+			return;
+		}
+		this.setState({
+			phase: this.state.phase === "running" ? "starting" : this.state.phase,
+			detail: progressDetail(probe),
+			progress: transferProgress(probe),
+			busy: true,
+		});
+	}
+
   subscribe(listener: CanvasStateListener): { dispose(): void } {
     this.listeners.add(listener);
     return { dispose: () => this.listeners.delete(listener) };
