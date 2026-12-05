@@ -3306,24 +3306,31 @@ async function upgradePayload() {
   }
 }
 
-// server/src/feature-defaults.ts
+// server/src/feature-defaults-body.ts
 var LOCAL_DEFAULTS = {
   imageWorkbenchEnabled: true,
   videoWorkbenchEnabled: true,
   frontendModelsEnabled: true
 };
-var seeded = false;
-async function seedLocalFeatureDefaults(features) {
-  if (seeded || features.configured === true) return void 0;
-  seeded = true;
+function seededFeatureRequest(features) {
   const next = { ...features, ...LOCAL_DEFAULTS };
   delete next.configured;
   delete next.updatedBy;
   delete next.updatedAt;
-  const { status, body } = await rawCanvasApi("PATCH", "/api/admin/settings/features", next).catch(() => ({
-    status: 0,
-    body: null
-  }));
+  return next;
+}
+
+// server/src/feature-defaults.ts
+var seeded = false;
+async function seedLocalFeatureDefaults(features) {
+  if (seeded || features.configured === true) return void 0;
+  seeded = true;
+  const { status, body } = await rawCanvasApi("PATCH", "/api/admin/settings/features", seededFeatureRequest(features)).catch(
+    () => ({
+      status: 0,
+      body: null
+    })
+  );
   const written = body?.data?.features;
   if (status !== 200 || !written) {
     console.warn(`[open-ai-canvas] feature defaults not seeded (status ${status})`);
