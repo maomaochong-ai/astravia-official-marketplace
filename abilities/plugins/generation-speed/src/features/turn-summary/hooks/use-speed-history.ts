@@ -29,9 +29,9 @@ export function useSpeedHistory(snapshot: GenerationMetricsSnapshot): readonly S
 	const [history, setHistory] = useState<{ key: string; samples: SpeedSample[] }>({ key, samples: [] });
 
 	const call = snapshot.call;
-	// 只记录「正在生成」阶段的读数；空值按 0 记（窗口里没新 token 就是 0 速度），
-	// 这样曲线连续、不会因为某一帧恰好为空而断成两段。
-	const value = call?.status === "streaming" ? (call.recentTokensPerSecond ?? 0) : null;
+	// 只记「真实存在的瞬时速度」：null（不在生成相位）与 0（窗口里还没有 token）都不打点。
+	// 以前把 null 当成 0 记下来，曲线就成了一条贴底的直线。
+	const value = call?.status === "streaming" ? call.recentTokensPerSecond : null;
 	const at = snapshot.sampledAt;
 
 	useEffect(() => {

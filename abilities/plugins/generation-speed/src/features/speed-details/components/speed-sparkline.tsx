@@ -37,11 +37,14 @@ export function SpeedSparkline({
 	// 全部点都很小（窗口里几乎没新 token）时，至少给 10 一个参照标尺，
 	// 否则曲线会贴在底边、看起来像没有数据。
 	const max = Math.max(...samples.map((sample) => sample.value), 10);
-	// 横轴用固定窗口（最近 HISTORY_WINDOW_MS），而不是从首点伸缩：
-	// 时间跨度一直在变，固定像素宽度才会让新点从左到右稳稳推进。
+	// 横轴：优先用实际观测跨度。生成只持续 5 秒时，硬套 30 秒窗口会把曲线挤到左侧
+	// 1/6 宽，看着就是一条短斜线；跨度短于窗口时用实际跨度，长于窗口时才滑动。
+	// 仍保留一个最小跨度（1 秒）：只有一个点时也不至于除零。
 	const last = samples[samples.length - 1].at;
-	const windowStart = Math.max(samples[0].at, last - HISTORY_WINDOW_MS);
-	const span = Math.max(last - windowStart, 1);
+	const observedSpan = last - samples[0].at;
+	const windowMs = Math.min(HISTORY_WINDOW_MS, Math.max(observedSpan, 1_000));
+	const windowStart = last - windowMs;
+	const span = Math.max(windowMs, 1);
 	const points = samples
 		.filter((sample) => sample.at >= windowStart)
 		.map((sample) => {

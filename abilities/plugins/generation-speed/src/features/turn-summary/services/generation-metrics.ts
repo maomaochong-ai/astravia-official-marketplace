@@ -70,6 +70,10 @@ export interface GenerationMetricsSnapshot {
 
 /** 实时窗口：最近 2 秒（与上游 HUD 的口径一致）。 */
 export const RECENT_WINDOW_MS = 2_000;
+/** 宿主推流式正文的节拍。窗口未填满时用它做下限，避免除以 0 或除以一个帧长度。 */
+export const SAMPLE_INTERVAL_MS = 250;
+/** 少于这个生成时长就不报速度：样本太少的商值没有意义（100 token / 1ms = 10 万 tok/s）。 */
+export const MIN_SPEED_WINDOW_MS = 200;
 /** 流式文本的 token 折算系数（只在没有真实用量时使用）。 */
 export const CHARS_PER_TOKEN = 4;
 
@@ -399,6 +403,9 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "text";
+			// 有 delta 就是在流式：SDK 事件不带 streaming 字段，
+			// 不在这里置位的话实时读数会永远是 null。
+			state.streaming = true;
 			adoptDeltas(state);
 			drainTokens(state, input.at, input.chars);
 			return;
@@ -408,6 +415,7 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 			if (state.firstTokenAt === null) state.firstTokenAt = input.at;
 			if (state.callStartedAt === null) state.callStartedAt = input.at;
 			state.phase = "thinking";
+			state.streaming = true;
 			return;
 		case "tool-end":
 			ensureTurn(state, input.at);
@@ -436,6 +444,7 @@ export function applyMetricsInput(state: GenerationMetricsState, input: MetricsI
 				state.callFirstTokenAt = now;
 			}
 			state.phase = "text";
+			state.streaming = true;
 			adoptDeltas(state);
 			drainTokens(state, now, input.delta.length);
 			return;
@@ -633,9 +642,18 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 
 	state.recent = state.recent.filter((sample) => now - sample.at <= RECENT_WINDOW_MS);
 
-	const recentTokens = state.recent.reduce((sum, sample) => sum + sample.tokens, 0);
-	const streaming = state.turnStatus === "running" && isGenerating(state.phase);
-	const recentTokensPerSecond = streaming ? recentTokens / (RECENT_WINDOW_MS / 1000) : null;
+const recentTokens = state.recent.reduce((sum, sample) => sum + sample.tokens, 0);
+// 只有「宿主确实在流式」且处于生成相位时才是实时读数：
+// 宿主已停、本轮还没静默结算时，拿 null 去做 live 展示会变成一条横杠。
+const streaming = state.turnStatus === "running" && state.streaming && isGenerating(state.phase);
+// 分母用「已观测到的生成时长」而不是固定 2 秒：
+// 生成刚开始时 2 秒窗口还没填满，拿它当分母会把瞬时速度压到真实值的 1/8~1/2，
+// 于是曲线从 0 一路爬升 —— 看起来就是「数字不实时」。
+const observedWindowMs = Math.min(RECENT_WINDOW_MS, state.generatingMs);
+const recentTokensPerSecond =
+	streaming && observedWindowMs >= SAMPLE_INTERVAL_MS
+		? recentTokens / (observedWindowMs / 1000)
+		: null;
 
 	// 对等实现：上游的宿主在轮次一开始就交出 `call`（字段先空、随后填），面板因此总是有结构。
 	// 这里把同一语义补齐：轮次在跑就算有一次调用，即使还没有数据。
@@ -644,13 +662,14 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 	// 「本次平均」的分母必须是真正在出字的那段时长，而不是从 callStartedAt 到现在——
 	// 首字到达前、工具执行中、以及两次观察之间都不产出 token，算进去就会得到
 	// 8000 tok/s 这类荒谬值。这里与「本轮平均」同口径：只算生成相位的采样时长。
-	const callOutput = state.callUsage?.output ?? Math.round(state.callTokens);
+const callOutput = state.callUsage?.output ?? Math.round(state.callTokens);
+	// 样本太少时不报速度：不到 200ms 的生成时长会把 100 个 token 算成 10 万 tok/s。
 	const callTokensPerSecond =
-		callOutput <= 0 || state.generatingMs <= 0 ? null : callOutput / (state.generatingMs / 1000);
+		callOutput <= 0 || state.generatingMs < MIN_SPEED_WINDOW_MS ? null : callOutput / (state.generatingMs / 1000);
 
 	const turnOutput = state.realTurnOutput > 0 ? state.realTurnOutput : Math.round(state.turnTokens);
-	const turnTokensPerSecond =
-		turnOutput > 0 && state.generatingMs > 0 ? turnOutput / (state.generatingMs / 1000) : null;
+const turnTokensPerSecond =
+		turnOutput > 0 && state.generatingMs >= MIN_SPEED_WINDOW_MS ? turnOutput / (state.generatingMs / 1000) : null;
 
 	const call: GenerationCallMetrics | null = hasCall
 		? {
@@ -662,11 +681,12 @@ export function sampleGenerationMetrics(state: GenerationMetricsState, now = Dat
 				// 这里也不标——保持与上游一致的呈现。
 				estimated: false,
 				// 首字延迟只看「开始时刻 + 首字时刻」是否都已知。
-				// 不再额外要求 `sawTurnStart`：结算后本就不该丢掉这个值（上游也不会）。
-				// 两个时间戳都在就一定有可展示的延迟。
+				// 首字延迟只在两个时刻都已知且真的先后有序时给值。
+				// 两者同帧被赋值时差值是 0——那是「帧量化」而不是「真的瞬发」，
+				// 拿它当 0 ms 展示就是假数据；这种情况返回 null（界面显示 —）。
 				timeToFirstTokenMs:
-					state.turnStartedAt !== null && state.firstTokenAt !== null
-						? Math.max(0, state.firstTokenAt - state.turnStartedAt)
+					state.turnStartedAt !== null && state.firstTokenAt !== null && state.firstTokenAt > state.turnStartedAt
+						? state.firstTokenAt - state.turnStartedAt
 						: null,
 				outputTokens: callOutput > 0 ? callOutput : null,
 				// 有宿主上报的实时用量就用它；没有就用最近一次量到的（跨轮保留），

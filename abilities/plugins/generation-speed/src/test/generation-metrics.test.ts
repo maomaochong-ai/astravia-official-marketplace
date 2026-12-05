@@ -67,8 +67,8 @@ describe("generation metrics derivation", () => {
 			],
 			1_000,
 		);
-		// 最近 2 秒内 40 token / 2 s = 20 tok/s。
-		expect(live.call?.recentTokensPerSecond).toBe(20);
+		// 生成时长 1 s、40 token：分母用已观测时长（窗口未填满时固定 2 s 会把速度低估一半）。
+		expect(live.call?.recentTokensPerSecond).toBe(40);
 		expect(live.call?.status).toBe("streaming");
 
 		const ended = run(

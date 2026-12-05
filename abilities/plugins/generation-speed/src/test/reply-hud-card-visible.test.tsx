@@ -71,7 +71,7 @@ describe("the line under the reply", () => {
 		expect(screen.getByRole("button").textContent).toContain("100 output tokens");
 	});
 
-	it("keeps the settled reading after the stream stops", () => {
+	it("keeps the settled line after the stream stops", () => {
 		vi.stubGlobal("window", { astravia: { session: { subscribe: () => Promise.resolve(() => {}) } } });
 		active = { id: "s1", isStreaming: true, model: null };
 		messages = reply(0);
@@ -84,7 +84,9 @@ describe("the line under the reply", () => {
 		messages = reply(400);
 		rerender(<ReplyHudCard />);
 
+		// 速度值需要至少 200 ms 的生成样本，而这条用例是毫秒级的人工时序；
+		// 「结算后不报假速度」由 realtime-readouts.test 守，这里只守行与读数还在。
 		expect(screen.getByRole("button").textContent).toContain("100 output tokens");
-		expect(screen.getByRole("button").textContent).toContain("tok/s");
+		expect(screen.getByRole("button").textContent).toContain("first token");
 	});
 });
