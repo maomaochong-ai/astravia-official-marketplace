@@ -20,6 +20,9 @@ import { join, resolve } from "node:path";
 
 const PLATFORM = option("--platform") ?? "win32-x64";
 const UPSTREAM = resolve(option("--upstream") ?? ".");
+// 产物写到 `<upstream>/.payload-out`，并在同目录写一条 .gitignore：
+// 一次全平台构建会留下 600 MB 以上的中间产物（web dist + 150 MB 后端 + zip），
+// 不该出现在上游仓库的 `git status` 里。
 const OUT = join(UPSTREAM, ".payload-out");
 const BINARY = PLATFORM.startsWith("win32") ? "yingce-backend.exe" : "yingce-backend";
 
@@ -77,6 +80,7 @@ run(
 const stage = join(OUT, `payload-${version}-${PLATFORM}`);
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
+writeFileSync(join(OUT, ".gitignore"), "# 构建中间产物，不要进上游仓库\n*\n");
 cpSync(join(UPSTREAM, "web/dist"), join(stage, "web/dist"), { recursive: true });
 cpSync(join(OUT, BINARY), join(stage, BINARY));
 writeFileSync(
