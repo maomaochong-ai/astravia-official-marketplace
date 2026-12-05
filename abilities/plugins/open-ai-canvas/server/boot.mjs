@@ -583,7 +583,12 @@ function backendEnv() {
     // 回环/私网地址当作 SSRF 风险拒掉。只放行回环字面量，不放宽成整段私网。
     CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS: "127.0.0.1,localhost",
     CANVAS_OFFICIAL_PLUGIN_DIR: PLUGIN_PACKAGES,
-    CANVAS_REGISTRATION_ENABLED: "false"
+    // 桌面端是单用户本地实例：注册必须开着，否则首次进入画布只会得到「不能注册」的登录页
+    // （上游默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
+    CANVAS_REGISTRATION_ENABLED: "true",
+    // 上游只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
+    // 关着时画布侧栏「插件中心」里一个渠道都看不到，看起来就像「新功能没构建出来」。
+    ...PLUGIN_PACKAGES ? { ENABLE_PROVIDER_PLUGINS: "true" } : {}
   };
 }
 async function reserveBackendPort() {
@@ -3301,6 +3306,33 @@ async function upgradePayload() {
   }
 }
 
+// server/src/feature-defaults.ts
+var LOCAL_DEFAULTS = {
+  imageWorkbenchEnabled: true,
+  videoWorkbenchEnabled: true,
+  frontendModelsEnabled: true
+};
+var seeded = false;
+async function seedLocalFeatureDefaults(features) {
+  if (seeded || features.configured === true) return void 0;
+  seeded = true;
+  const next = { ...features, ...LOCAL_DEFAULTS };
+  delete next.configured;
+  delete next.updatedBy;
+  delete next.updatedAt;
+  const { status, body } = await rawCanvasApi("PATCH", "/api/admin/settings/features", next).catch(() => ({
+    status: 0,
+    body: null
+  }));
+  const written = body?.data?.features;
+  if (status !== 200 || !written) {
+    console.warn(`[open-ai-canvas] feature defaults not seeded (status ${status})`);
+    return void 0;
+  }
+  console.log("[open-ai-canvas] seeded local feature defaults: image/video workbench, frontend model catalog");
+  return written;
+}
+
 // server/src/host-model-bridge.ts
 import crypto5 from "node:crypto";
 import fs10 from "node:fs";
@@ -4103,7 +4135,8 @@ async function readFeatureSwitches() {
   }
   const features = body?.data?.features;
   if (!features || typeof features !== "object") return { ok: false, code: "features-missing" };
-  return { ok: true, features, settingsPath: "/admin/settings/features" };
+  const seeded2 = await seedLocalFeatureDefaults(features).catch(() => void 0);
+  return { ok: true, features: seeded2 ?? features, settingsPath: "/admin/settings/features" };
 }
 
 // server/src/stable-origin-binding.ts

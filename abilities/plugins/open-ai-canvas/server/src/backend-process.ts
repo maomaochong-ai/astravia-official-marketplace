@@ -43,8 +43,13 @@ export function backendEnv() {
     // ADR-0006 决策 2：画布渠道要指回本机回环上的模型桥（/bridge/v1），而后端默认把
     // 回环/私网地址当作 SSRF 风险拒掉。只放行回环字面量，不放宽成整段私网。
     CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS: "127.0.0.1,localhost",
-    CANVAS_OFFICIAL_PLUGIN_DIR: PLUGIN_PACKAGES,
-    CANVAS_REGISTRATION_ENABLED: "false",
+	CANVAS_OFFICIAL_PLUGIN_DIR: PLUGIN_PACKAGES,
+	// 桌面端是单用户本地实例：注册必须开着，否则首次进入画布只会得到「不能注册」的登录页
+	// （上游默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
+	CANVAS_REGISTRATION_ENABLED: "true",
+	// 上游只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
+	// 关着时画布侧栏「插件中心」里一个渠道都看不到，看起来就像「新功能没构建出来」。
+	...(PLUGIN_PACKAGES ? { ENABLE_PROVIDER_PLUGINS: "true" } : {}),
   };
 }
 

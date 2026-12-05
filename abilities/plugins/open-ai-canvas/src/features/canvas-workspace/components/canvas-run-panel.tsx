@@ -141,11 +141,18 @@ export function CanvasRunPanel({
 								>
 									{t(bridge.executorOnline ? "bridge.online" : "bridge.offline")}
 								</StatusPill>
+								{/* 不用 !running 置灰：能不能打开是就绪判定的事，而能打开的画布必然能同步；
+								    真没跑时先拉起来再同步，比把按钮变灰更有用。 */}
 								<Button
 									size="xs"
 									variant="ghost"
-									disabled={busy || bridge.busy}
-									onClick={() => void controller.resyncModels()}
+									disabled={bridge.busy}
+									onClick={() => {
+										void (async () => {
+											if (state.phase !== "running") await controller.ensureRunning();
+											await controller.resyncModels();
+										})();
+									}}
 								>
 									{t("overview.syncResync")}
 								</Button>

@@ -61,7 +61,12 @@ export default definePlugin({
 			description: "%view.description%",
 			badge: { kind: "beta" },
 			component: function CanvasWorkspaceView(): JSX.Element {
-				return <CanvasView controller={controller} />;
+				return (
+					<CanvasView
+						controller={controller}
+						setHeader={(header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header)}
+					/>
+				);
 			},
 		});
 

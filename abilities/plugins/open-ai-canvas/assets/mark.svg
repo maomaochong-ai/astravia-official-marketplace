@@ -1,4 +1,4 @@
-<svg width="1024" height="1024" viewBox="304 320 416 384" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg width="416" height="384" viewBox="304 320 416 384" fill="none" xmlns="http://www.w3.org/2000/svg">
   <!-- 侧栏 / 标签卡用的单色标记：透明底 + 不透明图形，viewBox 紧贴图形包围盒。
        两个约束都来自宿主：导航图标是 CSS `mask-image`（取不透明度，带底色的 icon.svg
        做 mask 会变成实心方块），而 mask-size 是 `contain`——viewBox 若留着 1024×1024

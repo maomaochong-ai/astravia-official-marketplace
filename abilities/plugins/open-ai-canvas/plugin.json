@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "assets/icon.png",
-  "version": "0.1.30",
+  "version": "0.1.31",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -32,14 +32,14 @@
         "id": "open-ai-canvas",
         "runtime": {
           "kind": "host-node",
-          "version": "0.2.8",
+          "version": "0.2.9",
           "entry": "server/boot.mjs",
           "platforms": {
             "win32-x64": {
               "executable": "server/boot.mjs",
               "artifacts": [
                 {
-                  "sha256": "cfd0c4c66e17d70baadfe46e4b118af20540dc2ad7eee411cc9aba1f78aa4312",
+                  "sha256": "daa128c57becf75702d9e3afacde57d0f31e70bc24b0dbdb537221a728bd329c",
                   "archive": "file",
                   "destination": "server/boot.mjs"
                 }
@@ -49,7 +49,7 @@
               "executable": "server/boot.mjs",
               "artifacts": [
                 {
-                  "sha256": "cfd0c4c66e17d70baadfe46e4b118af20540dc2ad7eee411cc9aba1f78aa4312",
+                  "sha256": "daa128c57becf75702d9e3afacde57d0f31e70bc24b0dbdb537221a728bd329c",
                   "archive": "file",
                   "destination": "server/boot.mjs"
                 }
@@ -59,7 +59,7 @@
               "executable": "server/boot.mjs",
               "artifacts": [
                 {
-                  "sha256": "cfd0c4c66e17d70baadfe46e4b118af20540dc2ad7eee411cc9aba1f78aa4312",
+                  "sha256": "daa128c57becf75702d9e3afacde57d0f31e70bc24b0dbdb537221a728bd329c",
                   "archive": "file",
                   "destination": "server/boot.mjs"
                 }
@@ -69,7 +69,7 @@
               "executable": "server/boot.mjs",
               "artifacts": [
                 {
-                  "sha256": "cfd0c4c66e17d70baadfe46e4b118af20540dc2ad7eee411cc9aba1f78aa4312",
+                  "sha256": "daa128c57becf75702d9e3afacde57d0f31e70bc24b0dbdb537221a728bd329c",
                   "archive": "file",
                   "destination": "server/boot.mjs"
                 }
@@ -79,7 +79,7 @@
               "executable": "server/boot.mjs",
               "artifacts": [
                 {
-                  "sha256": "cfd0c4c66e17d70baadfe46e4b118af20540dc2ad7eee411cc9aba1f78aa4312",
+                  "sha256": "daa128c57becf75702d9e3afacde57d0f31e70bc24b0dbdb537221a728bd329c",
                   "archive": "file",
                   "destination": "server/boot.mjs"
                 }

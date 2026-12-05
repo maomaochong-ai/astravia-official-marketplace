@@ -193,18 +193,25 @@ export function CanvasBridgePanel({
 						footer={t("bridge.projectionScope")}
 					>
 						<div className="flex flex-wrap items-center gap-1.5 px-3.5 py-3">
+							{/* 目录为空时也允许点：会自动重读一次目录，而不是让按钮永久变灰。 */}
 							<Button
 								size="sm"
 								variant="primary"
-								disabled={busy || !running || bridge.busy || (counts?.image ?? 0) + (counts?.video ?? 0) === 0}
-								onClick={() => void controller.connectCanvasMediaToHost()}
+								disabled={bridge.busy}
+								onClick={() => {
+									void (async () => {
+										if (state.phase !== "running") await controller.ensureRunning();
+										if (!counts) await controller.refreshCanvasCatalog();
+										await controller.connectCanvasMediaToHost();
+									})();
+								}}
 							>
 								{registered === undefined ? t("bridge.connectMedia") : t("bridge.reconnectMedia")}
 							</Button>
 							<Button
 								size="sm"
 								variant="ghost"
-								disabled={busy || registered === undefined}
+								disabled={registered === undefined}
 								onClick={() => void controller.disconnectCanvasMediaFromHost()}
 							>
 								{t("bridge.disconnectMedia")}

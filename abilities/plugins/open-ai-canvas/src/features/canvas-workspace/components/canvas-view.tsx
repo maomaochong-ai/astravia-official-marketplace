@@ -1,24 +1,36 @@
-import { useCallback, useEffect, useState, useSyncExternalStore, type JSX } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type JSX, type ReactNode } from "react";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import type { CanvasController } from "../../../runtime.ts";
 import { CanvasBridgePanel } from "./canvas-bridge-panel.tsx";
 import { CanvasCapabilitiesPanel } from "./canvas-capabilities-panel.tsx";
 import { CanvasDiagnosticsPanel } from "./canvas-diagnostics-panel.tsx";
+import { CanvasHeaderActions, CanvasHeaderLeft } from "./canvas-header.tsx";
 import { CanvasRunPanel } from "./canvas-run-panel.tsx";
 import { CanvasTabStrip, type CanvasTab } from "./canvas-tab-strip.tsx";
-import { CanvasToolbar } from "./canvas-toolbar.tsx";
+
+export interface WorkspaceHeader {
+	hideTitle?: boolean;
+	left?: ReactNode;
+	right?: ReactNode;
+}
 
 /**
  * 画布工作区视图（宿主 registerWorkspaceView 贡献的整页 surface）。
  *
- * 这里只做三件事：订阅控制器状态、钉住内容级工具条、切 Tab。具体内容交给
- * 各自的 panel，避免重新长成一个什么都管的单文件。
+ * 页头交给宿主那条标题栏（`setWorkspaceViewHeader` + `hideTitle`），不再自绘顶栏：
+ * 两条顶栏叠在一起是上一版最明显的观感问题，而且自绘那条的边框永远比窗口窄。
  *
- * 版式对齐 gh-workbench：一条工具条 + 一行胶囊 Tab + 两列闭合卡片，全部使用宿主
- * 语义令牌（`bg-card` / `border-border` / `text-muted-foreground`），主题随宿主
- * `data-mode` 切换，组件里不出现任何色值。
+ * 就绪后主动补齐三份读数（功能开关 / 工具目录 / 模型目录）。上一版把它们留到
+ * 「用户点进对应 Tab」才拉，于是运行页长期显示 0 与「加载中」——那不是数据缺失，
+ * 是没去取。
  */
-export function CanvasView({ controller }: { controller: CanvasController }): JSX.Element {
+export function CanvasView({
+	controller,
+	setHeader,
+}: {
+	controller: CanvasController;
+	setHeader: (header: WorkspaceHeader | null) => void;
+}): JSX.Element {
 	const subscribe = useCallback(
 		(onChange: () => void) => {
 			const subscription = controller.subscribe(() => onChange());
@@ -29,7 +41,7 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 	const getSnapshot = useCallback(() => controller.getState(), [controller]);
 	const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-	// 「同时在系统浏览器打开」是工具条上唯一的持久化偏好；输入栏开关读同一份设置。
+	// 「同时在系统浏览器打开」是页头动作区里唯一的持久化偏好；输入栏开关读同一份设置。
 	const subscribeSettings = useCallback((onChange: () => void) => subscribeCanvasSettings(onChange), []);
 	const externalBrowser = useSyncExternalStore(
 		subscribeSettings,
@@ -55,23 +67,40 @@ export function CanvasView({ controller }: { controller: CanvasController }): JS
 		return () => clearInterval(timer);
 	}, [state.phase, controller]);
 
+	// 三份读数各自幂等：重复调用只会命中控制器里的守卫，不会发重复请求。
+	// 之所以放在视图层而不是面板里：用户可能从任何一屏进来，而运行页要用到全部三份。
+	useEffect(() => {
+		void controller.loadFeatures();
+		void controller.loadToolCatalog();
+		if (state.phase === "running") void controller.refreshCanvasCatalog();
+	}, [controller, state.phase]);
+
+	// 页头每次状态变化重挂一次内容：宿主只持有节点，不会自己订阅控制器。
+	useEffect(() => {
+		setHeader({
+			hideTitle: true,
+			left: <CanvasHeaderLeft state={state} />,
+			right: (
+				<CanvasHeaderActions
+					state={state}
+					busy={state.busy}
+					externalBrowser={externalBrowser}
+					onExternalBrowserChange={setExternalBrowser}
+					onRestart={() => void controller.restart()}
+					onStop={() => void controller.stop()}
+					onOpen={() => void controller.openInBrowser()}
+					onGoModels={() => setTab("models")}
+				/>
+			),
+		});
+	}, [controller, state, externalBrowser, setHeader]);
+
+	useEffect(() => () => setHeader(null), [setHeader]);
+
 	const busy = state.busy;
 
 	return (
 		<div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
-			<div className="drag-region h-6 shrink-0" />
-
-			<CanvasToolbar
-				state={state}
-				busy={busy}
-				externalBrowser={externalBrowser}
-				onExternalBrowserChange={setExternalBrowser}
-				onStart={() => void controller.ensureRunning()}
-				onStop={() => void controller.stop()}
-				onRestart={() => void controller.restart()}
-				onOpen={() => void controller.openInBrowser()}
-				onGoModels={() => setTab("models")}
-			/>
 			<CanvasTabStrip active={tab} onChange={setTab} />
 
 			<div className="flex min-h-0 flex-1 flex-col">

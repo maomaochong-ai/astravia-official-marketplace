@@ -6,9 +6,10 @@ export const CANVAS_TABS = ["overview", "models", "tools", "diagnostics"] as con
 export type CanvasTab = (typeof CANVAS_TABS)[number];
 
 /**
- * 胶囊 Tab。与宿主的 TabBar（gh-workbench）同一种写法：选中项用 `bg-secondary`
- * 填充、未选中是幽灵按钮，没有下划线和横贯整屏的分隔线——那正是上一版最扎眼的
- * 「装饰线」来源。
+ * 胶囊 Tab（宿主 TabBar 同款：选中 `bg-secondary`，其余幽灵）。
+ *
+ * 不再画一条横贯内容区的下划线：宿主页头已经给了分隔，内容里再来一条会在
+ * 右侧留出与窗口边缘对不齐的断口。
  */
 export function CanvasTabStrip({
 	active,
@@ -19,7 +20,7 @@ export function CanvasTabStrip({
 }): JSX.Element {
 	const { t } = useTranslation();
 	return (
-		<div role="tablist" aria-label={t("view.label")} className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-4">
+		<div role="tablist" aria-label={t("view.label")} className="flex shrink-0 items-center gap-1 px-4 pt-3 pb-1">
 			{CANVAS_TABS.map((tab) => {
 				const on = tab === active;
 				return (

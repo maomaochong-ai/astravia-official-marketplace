@@ -13,6 +13,7 @@ import { prepareRuntime } from "./preparation-orchestrator.ts";
 import { checkPayloadUpdate, upgradePayload } from "./payload-update.ts";
 import { SESSION_KEY, SESSION_TOKEN } from "./canvas-session-store.ts";
 import { goPort } from "./backend-process.ts";
+import { seedLocalFeatureDefaults } from "./feature-defaults.ts";
 import { LAST_WORKFLOW } from "./workflow-compiler.ts";
 import { MCP_WAIT_MS, handleMcpRequest, rawCanvasApi, waitForBackend } from "./mcp-protocol-server.ts";
 import { MCP_TOOLS, MCP_TOOL_GROUPS } from "./mcp-tool-catalog.ts";
@@ -204,7 +205,9 @@ async function readFeatureSwitches() {
   }
   const features = body?.data?.features;
   if (!features || typeof features !== "object") return { ok: false, code: "features-missing" };
-  return { ok: true, features, settingsPath: "/admin/settings/features" };
+  // 首次读到「从未配置」时补上本地默认值，再以补写结果回执。
+  const seeded = await seedLocalFeatureDefaults(features).catch(() => undefined);
+  return { ok: true, features: seeded ?? features, settingsPath: "/admin/settings/features" };
 }
 
 // --- 模型桥（ADR-0006）---
