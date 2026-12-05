@@ -3,8 +3,9 @@ import { logger } from "@astravia-org/plugin-sdk/logger";
 import { GhClient } from "./domain/gh-client";
 import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
 import { CurrentRepoPanel } from "./features/current-repo/components/current-repo-panel";
+import { RepoPresenceHost } from "./features/current-repo/components/repo-presence-host";
 import { RepoProbeCache } from "./features/current-repo/services/repo-probe-cache";
-import { keepRepoTabInTabBar } from "./features/current-repo/services/repo-tab-presence";
+import { createRepoTabVisibility } from "./features/current-repo/services/repo-tab-presence";
 import { RepoDataCache } from "./features/repo-browser/services/repo-data-cache";
 import { ItemPreviewHost } from "./features/item-preview/components/item-preview-host";
 import { createHandoffService } from "./features/handoff/services/handoff-service";
@@ -94,8 +95,9 @@ export default definePlugin({
             insertPrompt: (text) => ctx.conversation.insertText(text),
         };
 
+		const applyTabVisibility = createRepoTabVisibility(ctx);
+
 		const disposables = [
-			keepRepoTabInTabBar(ctx, probes),
 			ctx.ui.registerWorkspaceView({
 				id: VIEW_ID,
 				label: "%view.label%",
@@ -114,11 +116,17 @@ export default definePlugin({
 				label: "%tab.repo.label%",
 				component: () => <CurrentRepoPanel deps={deps} />,
 				scope_use: ["project", "conversation"],
-				// 注册只入池：只在 GitHub 克隆目录里由 keepRepoTabInTabBar 显式上栏。
+				// 注册只入池；上栏由 RepoPresenceHost 在 GitHub 克隆目录里推给宿主。
 				initiallyVisible: false,
 			}),
-            // The side panel cannot open window-level dialogs; this global host shows its previews.
-            ctx.ui.registerGlobalSlot({ id: "item-preview", component: () => <ItemPreviewHost deps={deps} /> }),
+			// 常驻的无头 slot：跟随当前会话目录，决定 repo 标签上不上栏。
+			// 不用 ctx.conversation.on —— 它要 agent.session.read，缺权限会让整次激活回滚。
+			ctx.ui.registerGlobalSlot({
+				id: "repo-presence",
+				component: () => <RepoPresenceHost probes={probes} apply={applyTabVisibility} />,
+			}),
+			// The side panel cannot open window-level dialogs; this global host shows its previews.
+			ctx.ui.registerGlobalSlot({ id: "item-preview", component: () => <ItemPreviewHost deps={deps} /> }),
             ctx.agent.registerTool(githubInboxTool(store)),
         ];
 

@@ -60,14 +60,10 @@ function createContext(registered: Registered) {
 			sendPrompt: async () => ({ status: "sent" }),
 			createSession: async () => ({ id: "s", cwd: "/tmp/repo", sessionPath: null, model: null, isStreaming: false }),
 			abort: async () => {},
-			on: (listener: (event: unknown) => void) => {
-				queueMicrotask(() =>
-					listener({
-						type: "conversation-changed",
-						conversation: { id: "s", cwd: "/tmp/repo", sessionPath: null, model: null, isStreaming: false },
-					}),
-				);
-				return disposable;
+			// 真实宿主里 `on()` 会 require("agent.session.read")，缺这个权限就直接抛。
+			// 这里故意也抛：插件一旦重新订阅会话，这条测试立刻红。
+			on: () => {
+				throw new Error("Plugin permission denied: agent.session.read");
 			},
 		},
 		ui: {
@@ -131,15 +127,17 @@ describe("activation", () => {
 			id: "repo",
 			label: "%tab.repo.label%",
 			scope_use: ["project", "conversation"],
-			// 注册只入池，由 keepRepoTabInTabBar 决定上栏
+			// 注册只入池；上栏由常驻的 RepoPresenceHost 推给宿主。
 			initiallyVisible: false,
 		});
-		expect(registered.globalSlots).toHaveLength(1);
+		// 两个无头/预览 slot：repo-presence 跟随会话目录，item-preview 承载对话框。
+		expect(registered.globalSlots).toHaveLength(2);
+		expect(registered.globalSlots.map((slot) => slot.id)).toEqual(["repo-presence", "item-preview"]);
 		expect(registered.tools).toHaveLength(1);
 		expect(registered.tools[0]).toMatchObject({ id: "github_inbox" });
 
-		// 会话回放后，探测到非克隆目录 → 不该上栏；这条路径必须真的被走到。
-		expect(calls).toContain("ui.setActivityTabVisible");
+		// 激活不得再碰 ctx.conversation.on：它要 agent.session.read，缺权限会回滚整次激活。
+		expect(calls).not.toContain("conversation.on");
 
 		dispose();
 	});
