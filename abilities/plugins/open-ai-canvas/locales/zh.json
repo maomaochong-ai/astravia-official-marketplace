@@ -248,5 +248,6 @@
   "view.label": "影策",
   "tab.preparing": "正在准备画布运行时",
   "tab.starting": "启动中…",
-  "description": "在本地运行开源 AI 画布：文生图、图生视频与短剧批产，直接用宿主里配好的模型，画布就开在活动面板里。"
+  "description": "在本地运行开源 AI 画布：文生图、图生视频与短剧批产，直接用宿主里配好的模型，画布就开在活动面板里。",
+  "action.clearResidueHint": "删除下载残留与半成品（卡住时用）"
 }
