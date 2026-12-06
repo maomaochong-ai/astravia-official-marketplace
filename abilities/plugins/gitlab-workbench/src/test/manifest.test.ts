@@ -46,7 +46,7 @@ describe("plugin identity", () => {
             "fs.read",
             "shell.openExternal",
         ]);
-        expect(manifest.commands).toEqual(["glab", "git"]);
+        expect(manifest.commands).toEqual(["glab", "git", "where", "which"]);
     });
 });
 

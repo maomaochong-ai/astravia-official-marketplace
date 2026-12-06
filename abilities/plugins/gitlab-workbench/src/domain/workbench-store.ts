@@ -12,6 +12,14 @@ export interface TextStorage {
     writeFile(path: string, data: string): Promise<unknown>;
 }
 
+/** 一个实例的真实可用性：登录、token、网络三者分开。 */
+export type HostCheck =
+    | { status: "ok"; projects: number }
+    | { status: "not-authenticated" }
+    | { status: "not-installed" }
+    | { status: "command-disabled" }
+    | { status: "error"; message: string };
+
 export type ConnectionState =
     | { kind: "unknown" }
     | { kind: "ready"; hosts: string[] }
@@ -130,16 +138,36 @@ export class WorkbenchStore {
         const hosts = configuredHosts(this.state.settings);
         this.setState({ refreshing: true });
         try {
+            // 用一次真实请求判断，而不是只看 `glab auth status`：自建实例上后者经常认不出
+            // 已经登录的 host（配置写在别的条目下），会把可用状态误报成「未登录」。
             const reachable: string[] = [];
             const unauthenticated: string[] = [];
+            const checkFailures: Array<{ host: string; message: string; code?: GlabErrorCode }> = [];
+            let missingCli = false;
+            let disabled = false;
             for (const host of hosts) {
-                if (await this.gh.isAuthenticated(host)) reachable.push(host);
-                else unauthenticated.push(host);
+                const check = await this.checkHost(host);
+                if (check.status === "ok") reachable.push(host);
+                else if (check.status === "not-authenticated") {
+                    unauthenticated.push(host);
+                    checkFailures.push({ host, message: "not signed in", code: "not-authenticated" });
+                } else if (check.status === "not-installed") missingCli = true;
+                else if (check.status === "command-disabled") disabled = true;
+                else {
+                    // 网络 / 403 / 404：这个实例这次读不到，但别的实例还能用，要出现在页脚的告警里。
+                    checkFailures.push({ host, message: check.message, code: "failed" });
+                }
             }
             if (!reachable.length) {
                 this.setState({
                     refreshing: false,
-                    connection: unauthenticated.length ? { kind: "not-authenticated", hosts: unauthenticated } : { kind: "not-installed" },
+                    connection: missingCli
+                        ? { kind: "not-installed" }
+                        : disabled
+                            ? { kind: "command-disabled" }
+                            : unauthenticated.length
+                                ? { kind: "not-authenticated", hosts: unauthenticated }
+                                : { kind: "not-installed" },
                 });
                 return;
             }
@@ -149,7 +177,7 @@ export class WorkbenchStore {
             const snapshot: InboxSnapshot = {
                 items,
                 fetchedAt: Date.now(),
-                failures: failures.map((failure) => ({ host: failure.host, message: messageOf(failure.error), code: codeOf(failure.error) })),
+                failures: [...checkFailures, ...failures.map((failure) => ({ host: failure.host, message: messageOf(failure.error), code: codeOf(failure.error) }))],
             };
             const previous = this.state.snapshot;
             this.setState({ refreshing: false, connection: { kind: "ready", hosts }, snapshot });
@@ -191,6 +219,27 @@ export class WorkbenchStore {
     /** 活动栏等自身无法弹窗的界面用它请求打开设置。 */
     requestSettings(): void {
         this.setState({ settingsRequested: true });
+    }
+
+    /**
+     * 检查一个实例：能读到项目就算可用。
+     *
+     * 先 `verifyAccess`（真请求），失败再区分原因；`not-found` / 403 这类是 token 权限问题，
+     * 归到 `error` 里带上原文，不要把用户打发去重装 CLI。
+     */
+    async checkHost(host: string): Promise<HostCheck> {
+        const access = await this.gh.verifyAccess(host);
+        if (!access.error) return { status: "ok", projects: access.projects };
+        switch (access.error.code) {
+            case "not-authenticated":
+                return { status: "not-authenticated" };
+            case "not-installed":
+                return { status: "not-installed" };
+            case "command-disabled":
+                return { status: "command-disabled" };
+            default:
+                return { status: "error", message: access.error.message };
+        }
     }
 
     /** 打开 / 关闭合并请求预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */

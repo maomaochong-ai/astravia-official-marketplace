@@ -1,22 +1,20 @@
+import { Button } from "@astravia-org/ui";
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { label as itemLabel } from "../../../domain/handoff-prompts";
 import type { InboxItem } from "../../../domain/inbox";
-import type { RemoteTarget } from "../../../domain/instance";
+import { type RemoteTarget, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
-import { projectKey } from "../../../domain/instance";
-import { planWrite, runWrite, type WriteAction } from "../../../domain/write-actions";
+import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
-import { DetailSkeleton, InboxSkeleton } from "../../../shared/components/column-skeletons";
+import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
-import { InboxList } from "./inbox-list";
 import { ConnectPanel } from "./connect-panel";
+import { InboxList } from "./inbox-list";
+import { IssuesPanel } from "./issues-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
-import { IssuesPanel } from "./issues-panel";
-import { MergeRequestDetailPane, type PendingWrite } from "./merge-request-detail-pane";
 import { SettingsDialog } from "./settings-dialog";
 import { WriteConfirmDialog } from "./write-confirm-dialog";
 
@@ -24,12 +22,16 @@ type TabId = "inbox" | "project" | "issues" | "pipelines" | "files";
 
 /** Cached data younger than this is used without hitting the network again. */
 const FRESH_ON_OPEN_MS = 60_000;
+const PER_PAGE = 25;
+
+const TABS: readonly TabId[] = ["inbox", "project", "issues", "pipelines", "files"];
 
 /**
- * The workbench page: an inbox of everything waiting on the user, and one project's merge requests.
+ * The GitLab page.
  *
- * Two panes, list on the left and detail on the right. The page never blocks on a request it does
- * not need: the inbox comes from the store, the project list and the detail load on demand.
+ * One column, the way the rest of the app reads: title, a one-line description, pill tabs, then the
+ * list. No permanent second pane — a detail that is not open should not reserve space, and a merge
+ * request opens in the full-size overlay where a diff actually fits.
  */
 export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const { t, locale } = useTranslation();
@@ -43,10 +45,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [hasMore, setHasMore] = useState(false);
     const [listLoading, setListLoading] = useState(false);
     const [listError, setListError] = useState<unknown>(null);
-    const [activeMr, setActiveMr] = useState<MergeRequestRow | null>(null);
     const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const openSettings = () => setSettingsOpen(true);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -80,57 +80,36 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setSettingsOpen(true);
     }, [state.settingsRequested, deps.store]);
 
-    const loadProject = useCallback(async (page = 1) => {
-        if (!project) return;
-        setListLoading(true);
-        setListError(null);
-        try {
-            const result = await listMergeRequests(deps.client, project.host, project.path, { state: stateFilter, perPage: 25, page });
-            // Page 2 appends; a refresh always replaces, so the list never shows the same row twice.
-            setList((previous) => (page === 1 ? result.items : [...previous, ...result.items]));
-            setListTotal(result.total);
-            setHasMore(result.hasMore);
-        } catch (error) {
-            setListError(error);
-        } finally {
-            setListLoading(false);
-        }
-    }, [deps.client, project, stateFilter]);
+    const loadProject = useCallback(
+        async (page = 1) => {
+            if (!project) return;
+            setListLoading(true);
+            setListError(null);
+            try {
+                const result = await listMergeRequests(deps.client, project.host, project.path, { state: stateFilter, perPage: PER_PAGE, page });
+                setList((previous) => (page === 1 ? result.items : [...previous, ...result.items]));
+                setListTotal(result.total);
+                setHasMore(result.hasMore);
+            } catch (error) {
+                setListError(error);
+            } finally {
+                setListLoading(false);
+            }
+        },
+        [deps.client, project, stateFilter],
+    );
 
     useEffect(() => {
         void loadProject(1);
     }, [loadProject]);
 
-    // Follow refreshed data for the open item.
     useEffect(() => {
         if (!state.snapshot || !selected) return;
         const fresh = state.snapshot.items.find((item) => item.key === selected.key);
         if (fresh && fresh !== selected) setSelected(fresh);
     }, [state.snapshot, selected]);
 
-    const confirmWrite = async (action: WriteAction) => {
-        if (!project) return;
-        const iid = activeMr?.iid ?? selected?.iid ?? undefined;
-        try {
-            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid }), { host: project.host, project: project.path });
-            deps.notify(t("write.done"));
-            setPendingWrite(null);
-            await loadProject(1);
-            await deps.store.refresh();
-        } catch (error) {
-            deps.notify(t("write.failed"), error);
-        }
-    };
-
-    const openItem = (item: InboxItem) => {
-        setSelected(item);
-        setProject({ host: item.host, path: item.project });
-        setTab("project");
-        setActiveMr(null);
-    };
-
-    // The host owns the page header: put the actions there, the way the rest of the app does,
-    // instead of drawing a second toolbar inside the page.
+    // The host owns the page header: actions belong there, not in a second toolbar.
     useEffect(() => {
         deps.setHeader({
             right: (
@@ -163,12 +142,34 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     });
     useEffect(() => () => deps.setHeader(null), [deps]);
 
+    const confirmWrite = async (action: WriteAction) => {
+        if (!project) return;
+        const iid = selected?.iid ?? undefined;
+        try {
+            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid }), { host: project.host, project: project.path });
+            deps.notify(t("write.done"));
+            setPendingWrite(null);
+            await loadProject(1);
+            await deps.store.refresh();
+        } catch (error) {
+            deps.notify(t("write.failed"), error);
+        }
+    };
+
+    const openItem = (item: InboxItem) => {
+        setSelected(item);
+        setProject({ host: item.host, path: item.project });
+        setTab("project");
+        // 详情在浮层里读：面板不挤成两栏，用户也不会失去列表位置。
+        if (item.iid !== null) deps.store.openPreview({ host: item.host, project: item.project, iid: item.iid });
+    };
+
     const attention = state.snapshot?.items ?? [];
     const failures = state.snapshot?.failures ?? [];
     const needsSetup = state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "command-disabled";
-    const listKey = project ? projectKey(project.host, project.path) : null;
+    const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
 
-    const body = useMemo(() => {
+    const content = useMemo(() => {
         if (needsSetup) {
             const kind = state.connection.kind;
             return (
@@ -177,8 +178,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     host={state.settings.instances[0]}
                     message={kind === "error" ? state.connection.message : undefined}
                     deps={deps}
-                    onOpenSettings={openSettings}
-                    onRetry={() => void deps.store.refresh()}
+                    onOpenSettings={() => setSettingsOpen(true)}
+                    onRetry={() => {
+                        // 用户刚让 AI 装好 glab：先丢掉「找不到可执行文件」的缓存，否则重试也没用。
+                        deps.client.forgetExecutable();
+                        void deps.store.refresh();
+                    }}
                 />
             );
         }
@@ -186,7 +191,14 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             if (!state.loaded) return <InboxSkeleton />;
             if (!attention.length) {
                 return (
-                    <EmptyState title={t("inbox.empty.title")} action={<button type="button" onClick={() => void deps.store.refresh()} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
+                    <EmptyState
+                        title={t("inbox.empty.title")}
+                        actions={
+                            <Button variant="secondary" size="sm" onClick={() => void deps.store.refresh()}>
+                                {t("view.refresh")}
+                            </Button>
+                        }
+                    >
                         {t("inbox.empty.body")}
                     </EmptyState>
                 );
@@ -208,76 +220,81 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             );
         }
         if (!project) {
-            return <EmptyState title={t("project.pick.title")}>{t("project.pick.body")}</EmptyState>;
+            return (
+                <EmptyState title={t("project.pick.title")} actions={<Button variant="secondary" size="sm" onClick={() => setTab("inbox")}>{t("tab.inbox")}</Button>}>
+                    {t("project.pick.body")}
+                </EmptyState>
+            );
         }
+        if (tab === "issues") return <IssuesPanel deps={deps} host={project.host} project={project.path} />;
+        if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
+        if (tab === "files") return <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />;
         if (listError) {
             return (
-                <EmptyState title={t("project.loadFailed.title")} action={<button type="button" onClick={() => void loadProject(1)} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
+                <EmptyState title={t("project.loadFailed.title")} actions={<Button variant="secondary" size="sm" onClick={() => void loadProject(1)}>{t("view.refresh")}</Button>}>
                     {listError instanceof Error ? listError.message : String(listError)}
                 </EmptyState>
             );
         }
-        if (listLoading && !list.length) return <EmptyState title={t("project.loading")} />;
+        if (listLoading && !list.length) return <InboxSkeleton rows={4} />;
         if (!list.length) return <EmptyState title={t("project.empty.title")}>{t("project.empty.body")}</EmptyState>;
         return (
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                <li className="flex items-center gap-1 px-2.5 pb-1">
-                    <div role="group" aria-label={t("project.stateFilter")} className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
-                        {(["opened", "merged", "closed"] as const).map((state) => (
+            <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-1">
+                    <div role="group" aria-label={t("project.stateFilter")} className="flex items-center gap-0.5 rounded-full bg-muted/50 p-0.5">
+                        {(["opened", "merged", "closed"] as const).map((value) => (
                             <button
-                                key={state}
+                                key={value}
                                 type="button"
-                                aria-pressed={stateFilter === state}
-                                onClick={() => setStateFilter(state)}
-                                className={`h-6 rounded-md px-2 text-[11px] ${
-                                    stateFilter === state ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                                aria-pressed={stateFilter === value}
+                                onClick={() => setStateFilter(value)}
+                                className={`h-6 rounded-full px-2.5 text-[11px] transition-colors ${
+                                    stateFilter === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
                                 }`}
                             >
-                                {t(`mr.state.${state}`)}
+                                {t(`mr.state.${value}`)}
                             </button>
                         ))}
                     </div>
                     {listTotal !== null ? <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{listTotal}</span> : null}
-                </li>
-                {list.map((mr) => (
-                    <li key={mr.iid}>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setActiveMr(mr);
-                                deps.store.openPreview({ host: project.host, project: project.path, iid: mr.iid });
-                            }}
-                            aria-current={activeMr?.iid === mr.iid ? "true" : undefined}
-                            className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left ${activeMr?.iid === mr.iid ? "bg-accent" : "hover:bg-accent/50"}`}
-                        >
-                            <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[13px] font-medium text-foreground">{mr.title}</span>
-                                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                                    !{mr.iid} · {mr.source_branch}
-                                    {mr.updated_at ? ` · ${relativeTime(mr.updated_at, locale)}` : ""}
+                </div>
+                <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                    {list.map((mr) => (
+                        <li key={mr.iid}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSelected(null);
+                                    deps.store.openPreview({ host: project.host, project: project.path, iid: mr.iid });
+                                }}
+                                className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-accent/45"
+                            >
+                                <span aria-hidden="true" className="mt-0.5 icon-[solar--git-pull-request-linear] size-4 shrink-0 text-muted-foreground/70" />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-[13px] font-medium text-foreground">{mr.title}</span>
+                                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
+                                        <span className="tabular-nums">!{mr.iid}</span>
+                                        <span className="truncate">{mr.source_branch}</span>
+                                        {mr.updated_at ? <span className="shrink-0">· {relativeTime(mr.updated_at, locale)}</span> : null}
+                                    </span>
                                 </span>
-                            </span>
-                        </button>
-                    </li>
-                ))}
+                                {mr.author?.username ? <span className="mt-0.5 shrink-0 text-[11px] text-muted-foreground">@{mr.author.username}</span> : null}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
                 {hasMore ? (
-                    <li className="px-3 pt-1">
-                        <button
-                            type="button"
-                            onClick={() => void loadProject(Math.floor(list.length / 25) + 1)}
-                            disabled={listLoading}
-                            className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent disabled:opacity-50"
-                        >
-                            {t("project.loadMore")}
-                        </button>
-                    </li>
+                    <Button variant="secondary" size="sm" className="self-start" onClick={() => void loadProject(Math.floor(list.length / PER_PAGE) + 1)} disabled={listLoading}>
+                        {t("project.loadMore")}
+                    </Button>
                 ) : null}
-            </ul>
+            </div>
         );
     }, [
         needsSetup,
         state.connection,
         state.loaded,
+        state.snapshot,
         tab,
         attention,
         selected,
@@ -288,79 +305,47 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         listTotal,
         hasMore,
         stateFilter,
-        activeMr,
         t,
         locale,
-        deps.store,
         deps,
         loadProject,
-        openSettings,
     ]);
 
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-            <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-4">
+            <div className="mx-auto w-full max-w-3xl shrink-0 px-6 pt-7">
                 <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="m-0 text-[15px] font-semibold">{t("view.title")}</h1>
-                    {listKey ? <span className="truncate text-[11px] text-muted-foreground">{listKey.split(":")[1]}</span> : null}
+                    <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
+                    {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
                     <span className="flex-1" />
-                    {failures.length ? <span className="truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
+                    {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
                 </div>
                 <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
             </div>
 
-            <div role="tablist" aria-label={t("view.title")} className="mx-auto mt-2 flex w-full max-w-5xl shrink-0 items-center gap-0.5 border-b border-border/30 px-6">
-                {(["inbox", "project", "issues", "pipelines", "files"] as const).map((id) => (
-                    <button
+            <div role="tablist" aria-label={t("view.title")} className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap gap-1 px-6 pt-3 pb-2">
+                {TABS.map((id) => (
+                    <Button
                         key={id}
                         type="button"
                         role="tab"
                         aria-selected={tab === id}
+                        variant={tab === id ? "secondary" : "ghost"}
+                        size="sm"
                         disabled={id !== "inbox" && !project}
+                        className="gap-1.5 rounded-full"
                         onClick={() => setTab(id)}
-                        className={`-mb-px h-7 rounded-t-md border-b-2 px-2.5 text-[12px] font-medium transition-colors disabled:opacity-40 ${
-                            tab === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-                        }`}
                     >
                         {t(`tab.${id}`)}
-                        {id === "inbox" && attention.length ? <span className="ml-1 tabular-nums opacity-70">{attention.length}</span> : null}
-
-                    </button>
+                        {id === "inbox" && attention.length ? (
+                            <span className="rounded-full bg-background/60 px-1.5 text-[11px] leading-4 tabular-nums text-muted-foreground">{attention.length}</span>
+                        ) : null}
+                    </Button>
                 ))}
             </div>
 
-            <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 px-6">
-                <div className="flex min-h-0 w-full max-w-sm min-w-0 flex-col overflow-y-auto pt-1 pb-8">{body}</div>
-                <div className="min-h-0 min-w-0 flex-1 border-l border-border/25 bg-muted/10">
-                    {tab === "project" && activeMr && project ? (
-                        <MergeRequestDetailPane
-                            deps={deps}
-                            host={project.host}
-                            project={project.path}
-                            mr={activeMr}
-                            onWrite={(pending) => setPendingWrite(pending)}
-                            onClose={() => setActiveMr(null)}
-                        />
-                    ) : tab === "issues" && project ? (
-                <div className="h-full overflow-y-auto">
-                    <IssuesPanel deps={deps} host={project.host} project={project.path} />
-                </div>
-            ) : tab === "pipelines" && project ? (
-                <div className="h-full overflow-y-auto">
-                    <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />
-                </div>
-            ) : tab === "files" && project ? (
-                <div className="h-full overflow-y-auto">
-                    <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />
-                </div>
-            ) : selected ? (
-                        <div className="p-4 text-[12px] text-muted-foreground">
-                            {t("view.selectedHint", { item: itemLabel({ host: selected.host, path: selected.project }, { iid: selected.iid ?? 0 } ) })}
-                        </div>
-                    ) : (
-                        <DetailSkeleton />
-                    )}
-                </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto w-full max-w-3xl px-4 pb-10">{content}</div>
             </div>
 
             {settingsOpen ? (
@@ -369,18 +354,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     onClose={() => setSettingsOpen(false)}
                     onSave={(next) => deps.store.saveSettings(next)}
                     onCheck={async (host) => {
-                        const signedIn = await deps.client.isAuthenticated(host).catch(() => false);
-                        if (!signedIn) return { ok: false, detail: t("settings.checkNotLoggedIn") };
-                        const access = await deps.client.verifyAccess(host);
-                        if (access.error) return { ok: false, detail: access.error.message };
-                        return { ok: true, detail: t("settings.checkProjects", { count: access.projects }) };
+                        deps.client.forgetExecutable();
+                        return deps.store.checkHost(host);
                     }}
+                    deps={deps}
                 />
             ) : null}
             {pendingWrite && project ? (
                 <WriteConfirmDialog
-                    action={pendingWrite.kind === "comment" ? { kind: "comment", body: "" } : pendingWrite}
-                    request={{ host: project.host, project: project.path, iid: activeMr?.iid ?? selected?.iid ?? undefined }}
+                    action={pendingWrite}
+                    request={{ host: project.host, project: project.path, iid: selected?.iid ?? undefined }}
                     onCancel={() => setPendingWrite(null)}
                     onConfirm={confirmWrite}
                 />
@@ -388,3 +371,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         </div>
     );
 }
+
+/** Which write the user is about to confirm; the dialog renders the exact request. */
+type PendingWrite =
+    | { kind: "comment"; body: string }
+    | { kind: "approve" }
+    | { kind: "unapprove" }
+    | { kind: "merge" }
+    | { kind: "close" }
+    | { kind: "reopen" }
+    | { kind: "retry-pipeline"; pipelineId: number }
+    | { kind: "cancel-pipeline"; pipelineId: number }
+    | { kind: "retry-job"; jobId: number }
+    | { kind: "cancel-job"; jobId: number };

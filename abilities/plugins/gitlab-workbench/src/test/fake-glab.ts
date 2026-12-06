@@ -26,6 +26,8 @@ export interface FakeProject {
     details?: Record<number, Json>;
     /** `/issues` 的条目，按 `state` / `scope` 过滤。 */
     issues?: Json[];
+    /** `/pipelines` 列表（项目级）。 */
+    pipelineList?: Json[];
     /** `/merge_requests/:iid/pipelines`。 */
     pipelines?: Record<number, Json[]>;
     /** `/pipelines/:id/jobs`。 */
@@ -235,6 +237,9 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 if (segments[4] === "pipelines") return ok(project.pipelines?.[iid] ?? []);
                 const detail = project.details?.[iid] ?? base;
                 return detail ? ok(detail) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
+            }
+            if (segments[2] === "pipelines" && segments[3] === undefined) {
+                return ok(paginate(project.pipelineList ?? [], args));
             }
             if (segments[2] === "pipelines" && segments[3] !== undefined) {
                 const id = Number(segments[3]);

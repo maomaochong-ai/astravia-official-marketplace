@@ -244,6 +244,7 @@ export async function fetchJobTrace(client: GlabClient, host: string, path: stri
 export interface ProjectFacts {
     id: number;
     name: string;
+    description?: string | null;
     path_with_namespace: string;
     web_url: string;
     default_branch?: string | null;

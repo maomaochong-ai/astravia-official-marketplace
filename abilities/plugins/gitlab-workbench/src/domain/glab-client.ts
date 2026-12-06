@@ -52,6 +52,23 @@ function classify(stderr: string): GlabErrorCode | null {
     return null;
 }
 
+/** 常见安装位置：装完 glab 后应用进程的 PATH 往往还没更新，只能自己找。 */
+const WINDOWS_CANDIDATES = [
+    "glab",
+    String.raw`C:\Program Files\GitLab CLI\bin\glab.exe`,
+    String.raw`C:\Program Files\glab\glab.exe`,
+];
+
+/**
+ * 解析 `glab` 可执行文件。
+ *
+ * 用户在对话里让 AI 装好 glab 之后，Astravia 进程的 PATH 是启动时的快照，看不到新装的路径，
+ * 于是 `glab` 仍然 ENOENT——面板一直说「没有安装」。这里先试 PATH 上的名字，再用 `where` /
+ * `which` 问系统，最后看几个常见安装位置。解析结果缓存；重试时清缓存重新解析。
+ */
+/** 解析结果按 runner 身份缓存：测试与运行期各自独立，不会互相污染。 */
+const RESOLVE_CACHE = new WeakMap<object, string | null>();
+
 export interface ApiOptions {
     /** 实例主机名；缺省用客户端默认实例。 */
     host?: string;
@@ -76,9 +93,67 @@ export class GlabClient {
         private readonly defaultHost: string = DEFAULT_HOST,
     ) {}
 
+    /** 已经解析出的 glab 可执行文件；`null` 表示上次解析失败。 */
+    private executable: { file: string } | null = null;
+    private executableResolved = false;
+
+    /** 强制重新解析（用户刚装好 glab 时调用）。 */
+    forgetExecutable(): void {
+        this.executable = null;
+        this.executableResolved = false;
+        RESOLVE_CACHE.delete(this.run as unknown as object);
+    }
+
     /** Whether the previous `git` call in `cwd` got as far as starting the process. */
     didGitStart(cwd: string): boolean {
         return this.gitStarted.get(cwd) !== false;
+    }
+
+    /**
+     * 找到能跑的 glab：PATH 名字 → 系统查找（where / which）→ 常见安装目录。
+     *
+     * 只有找到可执行文件才返回；都失败时返回 null，调用方按「未安装」处理。
+     */
+    async locate(): Promise<string | null> {
+        if (this.executableResolved) return this.executable?.file ?? null;
+        this.executableResolved = true;
+        const cached = RESOLVE_CACHE.get(this.run as unknown as object);
+        if (cached !== undefined) {
+            this.executable = cached ? { file: cached } : null;
+            return cached;
+        }
+        const works = async (file: string): Promise<boolean> => {
+            try {
+                return (await this.run(file, ["--version"], { timeoutMs: 8_000 })).exitCode === 0;
+            } catch {
+                return false;
+            }
+        };
+
+        const candidates: string[] = [];
+        if (await works("glab")) candidates.push("glab");
+        if (!candidates.length) {
+            const finder = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent) ? "where" : "which";
+            try {
+                const found = await this.run(finder, ["glab"], { timeoutMs: 8_000 });
+                if (found.exitCode === 0) {
+                    for (const line of found.stdout.split(/\r?\n/)) {
+                        const file = line.trim();
+                        if (file && !candidates.includes(file) && (await works(file))) candidates.push(file);
+                    }
+                }
+            } catch {
+                // `where` / `which` 不可用或未声明：继续用候选目录。
+            }
+        }
+        for (const file of WINDOWS_CANDIDATES.slice(1)) {
+            if (candidates.length) break;
+            if (await works(file)) candidates.push(file);
+        }
+        const file = candidates[0] ?? null;
+        RESOLVE_CACHE.set(this.run as unknown as object, file);
+        this.executable = file ? { file } : null;
+        return file;
     }
 
     /** `glab api <path>`（或 `glab api graphql`），返回解析后的 JSON。 */
@@ -174,7 +249,7 @@ export class GlabClient {
     async isAuthenticated(host?: string): Promise<boolean> {
         const args = ["auth", "status", "--hostname", normalizeHost(host ?? this.defaultHost) ?? DEFAULT_HOST];
         try {
-            const result = await this.run("glab", args, { timeoutMs: 20_000 });
+            const result = await this.run((await this.locate()) ?? "glab", args, { timeoutMs: 20_000 });
             return result.exitCode === 0;
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
@@ -254,12 +329,16 @@ export class GlabClient {
     }
 
     private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS): Promise<string> {
+        const file = (await this.locate()) ?? "glab";
         let result: Awaited<ReturnType<CommandRunner>>;
         try {
-            result = await this.run("glab", args, { timeoutMs });
+            result = await this.run(file, args, { timeoutMs });
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
-            if (isMissingBinary(error)) throw new GlabError("not-installed", "GitLab CLI (glab) is not installed");
+            if (isMissingBinary(error)) {
+                this.forgetExecutable();
+                throw new GlabError("not-installed", "GitLab CLI (glab) is not installed");
+            }
             throw error;
         }
         if (result.exitCode === 0) return result.stdout;

@@ -19,13 +19,17 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 
 ## Getting connected
 
+### After installing, retry works
+
+Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself: `glab` on `PATH`, then `where` / `which`, then the known install locations (`%LOCALAPPDATA%\Microsoft\WinGet\Links`, `C:\Program Files\GitLab CLI\bin`, …). The answer is cached per runner and dropped by **Retry**, which is why the panel comes to life right after a retry instead of asking for an app restart.
+
 The plugin never asks for a token of its own and never installs system software silently. What it does instead, when `glab` is missing or signed out, is hand the job to the AI in the current conversation:
 
 - **Let the AI install it** puts a prompt in the input with the platform's install command, the `glab auth login --hostname <host>` step, a token fallback for instances where the OAuth callback cannot complete (VPN, internal DNS, issuer mismatch), and the verification commands. The user reviews and sends it.
 - **Copy the command** puts just the command on the clipboard, for people who prefer their own terminal.
 - **Retry** re-probes login and reloads the inbox, so the panel fills in without a restart.
 
-In **Settings → Instances**, clicking a host runs the real check: is there a session, and does `projects?membership=true` come back with a count. Three failures are separated — no session, expired/invalid token, network unreachable — because each needs a different next step.
+In **Settings → Instances**, clicking a host runs a real `projects?membership=true` request and reports the count. That is deliberate: `glab auth status --hostname` fails on self-hosted instances whose credentials glab stores under another entry, and reporting those as "not signed in" sent people looking for a login they already had. When the check does fail, the dialog offers the fix — *Let the AI install it* or *Let the AI sign in* — instead of leaving a red dot to interpret.
 
 ## Instances
 

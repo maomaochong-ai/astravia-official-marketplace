@@ -1,25 +1,31 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useState } from "react";
-import type { WorkbenchSettings } from "../../../domain/settings";
-import { configuredHosts, parseList, parsePathList } from "../../../domain/settings";
+import { installAndLoginPrompt, loginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
+import { configuredHosts, parseList, parsePathList, type WorkbenchSettings } from "../../../domain/settings";
+import type { HostCheck } from "../../../domain/workbench-store";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
+import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 /**
  * Instances, scopes and polling.
  *
- * Instances are plain host names: `gitlab.com` or a self-hosted host, one per line. Nothing here
- * stores a credential — `glab` owns the login, and this page only says which hosts to ask.
+ * Checking a host runs a real request, so "signed in" means the token actually works — a plain
+ * `glab auth status` misses instances whose entry glab stores under another name. When a host is
+ * not usable the panel offers the one action that fixes it (install or sign in through the AI)
+ * instead of leaving a red dot to interpret.
  */
 export function SettingsDialog({
     settings,
+    deps,
     onClose,
     onSave,
     onCheck,
 }: {
     settings: WorkbenchSettings;
+    deps: WorkbenchDeps;
     onClose: () => void;
     onSave: (next: WorkbenchSettings) => Promise<void>;
-    onCheck: (host: string) => Promise<{ ok: boolean; detail: string }>;
+    onCheck: (host: string) => Promise<HostCheck>;
 }) {
     const { t } = useTranslation();
     const [instances, setInstances] = useState(settings.instances.join("\n"));
@@ -28,7 +34,11 @@ export function SettingsDialog({
     const [poll, setPoll] = useState(String(settings.pollMinutes));
     const [notify, setNotify] = useState(settings.notifyNew);
     const [saving, setSaving] = useState(false);
-    const [checks, setChecks] = useState<Record<string, { ok: boolean; detail: string; pending?: boolean }>>({});
+    const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
+
+    const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
+    const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
+    const stuck = Object.entries(checks).find(([, check]) => check !== "pending" && check.status !== "ok");
 
     const save = async () => {
         setSaving(true);
@@ -47,7 +57,30 @@ export function SettingsDialog({
         }
     };
 
-    const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
+    const check = (host: string) => {
+        setChecks((previous) => ({ ...previous, [host]: "pending" }));
+        void onCheck(host)
+            .then((result) => setChecks((previous) => ({ ...previous, [host]: result })))
+            .catch((error: unknown) =>
+                setChecks((previous) => ({ ...previous, [host]: { status: "error", message: error instanceof Error ? error.message : String(error) } })),
+            );
+    };
+
+    const detailOf = (host: string, status: HostCheck | "pending"): string => {
+        if (status === "pending") return t("settings.checking");
+        switch (status.status) {
+            case "ok":
+                return t("settings.checkProjects", { count: status.projects });
+            case "not-authenticated":
+                return t("settings.checkNotLoggedIn");
+            case "not-installed":
+                return t("settings.checkNotInstalled");
+            case "command-disabled":
+                return t("connect.command-disabled.title");
+            default:
+                return status.message;
+        }
+    };
 
     return (
         <PluginDialog
@@ -73,7 +106,7 @@ export function SettingsDialog({
                 <label className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-foreground">{t("settings.instances")}</span>
                     <span className="text-[11px] text-muted-foreground">{t("settings.instancesHint")}</span>
-                    <span className="text-[11px] text-muted-foreground">{t("settings.instancesNormalized", { hosts: configuredHosts({ ...settings, instances: parsePathList(instances) }).join("、") })}</span>
+                    <span className="text-[11px] text-muted-foreground">{t("settings.instancesNormalized", { hosts: hosts.join("、") })}</span>
                     <textarea
                         value={instances}
                         onChange={(event) => setInstances(event.target.value)}
@@ -83,38 +116,54 @@ export function SettingsDialog({
                     />
                 </label>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {hosts.map((host) => (
+                <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {hosts.map((host) => {
+                            const check_ = checks[host];
+                            const tone =
+                                check_ === undefined
+                                    ? "bg-muted-foreground/40"
+                                    : check_ === "pending"
+                                        ? "animate-pulse bg-sky-500"
+                                        : check_.status === "ok"
+                                            ? "bg-emerald-500"
+                                            : "bg-red-500";
+                            return (
+                                <button
+                                    key={host}
+                                    type="button"
+                                    onClick={() => check(host)}
+                                    className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:bg-accent"
+                                >
+                                    <span aria-hidden="true" className={`size-1.5 rounded-full ${tone}`} />
+                                    {host}
+                                </button>
+                            );
+                        })}
+                        <span className="text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
+                    </div>
+                    {Object.entries(checks).map(([host, status]) => {
+                        const ok = status !== "pending" && status.status === "ok";
+                        return (
+                            <span key={host} className={`text-[11px] ${status === "pending" ? "text-muted-foreground" : ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                                {host}: {detailOf(host, status)}
+                            </span>
+                        );
+                    })}
+                    {/* 检查失败时给出下一步，而不是只留一个红点。 */}
+                    {stuck ? (
                         <button
-                            key={host}
                             type="button"
                             onClick={() => {
-                                    // 点下去立刻给反馈：慢检查（auth status + 一次 API）期间不能像没反应。
-                                    setChecks((previous) => ({ ...previous, [host]: { ok: false, detail: t("settings.checking"), pending: true } }));
-                                    void onCheck(host)
-                                        .then((result) => setChecks((previous) => ({ ...previous, [host]: result })))
-                                        .catch((error: unknown) =>
-                                            setChecks((previous) => ({
-                                                ...previous,
-                                                [host]: { ok: false, detail: error instanceof Error ? error.message : String(error) },
-                                            })),
-                                        );
-                                }}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                                const missingCli = stuck[1] !== "pending" && stuck[1].status === "not-installed";
+                                deps.insertPrompt(missingCli ? installAndLoginPrompt({ host: stuck[0] }, platform) : loginPrompt({ host: stuck[0] }));
+                                deps.notify(t("connect.handedOff"));
+                            }}
+                            className="self-start rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
                         >
-                            <span
-                                aria-hidden="true"
-                                className={`size-1.5 rounded-full ${checks[host] === undefined ? "bg-muted-foreground/40" : checks[host]!.pending ? "animate-pulse bg-sky-500" : checks[host]!.ok ? "bg-emerald-500" : "bg-red-500"}`}
-                            />
-                            {host}
+                            {stuck[1] !== "pending" && stuck[1].status === "not-installed" ? t("connect.askAiInstall") : t("connect.askAiLogin")}
                         </button>
-                    ))}
-                    <span className="text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
-                    {Object.entries(checks).map(([host, check]) => (
-                        <span key={host} className={`text-[11px] ${check.pending ? "text-muted-foreground" : check.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-                            {host}: {check.detail}
-                        </span>
-                    ))}
+                    ) : null}
                 </div>
 
                 <label className="flex flex-col gap-1">
