@@ -10,6 +10,8 @@ import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { SectionHeading } from "../../../shared/components/section-heading";
+import { publicHost, webBase } from "../../../domain/web-links";
+import { ProjectPicker } from "../../workbench/components/project-picker";
 import { ProjectStatsCard } from "./project-stats-card";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { StatusPill } from "../../../shared/components/status-pill";
@@ -225,10 +227,21 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
         <div className="flex h-full min-h-0 flex-col">
             <header className="flex items-center gap-1 px-3 pt-3 pb-2">
                 <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={target.path}>
-                    {target.path}
+                <span className="min-w-0 flex-1">
+                    <ProjectPicker
+                        deps={deps}
+                        project={target}
+                        hosts={[target.host, ...deps.store.getSettings().instances]}
+                        onPick={(next) => {
+                            // 换仓库＝换这个活动面板盯着的项目：记进最近项目并让探测结果指向它。
+                            void deps.store.saveSettings({
+                                ...deps.store.getSettings(),
+                                recentProjects: [`${next.host}:${next.path}`, ...deps.store.getSettings().recentProjects.filter((key) => key !== `${next.host}:${next.path}`)].slice(0, 12),
+                            });
+                            deps.openProject(next);
+                        }}
+                    />
                 </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">{target.host}</span>
                 <button
                     type="button"
                     onClick={() => void load()}
@@ -279,6 +292,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
 
                 <ProjectStatsCard
                     project={overview?.project ?? null}
+                    baseUrl={`${webBase(publicHost(target.host, deps.store.getSettings().instances))}/${target.path}`}
                     openMergeRequests={overview?.openMergeRequests ?? null}
                     assignedToMe={overview?.assignedToMe ?? null}
                     openIssues={overview?.openIssues ?? null}
@@ -299,25 +313,28 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </div>
                 ) : null}
 
-                <SectionHeading
-                    title={t("project.openMergeRequests")}
-                    count={overview?.openMergeRequests ?? undefined}
-                    action={overview?.pipeline ? <StatusPill tone={pipelineTone(overview.pipeline.status)} label={t(`pipeline.status.${overview.pipeline.status}`)} /> : undefined}
-                />
+                {/* 没有打开的合并请求时整块不渲染：一句「没有」占掉半屏没有信息量。 */}
                 {overview?.items.length ? (
-                    <div className="flex flex-col gap-0.5">
-                        {overview.items.map((mr) => (
-                            <MrRow
-                                key={mr.iid}
-                                mr={mr}
-                                hideProject
-                                onOpen={(row) => deps.store.openPreview({ host: target.host, project: target.path, iid: row.iid })}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <p className="m-0 px-2 py-1 text-[12px] text-muted-foreground">{loading ? t("project.loading") : t("project.noOpenMergeRequests")}</p>
-                )}
+                    <>
+                        <SectionHeading
+                            title={t("project.openMergeRequests")}
+                            count={overview.openMergeRequests ?? undefined}
+                            action={overview.pipeline ? <StatusPill tone={pipelineTone(overview.pipeline.status)} label={t(`pipeline.status.${overview.pipeline.status}`)} /> : undefined}
+                        />
+                        <div className="flex flex-col gap-0.5">
+                            {overview.items.map((mr) => (
+                                <MrRow
+                                    key={mr.iid}
+                                    mr={mr}
+                                    hideProject
+                                    onOpen={(row) => deps.store.openPreview({ host: target.host, project: target.path, iid: row.iid })}
+                                />
+                            ))}
+                        </div>
+                    </>
+                ) : loading && !overview ? (
+                    <p className="m-0 px-2 py-1 text-[12px] text-muted-foreground">{t("project.loading")}</p>
+                ) : null}
             </div>
         </div>
     );

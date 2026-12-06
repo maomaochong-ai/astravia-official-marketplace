@@ -1,5 +1,6 @@
 import type { GlabClient } from "./glab-client";
 import { headerNumber } from "./glab-client";
+import { rewriteWebUrl } from "./web-links";
 
 /** Commits of a ref. */
 export interface CommitRow {
@@ -32,7 +33,7 @@ export async function listCommits(
               message: typeof entry.message === "string" ? entry.message : undefined,
               authorName: typeof entry.author_name === "string" ? entry.author_name : undefined,
               authoredAt: typeof entry.authored_date === "string" ? entry.authored_date : typeof entry.created_at === "string" ? entry.created_at : undefined,
-              webUrl: typeof entry.web_url === "string" ? entry.web_url : undefined,
+              webUrl: rewriteWebUrl(typeof entry.web_url === "string" ? entry.web_url : undefined, host),
           }))
         : [];
     const next = headerNumber(headers, "x-next-page");
@@ -52,8 +53,14 @@ export interface CommitDetail {
 }
 
 export async function fetchCommit(client: GlabClient, host: string, path: string, sha: string): Promise<CommitDetail> {
-    const raw = await client.api<Record<string, unknown>>(`projects/${await client.projectRef(host, path)}/repository/commits/${sha}`, { host });
-    const files = Array.isArray(raw.files) ? (raw.files as Array<Record<string, unknown>>) : [];
+    const ref = await client.projectRef(host, path);
+    // 提交自身不带 diff：`/repository/commits/:sha` 只回 message 与 stats，文件要另取 `/diff`
+    // （实测这个实例上 `files` 恒为空，界面上就成了「点开什么都没变」）。
+    const [raw, diff] = await Promise.all([
+        client.api<Record<string, unknown>>(`projects/${ref}/repository/commits/${sha}`, { host }),
+        client.api<Array<Record<string, unknown>>>(`projects/${ref}/repository/commits/${sha}/diff`, { host, fields: { per_page: 100 } }).catch(() => []),
+    ]);
+    const files = Array.isArray(diff) ? diff : Array.isArray(raw.files) ? (raw.files as Array<Record<string, unknown>>) : [];
     const parents = Array.isArray(raw.parent_ids) ? (raw.parent_ids as string[]) : [];
     return {
         id: String(raw.id ?? sha),
@@ -81,6 +88,12 @@ export interface MemberRow {
     avatarUrl?: string | null;
     accessLevel?: number;
     state?: string;
+    email?: string;
+    createdAt?: string;
+    expiresAt?: string | null;
+    lastActivityOn?: string;
+    /** Profile page on the instance the user configured (not whatever the API reports). */
+    profileUrl: string;
 }
 
 /** Human name for GitLab access levels (30 = developer, 40 = maintainer, 50 = owner). */
@@ -115,13 +128,22 @@ export async function listMembers(
               id: Number(entry.id ?? 0),
               username: String(entry.username ?? ""),
               name: typeof entry.name === "string" ? entry.name : undefined,
-              avatarUrl: typeof entry.avatar_url === "string" ? entry.avatar_url : null,
+              avatarUrl: rewriteWebUrl(typeof entry.avatar_url === "string" ? entry.avatar_url : null, host) ?? null,
               accessLevel: typeof entry.access_level === "number" ? entry.access_level : undefined,
               state: typeof entry.state === "string" ? entry.state : undefined,
+              email: typeof entry.email === "string" ? entry.email : undefined,
+              createdAt: typeof entry.created_at === "string" ? entry.created_at : undefined,
+              expiresAt: typeof entry.expires_at === "string" ? entry.expires_at : null,
+              lastActivityOn: typeof entry.last_activity_on === "string" ? entry.last_activity_on : undefined,
+              profileUrl: rewriteWebUrl(typeof entry.web_url === "string" ? entry.web_url : null, host) ?? `${webBaseOf(host)}/${encodeURIComponent(String(entry.username ?? ""))}`,
           }))
         : [];
     const next = headerNumber(headers, "x-next-page");
     return { items, hasMore: next !== null && next > page, page };
+}
+
+function webBaseOf(host: string): string {
+    return `https://${host.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`;
 }
 
 export interface MilestoneRow {

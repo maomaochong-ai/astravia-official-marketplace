@@ -41,7 +41,7 @@ const project = {
 describe("project stats card", () => {
     it("shows six clickable numbers and opens the matching GitLab page", async () => {
         const onOpen = vi.fn();
-        render(<ProjectStatsCard project={project} openMergeRequests={12} assignedToMe={3} openIssues={7} onOpen={onOpen} locale="en" />);
+        render(<ProjectStatsCard project={project} baseUrl="https://gitlab.com/group/proj" openMergeRequests={12} assignedToMe={3} openIssues={7} onOpen={onOpen} locale="en" />);
 
         expect(screen.getByText("Offline-first editor")).toBeTruthy();
         expect(screen.getByText(/1\.3K/i)).toBeTruthy();
@@ -54,7 +54,7 @@ describe("project stats card", () => {
     });
 
     it("keeps a placeholder instead of a fake zero while a number is unknown", () => {
-        render(<ProjectStatsCard project={null} openMergeRequests={null} assignedToMe={null} openIssues={null} onOpen={vi.fn()} locale="en" />);
+        render(<ProjectStatsCard project={null} baseUrl="" openMergeRequests={null} assignedToMe={null} openIssues={null} onOpen={vi.fn()} locale="en" />);
         // 数字未知时统一是「→」，而不是伪装成 0。
         expect(screen.getAllByText("→").length).toBeGreaterThanOrEqual(4);
     });

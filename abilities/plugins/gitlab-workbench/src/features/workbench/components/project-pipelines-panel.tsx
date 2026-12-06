@@ -1,4 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { useCallback, useEffect, useState } from "react";
 import { type ProjectPipeline, listProjectPipelines } from "../../../domain/pipelinese";
 import { pipelineTone } from "../../../domain/gitlab-types";
@@ -123,7 +124,7 @@ export function ProjectPipelinesPanel({
                                     aria-label={t("common.openInGitlab")}
                                     onClick={(event) => {
                                         event.stopPropagation();
-                                        deps.openExternal(pipeline.web_url!);
+                                        deps.openExternal(rewriteWebUrl(pipeline.web_url, publicHost(host, deps.store.getSettings().instances))!);
                                     }}
                                     className="mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
                                 >

@@ -72,10 +72,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [loginHost, setLoginHost] = useState<string | null>(null);
     const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
+    /** 写操作的目标 iid：从 inbox 来的是 selected，从列表点开的是 openMr。 */
+    const [pendingIid, setPendingIid] = useState<number | null>(null);
     const [openMr, setOpenMr] = useState<MergeRequestRow | null>(null);
     const [openCommit, setOpenCommit] = useState<CommitRow | null>(null);
     const [openMember, setOpenMember] = useState<MemberRow | null>(null);
     const [openMilestone, setOpenMilestone] = useState<{ title: string; body: string; url?: string; due?: string | null } | null>(null);
+    const [openMilestoneId, setOpenMilestoneId] = useState<number | null>(null);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -147,10 +150,15 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     });
     useEffect(() => () => deps.setHeader(null), [deps]);
 
+    const requestWrite = (action: WriteAction, iid: number | null) => {
+        setPendingIid(iid);
+        setPendingWrite(action);
+    };
+
     const confirmWrite = async (action: WriteAction) => {
         if (!project) return;
         try {
-            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid: selected?.iid ?? undefined }), {
+            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid: pendingIid ?? undefined }), {
                 host: project.host,
                 project: project.path,
             });
@@ -247,11 +255,22 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (tab === "issues") return <IssuesPanel deps={deps} host={project.host} project={project.path} />;
         if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
         if (tab === "files") return <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />;
-        if (tab === "commits") return <CommitsPanel deps={deps} project={project} />;
-        if (tab === "members") return <MembersPanel deps={deps} project={project} />;
-        if (tab === "milestones") return <MilestonesPanel deps={deps} project={project} />;
+        if (tab === "commits") return <CommitsPanel deps={deps} project={project} onOpen={setOpenCommit} selectedId={openCommit?.id ?? null} />;
+        if (tab === "members") return <MembersPanel deps={deps} project={project} onOpen={setOpenMember} selectedId={openMember?.id ?? null} />;
+        if (tab === "milestones")
+            return (
+                <MilestonesPanel
+                    deps={deps}
+                    project={project}
+                    onOpen={(milestone) => {
+                        setOpenMilestoneId(milestone.id);
+                        setOpenMilestone({ title: milestone.title, body: milestone.description ?? "", url: milestone.webUrl, due: milestone.dueDate });
+                    }}
+                    selectedId={openMilestoneId}
+                />
+            );
         return <MergeRequestsPanel deps={deps} project={project} onOpen={setOpenMr} />;
-    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps]);
+    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, openCommit, openMember, openMilestoneId]);
 
     /**
      * 选中的地址读不到就换一个已配置的实例。
@@ -314,6 +333,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setOpenMember(null);
         setOpenMilestone(null);
         setSelected(null);
+        setOpenMilestoneId(null);
     }, [tab, project?.host, project?.path]);
 
     const detail = useMemo(() => {
@@ -325,7 +345,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     host={project.host}
                     project={project.path}
                     mr={openMr}
-                    onWrite={(pending) => setPendingWrite(pending)}
+                    onWrite={(pending) => requestWrite(pending, openMr.iid)}
                     onClose={() => setOpenMr(null)}
                 />
             );
@@ -413,7 +433,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             {pendingWrite && project ? (
                 <WriteConfirmDialog
                     action={pendingWrite}
-                    request={{ host: project.host, project: project.path, iid: selected?.iid ?? undefined }}
+                    request={{ host: project.host, project: project.path, iid: pendingIid ?? undefined }}
                     onCancel={() => setPendingWrite(null)}
                     onConfirm={confirmWrite}
                 />

@@ -1,4 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { useEffect, useState } from "react";
 import type {
     DiscussionNote,
@@ -173,7 +174,7 @@ export function MergeRequestDetailPane({
                         {mr.web_url ? (
                             <button
                                 type="button"
-                                onClick={() => deps.openExternal(mr.web_url!)}
+                                onClick={() => deps.openExternal(rewriteWebUrl(mr.web_url, publicHost(host, deps.store.getSettings().instances))!)}
                                 className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                             >
                                 {t("common.openInGitlab")}

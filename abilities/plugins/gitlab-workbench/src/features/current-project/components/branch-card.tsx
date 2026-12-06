@@ -6,6 +6,7 @@ import { pipelineTone } from "../../../domain/gitlab-types";
 import { type BranchStatus, suggestForBranch, type BranchSuggestion } from "../../../domain/local-branch";
 import { branchStepPrompt, fixPipelinePrompt, reviewPrompt } from "../../../domain/handoff-prompts";
 import type { RemoteTarget } from "../../../domain/instance";
+import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -226,7 +227,7 @@ function MergeRequestBlock({
                     </Button>
                 ) : null}
                 {mr.web_url ? (
-                    <Button size="sm" variant="ghost" onClick={() => deps.openExternal(mr.web_url!)}>
+                    <Button size="sm" variant="ghost" onClick={() => deps.openExternal(rewriteWebUrl(mr.web_url, publicHost(target.host, deps.store.getSettings().instances))!)}>
                         {t("common.openInGitlab")}
                     </Button>
                 ) : null}

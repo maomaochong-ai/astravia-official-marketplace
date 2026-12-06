@@ -27,7 +27,9 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
         void listBranches(deps.client, host, project).then((list) => {
             if (!live) return;
             setBranches(list);
-            setRef((current) => (current && list.includes(current) ? current : (list[0] ?? refName ?? "")));
+            // 分支接口不排序，list[0] 可能是任意一条特性分支；默认分支才对应「仓库现在的样子」。
+            const preferred = ["main", "master", "develop"].find((name) => list.includes(name)) ?? list[0] ?? refName ?? "";
+            setRef((current) => (current && list.includes(current) ? current : preferred));
         });
         return () => {
             live = false;

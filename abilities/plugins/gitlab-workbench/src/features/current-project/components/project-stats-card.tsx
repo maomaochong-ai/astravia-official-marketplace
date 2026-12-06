@@ -18,6 +18,7 @@ interface Metric {
  */
 export function ProjectStatsCard({
     project,
+    baseUrl,
     openMergeRequests,
     assignedToMe,
     openIssues,
@@ -25,6 +26,8 @@ export function ProjectStatsCard({
     locale,
 }: {
     project: ProjectFacts | null;
+    /** `https://<对外域名>/<group>/<project>`，不用 API 返回的 web_url（可能是内网地址）。 */
+    baseUrl: string;
     openMergeRequests: number | null;
     assignedToMe: number | null;
     openIssues: number | null;
@@ -32,7 +35,7 @@ export function ProjectStatsCard({
     locale: string;
 }) {
     const { t } = useTranslation();
-    const base = project?.web_url ?? "";
+    const base = baseUrl;
     const metrics: Metric[] = [
         { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests, label: t("project.stat.openMrs"), href: `${base}/-/merge_requests` },
         { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe, label: t("project.stat.mine"), href: `${base}/-/merge_requests?scope=assigned_to_me` },

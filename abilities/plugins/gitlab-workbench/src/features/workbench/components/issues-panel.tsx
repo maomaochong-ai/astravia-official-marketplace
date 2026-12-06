@@ -5,6 +5,7 @@ import { listIssues } from "../../../domain/issues";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { SearchField } from "./list-toolbar";
 
 const PER_PAGE = 25;
@@ -128,7 +129,7 @@ export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host
                                 {issue.web_url ? (
                                     <button
                                         type="button"
-                                        onClick={() => deps.openExternal(issue.web_url!)}
+                                        onClick={() => deps.openExternal(rewriteWebUrl(issue.web_url, publicHost(host, deps.store.getSettings().instances))!)}
                                         aria-label={t("common.openInGitlab")}
                                         className="mt-0.5 shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
                                     >

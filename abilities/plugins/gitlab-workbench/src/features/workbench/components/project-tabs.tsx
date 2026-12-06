@@ -5,6 +5,7 @@ import type { RemoteTarget } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones, type CommitDetail } from "../../../domain/project-extras";
 import { listBranches } from "../../../domain/repository";
+import { webBase } from "../../../domain/web-links";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { ChipGroup, RefSelect, SearchField } from "./list-toolbar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
@@ -94,14 +95,23 @@ export function MergeRequestsPanel({ deps, project, onOpen }: { deps: WorkbenchD
 }
 
 /** Commit history of the default branch. */
-export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: RemoteTarget }) {
+export function CommitsPanel({
+    deps,
+    project,
+    onOpen,
+    selectedId,
+}: {
+    deps: WorkbenchDeps;
+    project: RemoteTarget;
+    onOpen: (commit: CommitRow) => void;
+    selectedId: string | null;
+}) {
     const { t, locale } = useTranslation();
     const [items, setItems] = useState<CommitRow[]>([]);
     const [hasMore, setHasMore] = useState(false);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
-    const [open, setOpen] = useState<string | null>(null);
     const [branches, setBranches] = useState<string[]>([]);
     const [ref, setRef] = useState("");
     const [search, setSearch] = useState("");
@@ -112,7 +122,9 @@ export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: 
         void listBranches(deps.client, project.host, project.path).then((list) => {
             if (!live) return;
             setBranches(list);
-            setRef((current) => (current && list.includes(current) ? current : (list[0] ?? "")));
+            // 默认落在默认分支上：分支接口不排序时 list[0] 可能是任意一条特性分支。
+            const preferred = ["main", "master", "develop"].find((name) => list.includes(name)) ?? list[0] ?? "";
+            setRef((current) => (current && list.includes(current) ? current : preferred));
         });
         return () => {
             live = false;
@@ -156,8 +168,9 @@ export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: 
                 <button
                     key={commit.id}
                     type="button"
-                    onClick={() => setOpen(commit.id)}
-                    className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${open === commit.id ? "bg-accent" : "hover:bg-accent/45"}`}
+                    onClick={() => onOpen(commit)}
+                    aria-pressed={selectedId === commit.id}
+                    className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${selectedId === commit.id ? "bg-accent" : "hover:bg-accent/45"}`}
                 >
                     <span aria-hidden="true" className="mt-0.5 icon-[solar--git-commit-linear] size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
@@ -192,12 +205,21 @@ export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: 
 }
 
 /** Project members with their access level. */
-export function MembersPanel({ deps, project }: { deps: WorkbenchDeps; project: RemoteTarget }) {
+export function MembersPanel({
+    deps,
+    project,
+    onOpen,
+    selectedId,
+}: {
+    deps: WorkbenchDeps;
+    project: RemoteTarget;
+    onOpen: (member: MemberRow) => void;
+    selectedId: number | null;
+}) {
     const { t, locale } = useTranslation();
     const [items, setItems] = useState<MemberRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
-    const [open, setOpen] = useState<MemberRow | null>(null);
     const [query, setQuery] = useState("");
 
     useEffect(() => {
@@ -228,13 +250,17 @@ export function MembersPanel({ deps, project }: { deps: WorkbenchDeps; project: 
                 <button
                     key={member.id}
                     type="button"
-                    onClick={() => setOpen(member)}
-                    aria-pressed={open?.id === member.id}
-                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${open?.id === member.id ? "bg-accent" : "hover:bg-accent/45"}`}
+                    onClick={() => onOpen(member)}
+                    aria-pressed={selectedId === member.id}
+                    className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${selectedId === member.id ? "bg-accent" : "hover:bg-accent/45"}`}
                 >
-                    <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground">
-                        {(member.name ?? member.username).slice(0, 1).toUpperCase()}
-                    </span>
+                    {member.avatarUrl ? (
+                        <img src={member.avatarUrl} alt="" className="size-7 shrink-0 rounded-full bg-muted object-cover" />
+                    ) : (
+                        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground">
+                            {(member.name ?? member.username).slice(0, 1).toUpperCase()}
+                        </span>
+                    )}
                     <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium text-foreground">{member.name ?? member.username}</span>
                         <span className="block truncate text-[11px] text-muted-foreground">@{member.username} · {accessLabel(member.accessLevel, locale)}</span>
@@ -246,12 +272,21 @@ export function MembersPanel({ deps, project }: { deps: WorkbenchDeps; project: 
 }
 
 /** Milestones with their due dates. */
-export function MilestonesPanel({ deps, project }: { deps: WorkbenchDeps; project: RemoteTarget }) {
+export function MilestonesPanel({
+    deps,
+    project,
+    onOpen,
+    selectedId,
+}: {
+    deps: WorkbenchDeps;
+    project: RemoteTarget;
+    onOpen: (milestone: MilestoneRow) => void;
+    selectedId: number | null;
+}) {
     const { t, locale } = useTranslation();
     const [items, setItems] = useState<MilestoneRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
-    const [open, setOpen] = useState<MilestoneRow | null>(null);
     const [state, setState] = useState<"active" | "closed" | "all">("active");
     const [search, setSearch] = useState("");
 
@@ -294,9 +329,9 @@ export function MilestonesPanel({ deps, project }: { deps: WorkbenchDeps; projec
                 <button
                     key={milestone.id}
                     type="button"
-                    onClick={() => setOpen(milestone)}
-                    aria-pressed={open?.id === milestone.id}
-                    className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${open?.id === milestone.id ? "bg-accent" : "hover:bg-accent/45"}`}
+                    onClick={() => onOpen(milestone)}
+                    aria-pressed={selectedId === milestone.id}
+                    className={`flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${selectedId === milestone.id ? "bg-accent" : "hover:bg-accent/45"}`}
                 >
                     <span aria-hidden="true" className="mt-0.5 icon-[solar--flag-linear] size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1">
@@ -338,6 +373,25 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
                         {commit.authorName ?? ""}
                         {commit.authoredAt ? ` · ${relativeTime(commit.authoredAt, locale)}` : ""}
                     </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <button
+                            type="button"
+                            onClick={() => deps.openExternal(`${webBase(project.host)}/${project.path}/-/commit/${commit.id}`)}
+                            className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                        >
+                            {t("common.openInGitlab")}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                deps.insertPrompt(`看一下提交 ${commit.shortId}（${project.path}）：说明它改了什么、有没有遗漏或风险，并指出需要复核的文件。`);
+                                deps.notify(t("handoff.inserted"));
+                            }}
+                            className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                        >
+                            {t("commits.askAi")}
+                        </button>
+                    </div>
                 </span>
                 <button type="button" onClick={onClose} aria-label={t("common.close")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
                     <span aria-hidden="true" className="icon-[solar--close-circle-linear] size-4" />
@@ -345,6 +399,11 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                 {error ? <p className="m-0 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
+                {detail?.message ? (
+                    <pre className="m-0 mb-3 max-h-40 overflow-y-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground">
+                        {detail.message}
+                    </pre>
+                ) : null}
                 {detail ? (
                     <div className="flex flex-col gap-3">
                         {detail.stats ? (
@@ -354,6 +413,7 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
                                 <span>· {t("mr.fileCount", { count: detail.files.length })}</span>
                             </p>
                         ) : null}
+                        {!detail.files.length ? <p className="m-0 text-[12px] text-muted-foreground">{t("commits.noFiles")}</p> : null}
                         {detail.files.map((file, index) => (
                             <FileDiffView
                                 key={`${file.oldPath}-${file.newPath}`}
@@ -383,6 +443,13 @@ export function MemberDetailPane({ member, deps, project, locale, onClose }: { m
     return (
         <section className="flex h-full min-h-0 flex-col" aria-label={t("members.detail")}>
             <header className="flex items-start gap-2 border-b border-border/40 px-4 py-3">
+                {member.avatarUrl ? (
+                    <img src={member.avatarUrl} alt="" className="mt-0.5 size-9 shrink-0 rounded-full bg-muted object-cover" />
+                ) : (
+                    <span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-medium text-muted-foreground">
+                        {(member.name ?? member.username).slice(0, 1).toUpperCase()}
+                    </span>
+                )}
                 <span className="min-w-0 flex-1">
                     <h3 className="m-0 text-sm font-semibold">{member.name ?? member.username}</h3>
                     <p className="m-0 mt-0.5 text-[11px] text-muted-foreground">@{member.username}</p>
@@ -391,8 +458,37 @@ export function MemberDetailPane({ member, deps, project, locale, onClose }: { m
                     <span aria-hidden="true" className="icon-[solar--close-circle-linear] size-4" />
                 </button>
             </header>
-            <div className="flex flex-1 flex-col gap-3 px-4 py-3">
-                <p className="m-0 text-[12px] text-foreground">{t("members.role", { role: accessLabel(member.accessLevel, locale) })}</p>
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
+                <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
+                    <dt className="text-muted-foreground">{t("members.field.role")}</dt>
+                    <dd className="m-0 text-foreground">{accessLabel(member.accessLevel, locale)}</dd>
+                    <dt className="text-muted-foreground">{t("members.field.state")}</dt>
+                    <dd className="m-0 text-foreground">{member.state ?? "—"}</dd>
+                    {member.email ? (
+                        <>
+                            <dt className="text-muted-foreground">{t("members.field.email")}</dt>
+                            <dd className="m-0 truncate text-foreground">{member.email}</dd>
+                        </>
+                    ) : null}
+                    {member.createdAt ? (
+                        <>
+                            <dt className="text-muted-foreground">{t("members.field.joined")}</dt>
+                            <dd className="m-0 text-foreground">{new Date(member.createdAt).toLocaleDateString(locale === "zh" ? "zh-CN" : locale)}</dd>
+                        </>
+                    ) : null}
+                    {member.expiresAt ? (
+                        <>
+                            <dt className="text-muted-foreground">{t("members.field.expires")}</dt>
+                            <dd className="m-0 text-foreground">{new Date(member.expiresAt).toLocaleDateString(locale === "zh" ? "zh-CN" : locale)}</dd>
+                        </>
+                    ) : null}
+                    {member.lastActivityOn ? (
+                        <>
+                            <dt className="text-muted-foreground">{t("members.field.lastActive")}</dt>
+                            <dd className="m-0 text-foreground">{member.lastActivityOn}</dd>
+                        </>
+                    ) : null}
+                </dl>
                 <div className="flex flex-wrap gap-1.5">
                     <Button
                         size="sm"
@@ -404,8 +500,15 @@ export function MemberDetailPane({ member, deps, project, locale, onClose }: { m
                     >
                         {t("members.askAi")}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => deps.openExternal(`https://${project.host}/${project.path}/-/merge_requests?scope=all&author_username=${member.username}`)}>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deps.openExternal(`${webBase(project.host)}/${project.path}/-/merge_requests?scope=all&author_username=${encodeURIComponent(member.username)}`)}
+                    >
                         {t("members.openMrs")}
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => deps.openExternal(member.profileUrl)}>
+                        {t("members.openProfile")}
                     </Button>
                 </div>
             </div>

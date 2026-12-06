@@ -15,6 +15,8 @@ export interface FakeGlab {
     failByHost?: Record<string, string>;
     /** `git remote -v` 的输出，按目录。 */
     remotes: Record<string, string>;
+    /** 提交详情与它的 diff，供 `/repository/commits/:sha[/diff]` 使用。 */
+    projectCommitFixtures?: never;
     /** `host:path` → 数字 id（首次访问时分配）。 */
     projectIds: Record<string, number>;
     /** 模拟老版本：不认 `%2F` 编码的路径式 id，只认数字 id。 */
@@ -42,6 +44,10 @@ export interface FakeProject {
     pipelines?: Record<number, Json[]>;
     /** `/pipelines/:id/jobs`。 */
     jobs?: Record<number, Json[]>;
+    /** `/repository/commits/:sha` 的返回体。 */
+    commitDetail?: Json;
+    /** `/repository/commits/:sha/diff` 的返回体。 */
+    commitDiff?: Json[];
     /** `/pipelines/:id` 的详情。 */
     pipelineDetail?: Record<number, Json>;
     /** `gitlab_inbox` 等需要项目自身统计时用。 */
@@ -263,6 +269,14 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 const id = Number(segments[3]);
                 if (segments[4] === "jobs") return ok(project.jobs?.[id] ?? []);
                 return ok(project.pipelineDetail?.[id] ?? { id, status: "success" });
+            }
+
+            // 提交详情与它的 diff 是两个端点（`/commits/:sha` 与 `/commits/:sha/diff`）。
+            if (segments[2] === "repository" && segments[3] === "commits" && segments[4] !== undefined) {
+                if (segments[5] === "diff") return ok(project.commitDiff ?? []);
+                if (segments[5] === undefined) {
+                    return ok(project.commitDetail ?? { id: segments[4], title: "commit", message: "commit", parent_ids: [] });
+                }
             }
 
             return ok([]);
