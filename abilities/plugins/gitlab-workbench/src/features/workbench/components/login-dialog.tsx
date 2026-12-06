@@ -29,7 +29,8 @@ export function LoginDialog({
     onSuccess: () => void;
 }) {
     const { t } = useTranslation();
-    const initial = normalizeHost(host ?? "") ?? normalizeHost(knownHosts[0] ?? "") ?? DEFAULT_HOST;
+    const remembered = normalizeHost(deps.store.getSettings().lastLoginHost ?? "");
+    const initial = normalizeHost(host ?? "") ?? normalizeHost(knownHosts[0] ?? "") ?? remembered ?? DEFAULT_HOST;
     const [target, setTarget] = useState(initial);
     const [custom, setCustom] = useState("");
     const [useCustom, setUseCustom] = useState(false);
@@ -46,20 +47,29 @@ export function LoginDialog({
     const effective = useCustom ? normalizeHost(custom) ?? "" : target;
     const tokenUrl = `https://${effective || DEFAULT_HOST}/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api`;
     // 浏览器方式不需要粘贴令牌；设备码方式由用户在自己的终端里完成，弹窗不代跑。
-    const canSubmit = Boolean(effective) && !busy && (method === "web" || token.trim().length > 0);
+    const canSubmit = Boolean(effective) && !busy && (method !== "token" || token.trim().length > 0);
 
     const submit = async () => {
         if (!canSubmit) return;
         setBusy(true);
         setError(null);
         try {
-            const result = method === "web" ? await deps.client.loginWithWeb(effective) : await deps.client.loginWithToken(effective, token);
+            const result =
+                method === "web"
+                    ? await deps.client.loginWithWeb(effective)
+                    : method === "device"
+                      ? // 设备码由用户在终端完成；这里只重新检查登录是否已生效。
+                        await deps.client.verifyAccess(effective).then((access) =>
+                            access.error ? { ok: false, message: access.error.stderr.trim() || access.error.message } : { ok: true, message: `${access.projects} project(s)` },
+                        )
+                      : await deps.client.loginWithToken(effective, token);
             if (!result.ok) {
                 setError(result.message);
                 return;
             }
-            // 记住这个实例，否则刷新只查默认站点，登录看起来没生效。
+            // 记住这个实例（下次打开默认选中它），否则刷新只查默认站点，登录看起来没生效。
             await deps.store.addInstance(effective);
+            await deps.store.saveSettings({ ...deps.store.getSettings(), lastLoginHost: effective });
             deps.client.forgetExecutable();
             await deps.store.refresh();
             deps.notify(t("login.done", { host: effective }));

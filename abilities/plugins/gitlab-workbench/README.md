@@ -105,13 +105,16 @@ A merge request opens with its changed files as real unified diffs: two gutters,
 
 ## Sidebar sections
 
-The page has five tabs, all scoped to one project once one is open:
+The page is a list-and-detail workspace: choosing a row opens it on the right without losing your place in the list. Eight tabs, all scoped to one project once one is open:
 
 - **Inbox** — GitLab to-dos, grouped by what you have to do, one row per merge request, mark-as-handled in place.
-- **Merge requests** — open / merged / closed, with a detail pane and a full-screen preview.
+- **Merge requests** — open / merged / closed with the full detail pane: pipeline, approvals, real diffs, comments, and the write actions behind a confirm dialog.
 - **Issues** — assigned to me by default, switch to everyone; click one to hand it to the AI.
-- **Pipelines** — every pipeline of the project with a status filter, expanded into stages and jobs on click (retry / cancel from the same row).
+- **Pipelines** — every pipeline with a status filter, expanded into stages and jobs (retry / cancel from the same row).
+- **Commits** — history of the branch, and a commit opens with its stats and the files it touched (same diff renderer).
 - **Files** — walk the repository tree and read files without leaving the app; binary and oversized files say so.
+- **Members** — who has access and at which level; ask the AI what someone is working on, or open their merge requests.
+- **Milestones** — active milestones with due dates and descriptions.
 
 The page is not full-bleed: title, a one-line description and the tabs share one column, and refresh plus settings live in the host's page header.
 

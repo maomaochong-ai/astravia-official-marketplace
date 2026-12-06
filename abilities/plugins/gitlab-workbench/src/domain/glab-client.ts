@@ -615,7 +615,13 @@ export class GlabClient {
         if (!trimmed) return { ok: false, message: "Empty token" };
         const normalized = normalizeHost(host) ?? DEFAULT_HOST;
         try {
-            await this.exec(["auth", "login", "--hostname", normalized, "--token", trimmed], "LOGIN", 30_000);
+            // 必须显式给出两个协议：否则 glab 会就「Git 协议 / API 协议」提问，而宿主给子进程的
+            // stdin 是 ignore，一问就挂到超时——这正是「令牌方式报错无法登录」的原因。
+            await this.exec(
+                ["auth", "login", "--hostname", normalized, "--token", trimmed, "--git-protocol", "https", "--api-protocol", "https"],
+                "LOGIN",
+                30_000,
+            );
         } catch (error) {
             // 带上 CLI 的原话：token 无效/缺 scope 时，是 stderr 说清了原因，而不是我们的分类名。
             const detail = error instanceof GlabError ? (error.stderr.trim() || error.message) : String(error);
@@ -636,7 +642,11 @@ export class GlabClient {
     async loginWithWeb(host: string): Promise<{ ok: boolean; message: string }> {
         const normalized = normalizeHost(host) ?? DEFAULT_HOST;
         try {
-            await this.exec(["auth", "login", "--hostname", normalized, "--web"], "LOGIN-WEB", 120_000);
+            await this.exec(
+                ["auth", "login", "--hostname", normalized, "--web", "--git-protocol", "https", "--api-protocol", "https"],
+                "LOGIN-WEB",
+                120_000,
+            );
         } catch (error) {
             const detail = error instanceof GlabError ? error.stderr.trim() || error.message : String(error);
             return { ok: false, message: detail };

@@ -92,7 +92,7 @@ export function ConnectPanel({
     return (
         <EmptyState
             tone={need === "error" ? "warning" : "neutral"}
-            title={blocked ? t("connect.blocked.title") : t(`connect.${need}.title`)}
+            title={blocked ? t("connect.blocked.title") : t(`connect.${need}.title`, { host: target.host })}
             actions={[
                 need === "not-installed" ? (
                     <button key="ai" type="button" onClick={() => handToAi(installAndLoginPrompt(target, platform))} className={primary}>
@@ -111,11 +111,7 @@ export function ConnectPanel({
                 <button key="retry" type="button" onClick={onRetry} className={quiet}>
                     {need === "not-installed" ? t("connect.retryInstalled") : t("connect.retry")}
                 </button>,
-                deps.store.requestSettings ? (
-                    <button key="settings" type="button" onClick={() => deps.store.requestSettings()} className={quiet}>
-                        {t("connect.openSettings")}
-                    </button>
-                ) : null,
+
             ]}
         >
             {blocked ? t("connect.blocked.body") : t(`connect.${need}.body`, { host: target.host, command: INSTALL_COMMANDS[platform], message: message ?? "" })}
@@ -141,11 +137,14 @@ export function ConnectPanel({
                     ))}
                 </span>
             ) : null}
+            {commands.some((command) => command.state !== "ok") ? (
+                <span className="mt-1 block max-w-sm text-[10px] leading-relaxed text-muted-foreground">{t("connect.commandsHint")}</span>
+            ) : null}
             {!found && diagnosis ? (
                 <span className="mt-1 block max-w-sm font-mono text-[10px] leading-relaxed break-all text-muted-foreground/80">{diagnosis}</span>
             ) : null}
             <span className="mt-1 block font-mono text-[10px] break-all text-muted-foreground/70">
-                {found ? `glab ${found.version || "?"} · ${found.file}` : `plugin ${deps.version}`}
+                {found ? `${found.version || "glab"} · ${found.file}` : `v${deps.version}`}
             </span>
         </EmptyState>
     );

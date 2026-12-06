@@ -3,39 +3,63 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { InboxItem } from "../../../domain/inbox";
 import { type RemoteTarget, projectKey } from "../../../domain/instance";
-import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
+import { type MergeRequestRow, fetchMergeRequest, fetchMergeRequestDiffs, listMergeRequests } from "../../../domain/merge-requests";
+import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones } from "../../../domain/project-extras";
 import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
-import { GitLabMark } from "../../../shared/components/gitlab-mark";
-import { TabBar, type TabItem } from "../../../shared/components/tab-bar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
+import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
+import { SectionHeading } from "../../../shared/components/section-heading";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
 import { ConnectPanel } from "./connect-panel";
-import { LoginDialog } from "./login-dialog";
+import { FileDiffView } from "./file-diff-view";
 import { InboxList } from "./inbox-list";
-import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { IssuesPanel } from "./issues-panel";
+import { LoginDialog } from "./login-dialog";
+import { MergeRequestDetailPane } from "./merge-request-detail-pane";
+import {
+    CommitDetailPane,
+    CommitsPanel,
+    MemberDetailPane,
+    MembersPanel,
+    MergeRequestsPanel,
+    MilestoneDetailPane,
+    MilestonesPanel,
+} from "./project-tabs";
+import { PipelinePanel } from "./pipeline-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
+
 import { SettingsDialog } from "./settings-dialog";
 import { WriteConfirmDialog } from "./write-confirm-dialog";
 
-type TabId = "inbox" | "project" | "issues" | "pipelines" | "files";
+type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "commits" | "files" | "members" | "milestones";
 
-/** Cached data younger than this is used without hitting the network again. */
 const FRESH_ON_OPEN_MS = 60_000;
 const PER_PAGE = 25;
+const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "commits", "files", "members", "milestones"];
 
-const TABS: readonly TabId[] = ["inbox", "project", "issues", "pipelines", "files"];
+type PendingWrite =
+    | { kind: "comment"; body: string }
+    | { kind: "approve" }
+    | { kind: "unapprove" }
+    | { kind: "merge" }
+    | { kind: "close" }
+    | { kind: "reopen" }
+    | { kind: "retry-pipeline"; pipelineId: number }
+    | { kind: "cancel-pipeline"; pipelineId: number }
+    | { kind: "retry-job"; jobId: number }
+    | { kind: "cancel-job"; jobId: number };
 
 /**
- * The GitLab page.
+ * The GitLab page, in the shape of a mail client: a list on the left, the open item on the right.
  *
- * One column, the way the rest of the app reads: title, a one-line description, pill tabs, then the
- * list. No permanent second pane — a detail that is not open should not reserve space, and a merge
- * request opens in the full-size overlay where a diff actually fits.
+ * Every tab answers one question about one project — what is waiting (inbox), what is open
+ * (merge requests, issues), what ran (pipelines, commits), what is inside (files), who is on it
+ * (members, milestones). Selecting a row never navigates away; the right pane is where the detail
+ * and the actions live, so the list keeps its scroll position and the user keeps their place.
  */
 export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const { t, locale } = useTranslation();
@@ -43,15 +67,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [tab, setTab] = useState<TabId>("inbox");
     const [selected, setSelected] = useState<InboxItem | null>(null);
     const [project, setProject] = useState<RemoteTarget | null>(null);
-    const [list, setList] = useState<MergeRequestRow[]>([]);
-    const [listTotal, setListTotal] = useState<number | null>(null);
-    const [stateFilter, setStateFilter] = useState<"opened" | "merged" | "closed">("opened");
-    const [hasMore, setHasMore] = useState(false);
-    const [listLoading, setListLoading] = useState(false);
-    const [listError, setListError] = useState<unknown>(null);
-    const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [loginHost, setLoginHost] = useState<string | null>(null);
+    const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
+    const [openMr, setOpenMr] = useState<MergeRequestRow | null>(null);
+    const [openCommit, setOpenCommit] = useState<CommitRow | null>(null);
+    const [openMember, setOpenMember] = useState<MemberRow | null>(null);
+    const [openMilestone, setOpenMilestone] = useState<{ title: string; body: string; url?: string; due?: string | null } | null>(null);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -60,13 +82,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         });
     }, [deps.store]);
 
-    // The activity tab can hand the page a project, or an item to open.
+    // Other surfaces can hand the page a project or an item.
     useEffect(() => {
         if (!state.focusProject) return;
         const [host, ...rest] = state.focusProject.split(":");
         setProject({ host, path: rest.join(":") });
-        setTab("project");
-        setSelected(null);
+        setTab("mergeRequests");
         deps.store.openProject(null);
     }, [state.focusProject, deps.store]);
 
@@ -74,11 +95,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (!state.focusItem) return;
         setSelected(state.focusItem);
         setProject({ host: state.focusItem.host, path: state.focusItem.project });
-        setTab("project");
+        setTab("mergeRequests");
         deps.store.focus(null);
     }, [state.focusItem, deps.store]);
 
-    // The activity tab cannot open a dialog itself; it asks the store instead.
     useEffect(() => {
         if (!state.settingsRequested) return;
         deps.store.clearSettingsRequest();
@@ -92,36 +112,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setLoginHost(host);
     }, [state.loginHost, deps.store]);
 
-    const loadProject = useCallback(
-        async (page = 1) => {
-            if (!project) return;
-            setListLoading(true);
-            setListError(null);
-            try {
-                const result = await listMergeRequests(deps.client, project.host, project.path, { state: stateFilter, perPage: PER_PAGE, page });
-                setList((previous) => (page === 1 ? result.items : [...previous, ...result.items]));
-                setListTotal(result.total);
-                setHasMore(result.hasMore);
-            } catch (error) {
-                setListError(error);
-            } finally {
-                setListLoading(false);
-            }
-        },
-        [deps.client, project, stateFilter],
-    );
-
-    useEffect(() => {
-        void loadProject(1);
-    }, [loadProject]);
-
-    useEffect(() => {
-        if (!state.snapshot || !selected) return;
-        const fresh = state.snapshot.items.find((item) => item.key === selected.key);
-        if (fresh && fresh !== selected) setSelected(fresh);
-    }, [state.snapshot, selected]);
-
-    // The host owns the page header: actions belong there, not in a second toolbar.
+    // Actions live in the host's page header, not in a second toolbar inside the page.
     useEffect(() => {
         deps.setHeader({
             right: (
@@ -156,12 +147,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     const confirmWrite = async (action: WriteAction) => {
         if (!project) return;
-        const iid = selected?.iid ?? undefined;
         try {
-            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid }), { host: project.host, project: project.path });
+            await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid: selected?.iid ?? undefined }), {
+                host: project.host,
+                project: project.path,
+            });
             deps.notify(t("write.done"));
             setPendingWrite(null);
-            await loadProject(1);
             await deps.store.refresh();
         } catch (error) {
             deps.notify(t("write.failed"), error);
@@ -171,9 +163,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const openItem = (item: InboxItem) => {
         setSelected(item);
         setProject({ host: item.host, path: item.project });
-        setTab("project");
-        // 详情在浮层里读：面板不挤成两栏，用户也不会失去列表位置。
-        if (item.iid !== null) deps.store.openPreview({ host: item.host, project: item.project, iid: item.iid });
+        setTab("mergeRequests");
     };
 
     const attention = state.snapshot?.items ?? [];
@@ -186,7 +176,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
     const recent = state.settings.recentProjects.filter((key) => key !== (project ? `${project.host}:${project.path}` : ""));
 
-    const content = useMemo(() => {
+    const listColumn = useMemo(() => {
         if (needsSetup) {
             const kind = state.connection.kind;
             return (
@@ -202,16 +192,11 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                                   ? "not-installed"
                                   : "error"
                     }
-                    host={state.settings.instances[0]}
-                    message={
-                        kind === "error" || kind === "token-invalid" || kind === "not-installed" || kind === "command-disabled"
-                            ? state.connection.message
-                            : undefined
-                    }
+                    host={state.settings.instances[0] ?? project?.host}
+                    message={kind === "error" || kind === "token-invalid" || kind === "not-installed" ? state.connection.message : undefined}
                     deps={deps}
-                    onLogin={() => setLoginHost(state.settings.instances[0] ?? "")}
+                    onLogin={() => setLoginHost(state.settings.instances[0] ?? project?.host ?? "")}
                     onRetry={() => {
-                        // 用户刚让 AI 装好 glab：先丢掉「找不到可执行文件」的缓存，否则重试也没用。
                         deps.client.forgetExecutable();
                         void deps.store.refresh();
                     }}
@@ -252,13 +237,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         }
         if (!project) {
             return (
-                <div className="flex flex-col gap-2">
-                    <div className="flex items-center gap-2 px-1">
-                        <p className="m-0 min-w-0 flex-1 text-[12px] text-muted-foreground">{t("project.pick.body")}</p>
-                        <Button variant="secondary" size="sm" onClick={() => setTab("inbox")}>
-                            {t("tab.inbox")}
-                        </Button>
-                    </div>
+                <div className="flex flex-col gap-2 p-1">
+                    <p className="m-0 px-1 text-[12px] text-muted-foreground">{t("project.pick.body")}</p>
                     {recent.length ? (
                         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                             {recent.map((key) => {
@@ -271,7 +251,6 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                                             onClick={() => setProject({ host, path })}
                                             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/45"
                                         >
-                                            <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
                                             <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{path}</span>
                                             <span className="shrink-0 text-[10px] text-muted-foreground">{host}</span>
                                         </button>
@@ -286,143 +265,100 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (tab === "issues") return <IssuesPanel deps={deps} host={project.host} project={project.path} />;
         if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
         if (tab === "files") return <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />;
-        if (listError) {
+        if (tab === "commits") return <CommitsPanel deps={deps} project={project} />;
+        if (tab === "members") return <MembersPanel deps={deps} project={project} />;
+        if (tab === "milestones") return <MilestonesPanel deps={deps} project={project} />;
+        return <MergeRequestsPanel deps={deps} project={project} onOpen={setOpenMr} />;
+    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, recent]);
+
+    // The right pane: whatever the current tab has open.
+    useEffect(() => {
+        setOpenMr(null);
+        setOpenCommit(null);
+        setOpenMember(null);
+        setOpenMilestone(null);
+    }, [tab, project?.host, project?.path]);
+
+    const detail = useMemo(() => {
+        if (!project) return null;
+        if (tab === "mergeRequests" && openMr) {
             return (
-                <EmptyState title={t("project.loadFailed.title")} actions={<Button variant="secondary" size="sm" onClick={() => void loadProject(1)}>{t("view.refresh")}</Button>}>
-                    {listError instanceof Error ? listError.message : String(listError)}
-                </EmptyState>
+                <MergeRequestDetailPane
+                    deps={deps}
+                    host={project.host}
+                    project={project.path}
+                    mr={openMr}
+                    onWrite={(pending) => setPendingWrite(pending)}
+                    onClose={() => setOpenMr(null)}
+                />
             );
         }
-        if (listLoading && !list.length) return <InboxSkeleton rows={4} />;
-        if (!list.length) return <EmptyState title={t("project.empty.title")}>{t("project.empty.body")}</EmptyState>;
-        return (
-            <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-1">
-                    <div role="group" aria-label={t("project.stateFilter")} className="flex items-center gap-0.5 rounded-full bg-muted/50 p-0.5">
-                        {(["opened", "merged", "closed"] as const).map((value) => (
-                            <button
-                                key={value}
-                                type="button"
-                                aria-pressed={stateFilter === value}
-                                onClick={() => setStateFilter(value)}
-                                className={`h-6 rounded-full px-2.5 text-[11px] transition-colors ${
-                                    stateFilter === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
-                                }`}
-                            >
-                                {t(`mr.state.${value}`)}
-                            </button>
-                        ))}
-                    </div>
-                    {listTotal !== null ? <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{listTotal}</span> : null}
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    {list.map((mr) => (
-                        <MrRow
-                            key={mr.iid}
-                            mr={mr}
-                            hideProject
-                            onOpen={(row) => {
-                                setSelected(null);
-                                deps.store.openPreview({ host: project.host, project: project.path, iid: row.iid });
-                            }}
-                        />
-                    ))}
-                </div>
-                {hasMore ? (
-                    <Button variant="secondary" size="sm" className="self-start" onClick={() => void loadProject(Math.floor(list.length / PER_PAGE) + 1)} disabled={listLoading}>
-                        {t("project.loadMore")}
-                    </Button>
-                ) : null}
-            </div>
-        );
-    }, [
-        needsSetup,
-        state.connection,
-        state.loaded,
-        state.snapshot,
-        tab,
-        attention,
-        selected,
-        project,
-        listError,
-        listLoading,
-        list,
-        listTotal,
-        hasMore,
-        stateFilter,
-        t,
-        locale,
-        deps,
-        loadProject,
-        recent,
-    ]);
-
-    const tabs: TabItem<TabId>[] = TABS.map((id) => ({
-        id,
-        label: t(`tab.${id}`),
-        count: id === "inbox" && attention.length ? attention.length : undefined,
-    }));
-    // 没有项目时标签仍可点：点进去给「选一个项目」，而不是整排灰按钮让人以为坏了。
-    const lockedTabs: TabId[] = [];
+        if (tab === "commits" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
+        if (tab === "members" && openMember) return <MemberDetailPane member={openMember} locale={locale} onClose={() => setOpenMember(null)} deps={deps} project={project} />;
+        if (tab === "milestones" && openMilestone) return <MilestoneDetailPane milestone={openMilestone} deps={deps} onClose={() => setOpenMilestone(null)} />;
+        return null;
+    }, [tab, openMr, openCommit, openMember, openMilestone, project, deps, locale]);
 
     return (
-        <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
-            <div className="mx-auto w-full max-w-3xl shrink-0 px-6 pt-6">
-                <div className="flex min-w-0 items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                        <h1 className="m-0 text-lg font-semibold tracking-tight">{t("view.title")}</h1>
-                        {project ? (
-                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                                <GitLabMark className="size-3.5 shrink-0 text-muted-foreground" />
-                                <span className="min-w-0 truncate font-medium text-foreground" title={`${project.host}/${project.path}`}>
-                                    {project.path}
-                                </span>
-                                <span className="shrink-0">· {project.host}</span>
-                                {recent.length ? (
-                                    <label className="ml-auto flex shrink-0 items-center">
-                                        <span className="sr-only">{t("project.switch")}</span>
-                                        <select
-                                            value={`${project.host}:${project.path}`}
-                                            onChange={(event) => {
-                                                const [host, ...rest] = event.target.value.split(":");
-                                                setProject({ host, path: rest.join(":") });
-                                                setSelected(null);
-                                            }}
-                                            className="h-6 max-w-[12rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <option value={`${project.host}:${project.path}`}>{project.path}</option>
-                                            {recent
-                                                .filter((key) => key !== `${project.host}:${project.path}`)
-                                                .map((key) => {
-                                                    const [host, ...rest] = key.split(":");
-                                                    return (
-                                                        <option key={key} value={key}>
-                                                            {rest.join(":")} · {host}
-                                                        </option>
-                                                    );
-                                                })}
-                                        </select>
-                                    </label>
-                                ) : null}
-                            </div>
-                        ) : (
-                            <p className="m-0 mt-1 truncate text-xs text-muted-foreground">{t("view.description")}</p>
-                        )}
-                    </div>
-                    {failures.length ? (
-                        <span className="mt-1 shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">
-                            {t("view.partialFailure", { count: failures.length })}
-                        </span>
+        <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
+            <div className="mx-auto w-full max-w-6xl shrink-0 px-6 pt-6">
+                <div className="flex min-w-0 items-baseline gap-2">
+                    <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
+                    {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
+                    <span className="flex-1" />
+                    {recent.length && project ? (
+                        <label className="flex shrink-0 items-center gap-1">
+                            <span className="sr-only">{t("project.switch")}</span>
+                            <select
+                                value={`${project.host}:${project.path}`}
+                                onChange={(event) => {
+                                    const [host, ...rest] = event.target.value.split(":");
+                                    setProject({ host, path: rest.join(":") });
+                                }}
+                                className="h-6 max-w-[14rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <option value={`${project.host}:${project.path}`}>{project.path}</option>
+                                {recent.map((key) => {
+                                    const [host, ...rest] = key.split(":");
+                                    return (
+                                        <option key={key} value={key}>
+                                            {rest.join(":")} · {host}
+                                        </option>
+                                    );
+                                })}
+                            </select>
+                        </label>
                     ) : null}
+                    {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
                 </div>
+                <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
 
-                <div className="mt-4">
-                    <TabBar tabs={tabs} active={tab} onChange={setTab} label={t("view.title")} disabledIds={lockedTabs} />
+                <div role="tablist" aria-label={t("view.title")} className="mt-3 flex flex-wrap gap-1">
+                    {TABS.map((id) => (
+                        <Button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === id}
+                            variant={tab === id ? "secondary" : "ghost"}
+                            size="sm"
+                            className="gap-1.5 rounded-full"
+                            onClick={() => setTab(id)}
+                        >
+                            {t(`tab.${id}`)}
+                            {id === "inbox" && attention.length ? (
+                                <span className="rounded-full bg-background/60 px-1.5 text-[11px] leading-4 tabular-nums text-muted-foreground">{attention.length}</span>
+                            ) : null}
+                        </Button>
+                    ))}
                 </div>
             </div>
 
-            <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-3xl px-3 pb-10">{content}</div>
+            <div className="mt-2 min-h-0 flex-1">
+                <div className="mx-auto flex h-full w-full max-w-6xl gap-3 px-4 pb-6">
+                    <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${detail ? "rounded-2xl border border-border/40 bg-muted/10" : ""}`}>{listColumn}</div>
+                    {detail ? <aside className="min-h-0 w-[min(480px,46%)] shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-background">{detail}</aside> : null}
+                </div>
             </div>
 
             {loginHost !== null ? (
@@ -440,13 +376,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             {settingsOpen ? (
                 <SettingsDialog
                     settings={state.settings}
+                    deps={deps}
                     onClose={() => setSettingsOpen(false)}
                     onSave={(next) => deps.store.saveSettings(next)}
                     onCheck={async (host) => {
                         deps.client.forgetExecutable();
                         return deps.store.checkHost(host);
                     }}
-                    deps={deps}
                 />
             ) : null}
             {pendingWrite && project ? (
@@ -460,16 +396,3 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         </div>
     );
 }
-
-/** Which write the user is about to confirm; the dialog renders the exact request. */
-type PendingWrite =
-    | { kind: "comment"; body: string }
-    | { kind: "approve" }
-    | { kind: "unapprove" }
-    | { kind: "merge" }
-    | { kind: "close" }
-    | { kind: "reopen" }
-    | { kind: "retry-pipeline"; pipelineId: number }
-    | { kind: "cancel-pipeline"; pipelineId: number }
-    | { kind: "retry-job"; jobId: number }
-    | { kind: "cancel-job"; jobId: number };

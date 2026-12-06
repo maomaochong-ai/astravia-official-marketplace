@@ -23,6 +23,8 @@ export const SettingsSchema = z.object({
     notifyNew: z.boolean().catch(true),
     /** Projects opened in the repository tab, most recent first (`host:path`). */
     recentProjects: z.array(z.string()).max(RECENT_PROJECT_LIMIT).catch([]),
+    /** Last instance the user signed in to, so the next dialog opens on it. */
+    lastLoginHost: z.string().catch(""),
     /** Parent folders scanned for local clones. */
     codeRoots: z.array(z.string()).catch([]),
     /**
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     staleDays: 7,
     notifyNew: true,
     recentProjects: [],
+    lastLoginHost: "",
     codeRoots: [],
     glabPath: "",
 };

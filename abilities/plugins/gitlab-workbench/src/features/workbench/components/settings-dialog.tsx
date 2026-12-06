@@ -1,4 +1,4 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
+import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { useState } from "react";
 import { installAndLoginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
 import { LoginDialog } from "./login-dialog";
@@ -29,6 +29,7 @@ export function SettingsDialog({
     onCheck: (host: string) => Promise<HostCheck>;
 }) {
     const { t } = useTranslation();
+    const { cwd } = useActivityTab();
     const [instances, setInstances] = useState(settings.instances.join("\n"));
     const [scopes, setScopes] = useState(settings.scopes.join("\n"));
     const [codeRoots, setCodeRoots] = useState(settings.codeRoots.join("\n"));
@@ -42,6 +43,18 @@ export function SettingsDialog({
 
     const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
     const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
+
+    /** 把当前输入写回设置但不关闭——失焦时调用，用户不必记得点「保存」。 */
+    const persist = () => {
+        void onSave({
+            ...settings,
+            instances: parsePathList(instances),
+            scopes: parseList(scopes),
+            codeRoots: parsePathList(codeRoots),
+            pollMinutes: Math.max(0, Math.min(120, Number(poll) || 0)),
+            notifyNew: notify,
+        });
+    };
 
     const save = async () => {
         setSaving(true);
@@ -120,6 +133,7 @@ export function SettingsDialog({
                     <textarea
                         value={instances}
                         onChange={(event) => setInstances(event.target.value)}
+                        onBlur={persist}
                         rows={3}
                         placeholder="gitlab.com"
                         className="w-full resize-y rounded-lg bg-muted/60 p-2 font-mono text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -165,24 +179,36 @@ export function SettingsDialog({
                                     <span className="mx-1 text-muted-foreground/60">·</span>
                                     {detailOf(host, status)}
                                 </span>
-                                {status !== "pending" && !ok ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            if (missingCli) {
-                                                deps.insertPrompt(installAndLoginPrompt({ host }, platform));
-                                                deps.notify(t("connect.handedOff"));
-                                                return;
-                                            }
-                                            // 登录在本插件内完成，目标就是这一行里的 host：
-                                            // 默认站点只在用户真的用 gitlab.com 时才成立。
-                                            setLoginHost(host);
-                                        }}
-                                        className="shrink-0 rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
-                                    >
-                                        {missingCli ? t("connect.askAiInstall") : t("connect.openLogin")}
-                                    </button>
-                                ) : null}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (status === "pending") return;
+                                        if (status.status === "ok") {
+                                            check(host);
+                                            return;
+                                        }
+                                        if (status.status === "not-installed" || status.status === "command-disabled") {
+                                            deps.insertPrompt(installAndLoginPrompt({ host }, platform));
+                                            deps.notify(t("connect.handedOff"));
+                                            return;
+                                        }
+                                        // 未登录 / 令牌失效 / 其他错误：开登录弹窗，目标就是这一行。
+                                        setLoginHost(host);
+                                    }}
+                                    className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                                >
+                                    {status === "pending"
+                                        ? t("settings.checking")
+                                        : status.status === "ok"
+                                          ? t("settings.recheck")
+                                          : status.status === "not-authenticated"
+                                            ? t("login.open")
+                                            : status.status === "token-invalid"
+                                              ? t("settings.signInAgain")
+                                              : status.status === "not-installed" || status.status === "command-disabled"
+                                                ? t("connect.askAiInstall")
+                                                : t("connect.retry")}
+                                </button>
                             </div>
                         );
                     })}
@@ -209,6 +235,7 @@ export function SettingsDialog({
                     <textarea
                         value={scopes}
                         onChange={(event) => setScopes(event.target.value)}
+                        onBlur={persist}
                         rows={2}
                         placeholder="group/subgroup"
                         className="w-full resize-y rounded-lg bg-muted/60 p-2 font-mono text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -216,11 +243,29 @@ export function SettingsDialog({
                 </label>
 
                 <label className="flex flex-col gap-1">
-                    <span className="text-[12px] font-medium text-foreground">{t("settings.codeRoots")}</span>
+                    <span className="flex items-center gap-2">
+                        <span className="text-[12px] font-medium text-foreground">{t("settings.codeRoots")}</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const dir = cwd?.trim();
+                                if (!dir) {
+                                    deps.notify(t("settings.noCwd"));
+                                    return;
+                                }
+                                const next = [dir, ...parsePathList(codeRoots).filter((entry) => entry !== dir)];
+                                setCodeRoots(next.join("\n"));
+                            }}
+                            className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                        >
+                            {t("settings.useCurrentDir")}
+                        </button>
+                    </span>
                     <span className="text-[11px] text-muted-foreground">{t("settings.codeRootsHint")}</span>
                     <textarea
                         value={codeRoots}
                         onChange={(event) => setCodeRoots(event.target.value)}
+                        onBlur={persist}
                         rows={2}
                         placeholder="/Users/me/code"
                         className="w-full resize-y rounded-lg bg-muted/60 p-2 font-mono text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring"

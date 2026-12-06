@@ -30,7 +30,22 @@ function setup(login: (host: string, token: string) => Promise<{ ok: boolean; me
             loginDeviceCommand: (host: string) => `glab auth login --hostname ${host} --device`,
             forgetExecutable: vi.fn(),
         },
-        store: { refresh: vi.fn(async () => {}), addInstance },
+        store: {
+            refresh: vi.fn(async () => {}),
+            addInstance,
+            getSettings: () => ({
+                lastLoginHost: "",
+                instances: [],
+                scopes: [],
+                projectPaths: {},
+                pollMinutes: 5,
+                staleDays: 7,
+                notifyNew: true,
+                recentProjects: [],
+                codeRoots: [],
+            }),
+            saveSettings: vi.fn(async () => {}),
+        },
         notify: vi.fn(),
         openExternal: vi.fn(),
         insertPrompt: vi.fn(),
@@ -62,6 +77,7 @@ describe("login dialog", () => {
         expect(login).toHaveBeenCalledWith("gitlab.example.com", "glpat-abcdefghijklmnop");
         // 记住实例，否则刷新只查默认站点，登录看起来没生效。
         expect(deps.store.addInstance).toHaveBeenCalledWith("gitlab.example.com");
+        expect(deps.store.saveSettings).toHaveBeenCalled();
         expect(deps.store.refresh).toHaveBeenCalled();
         expect(onSuccess).toHaveBeenCalled();
         expect(onClose).toHaveBeenCalled();
