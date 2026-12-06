@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Design a Cloudflare architecture for a global API with durable state, object storage and private origin access.",
-        "assistant_reply": "I’ll separate compute, state, storage and network access, verify current Cloudflare contracts, and explain the operational tradeoffs before changing any resources."
+        "assistant_reply": "I’ll split compute, state, storage and network, then explain the tradeoffs first."
       }
     },
     {

@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "把你刚做好的总结页发布出来，我要发给团队，一周后自动失效。",
-        "assistant_reply": "我会把 index.html 发布并设七天有效期，然后把链接发给你。发布返回的所有者令牌请私密保存——持有它的人可以更新或删除你的站点。"
+        "assistant_reply": "已发布并设七天有效期。所有者令牌请私密保存——它能改也能删你的站点。"
       }
     },
     {

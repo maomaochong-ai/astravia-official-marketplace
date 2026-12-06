@@ -121,7 +121,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "The migration is half done and everything is behind. Where do I even start?",
-        "assistant_reply": "Facts first: which slice migrates cleanly, and why. Then the contradiction holding the rest back. Then one path end to end this week; the rest gets a date."
+        "assistant_reply": "Facts first, then the contradiction, then one path end to end this week."
       }
     },
     {

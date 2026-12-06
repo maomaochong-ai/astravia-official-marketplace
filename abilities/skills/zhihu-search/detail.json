@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Research Zhihu discussions about moving from office work to working from home. Separate common experiences from individual cases and include sources.",
-        "assistant_reply": "I’ll focus the search on that transition, group the experiences by theme and explain where the available sources are limited."
+        "assistant_reply": "I’ll group the experiences by theme and flag where the sources run thin."
       }
     },
     {

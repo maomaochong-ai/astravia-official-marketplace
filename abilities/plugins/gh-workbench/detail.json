@@ -17,7 +17,7 @@
       "showcase": {
         "template": "chat-thread",
         "user_prompt": "Review acme/web#128 — add offline mode. Author @lin, 6 files, +214/−18, e2e failing.",
-        "assistant_reply": "Checked out. e2e fails: the service worker caches /login, so signed-out users get a stale page."
+        "assistant_reply": "Checked out. e2e fails: the service worker caches /login for signed-out users."
       }
     },
     {

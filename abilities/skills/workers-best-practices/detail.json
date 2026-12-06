@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Review this Worker for production risks before I deploy it.",
-        "assistant_reply": "I’ll inspect request lifecycles, floating promises, streaming, bindings, secret handling and observability, then prioritize concrete fixes."
+        "assistant_reply": "I’ll check lifecycles, promises, streaming, bindings and secrets, then prioritize fixes."
       }
     },
     {

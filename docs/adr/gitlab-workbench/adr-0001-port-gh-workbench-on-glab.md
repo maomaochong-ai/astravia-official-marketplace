@@ -182,8 +182,10 @@ GitLab 侧要的是同一件事。本 ADR 回答两个问题：**要不要克隆
    `domain/glab-client.ts`（REST + GraphQL + 多实例 + 错误分类）、
    `domain/instance.ts`（host 与多段路径），32 个用例全绿。
 2. **实例设置与探测**：`glab auth status --hostname`、`git remote -v` / `.git/config` 得到 host + 项目路径，
-   活动面板先跑通「当前项目 → 项目统计」。
-3. **收件箱**：`/todos` 一条链路打通，工作台页第一栏可用。
+   活动面板先跑通「当前项目 → 项目统计」。**探测层已交付**（`domain/project-locator.ts` +
+   `ProjectProbeCache`），剩下的实例设置页与面板界面待做。
+3. **收件箱**：`/todos` 一条链路打通，工作台页第一栏可用。**取数与分组已交付**
+   （`domain/inbox.ts` / `inbox-queries.ts`），工作台页未做。
 4. **MR 详情、pipeline、写操作**：逐条替换 `domain/*`，每替换一个补一组 `fake-gitlab` 用例。
 5. **交接与 Agent 工具**：`gitlab_inbox`，提示词里的「PR / checks / review」换成 GitLab 词表。
 6. **打包发布**：`gitlab-workbench` 0.1.0，`minAppVersion` 与 `gh-workbench` 对齐（0.5.59）。

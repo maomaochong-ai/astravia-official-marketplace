@@ -11,6 +11,8 @@ export interface FakeGlab {
     authenticated: Record<string, boolean>;
     /** 让下一次 API 调用以这个 stderr 失败（模拟 401 / 403 / 429 / 500）。 */
     fail?: { stderr: string };
+    /** 只让某一个实例失败：stderr 可以直接写 `401 Unauthorized` 这类状态行。 */
+    failByHost?: Record<string, string>;
     /** `git remote -v` 的输出，按目录。 */
     remotes: Record<string, string>;
 }
@@ -133,15 +135,21 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             }
 
             if (args[0] !== "api") return { stdout: "", stderr: "", exitCode: 1 };
-            if (fake.fail) return { stdout: "", stderr: fake.fail.stderr, exitCode: 1 };
 
             const host = flag(args, "--hostname") ?? "gitlab.com";
+            // 单个实例挂在（未登录 / 403 / 429），其余实例照常——这是多实例下最常见的一种失败。
+            const hostFailure = fake.failByHost?.[host];
+            if (hostFailure) return { stdout: "", stderr: hostFailure, exitCode: 1 };
+            if (fake.fail) return { stdout: "", stderr: fake.fail.stderr, exitCode: 1 };
+
             const rawPath = (args[1] ?? "").split("?")[0] ?? "";
             const segments = rawPath.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));
 
-            // `/todos`：跨项目，直接汇总所有假项目里的待办。
+            // `/todos`：跨项目，但**按实例**——不同 host 的凭据看到的是不同的待办。
             if (segments[0] === "todos") {
-                const all = Object.values(fake.projects).flatMap((project) => project.todos);
+                const all = Object.entries(fake.projects)
+                    .filter(([key]) => key.startsWith(`${host}:`))
+                    .flatMap(([, project]) => project.todos);
                 return ok(paginate(all, args));
             }
 

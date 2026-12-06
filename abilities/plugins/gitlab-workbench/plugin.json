@@ -36,5 +36,6 @@
   ],
   "description": "%description%",
   "author": "Astravia",
+  "icon": "assets/icon.png",
   "defaultLocale": "en"
 }

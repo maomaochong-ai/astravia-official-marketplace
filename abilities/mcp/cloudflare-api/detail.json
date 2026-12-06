@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "List the Workers in my selected account and explain which ones have recent deployment failures. Do not change anything.",
-        "assistant_reply": "I’ll use only the permissions you granted, inspect the relevant resources, and keep this request read-only. I’ll ask separately before any change."
+        "assistant_reply": "I’ll stay read-only on the resources you granted, and ask before any change."
       }
     },
     {

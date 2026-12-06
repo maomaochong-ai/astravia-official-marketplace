@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Review this Worker, add the right storage binding, test it locally and prepare a safe deployment plan.",
-        "assistant_reply": "I’ll inspect the project, check current Cloudflare guidance, apply Workers best practices, and keep deployment or account changes behind your approval."
+        "assistant_reply": "I’ll inspect the project, apply Workers guidance, and keep deploys behind your approval."
       }
     },
     {

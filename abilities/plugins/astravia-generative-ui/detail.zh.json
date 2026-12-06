@@ -40,7 +40,7 @@
         "template": "chat-over-canvas",
         "canvas": "generic",
         "user_prompt": "帮我对比一下 Rust 和 Go，用在新的后端服务上。",
-        "assistant_reply": "我做了一个 12 个维度的并排对比矩阵，附带代码对照页，以及能按你的约束条件给出倾向的选型助手。点开任意一行可以看理由。"
+        "assistant_reply": "我做了一个 12 维对比矩阵、代码对照页，以及能按你的约束给倾向的选型助手。"
       }
     },
     {

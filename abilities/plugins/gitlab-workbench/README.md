@@ -11,12 +11,17 @@ GitLab 侧的「待办 + 一件交给 AI」，由 `gh-workbench` 派生。设计
 | --- | --- |
 | 传输层 `domain/glab-client.ts` | ✅ `glab api`（REST + GraphQL）、`--hostname` 多实例、翻页、错误分类、`glab auth status`、`repo clone`、git 辅助 |
 | 实例与路径 `domain/instance.ts` | ✅ host 归一化（含端口语义）、多段命名空间、远端解析、缓存键、`/projects/:id` 编码 |
-| 假 GitLab `test/fake-glab.ts` | ✅ 按真实 REST 形状返回：分页、`state`/`scope`/`source_branch` 过滤、404、可注入失败 |
-| 收件箱（`/todos`）、MR 列表与详情、流水线、写操作 | ⬜ |
-| 工作台页、活动面板、交接、`gitlab_inbox` 工具 | ⬜ |
+| 项目定位 `domain/project-locator.ts` | ✅ `git remote -v` → `.git/config` 回退（向上查找 / worktree / 子模块）；未配实例时只认默认实例 |
+| 探测缓存 `features/current-project/services/project-probe-cache.ts` | ✅ 结论过期（项目 5min / 非项目 20s / git 不可用 10s）+ 原地重探 + `recheck` |
+| 收件箱 `domain/inbox.ts` / `inbox-queries.ts` | ✅ `/todos` 多实例并行、按动作分组、同一 MR 合并为一行 |
+| 流水线类型与状态 `domain/gitlab-types.ts` | ✅ MR / pipeline / job 形状；`manual`/`skipped` 不画成绿色 |
+| 假 GitLab `test/fake-glab.ts` | ✅ 分页、`state`/`scope`/`source_branch` 过滤、按实例失败、404、可注入失败 |
+| 实例设置页、工作台页、活动面板、MR 详情、流水线界面 | ⬜ |
+| 写操作、交接、`gitlab_inbox` 工具 | ⬜ |
 
-`activate()` 目前只建立客户端并自检一次登录状态，不注册任何贡献点：一个点开是空的面板比
-没有面板更糟。
+`activate()` 现在只建立客户端、探测一次默认实例的登录状态，不注册任何贡献点：一个点开是空的面板比
+没有面板更糟。所以本插件**仍未**登记进能力市场；`detail.json` / `detail.zh.json` / `ability.json`
+是登记时用的草案，现在不参与发布。
 
 ## 为什么走 `glab` 而不是存 token
 

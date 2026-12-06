@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "为一个全球 API 设计 Cloudflare 架构，需要持久状态、对象存储和私有源站访问。",
-        "assistant_reply": "我会拆分计算、状态、存储和网络访问，核对当前 Cloudflare 合同，并在更改任何资源前说明运维取舍。"
+        "assistant_reply": "我会拆分计算、状态、存储与网络访问，并在改动资源前说明取舍。"
       }
     },
     {
