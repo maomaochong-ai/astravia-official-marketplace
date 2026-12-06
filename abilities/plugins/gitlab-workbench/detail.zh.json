@@ -22,6 +22,27 @@
       }
     },
     {
+      "type": "feature-grid",
+      "title": "在对话里就能用，不只在面板里",
+      "items": [
+        {
+          "icon": "solar:chat-square-code-linear",
+          "title": "给的是清单，不是 JSON",
+          "description": "问「有什么等我处理」，回答里直接是可读的列表：group/project!编号、标题、为什么找你。点一行就打开对应项目。"
+        },
+        {
+          "icon": "solar:document-add-linear",
+          "title": "评审时看到真正的改动",
+          "description": "合并请求里是逐个文件的真实 diff——双行号、增删着色——而不是一串文件名。"
+        },
+        {
+          "icon": "solar:checklist-minimalistic-linear",
+          "title": "一次点击就能动手",
+          "description": "在同一张卡上批准、合并、重试 job；每个动作先给你看将发出的请求。"
+        }
+      ]
+    },
+    {
       "type": "stats",
       "title": "能做什么",
       "items": [
