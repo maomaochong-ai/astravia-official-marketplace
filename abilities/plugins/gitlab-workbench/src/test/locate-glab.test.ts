@@ -200,3 +200,23 @@ describe("host gating", () => {
         expect(client.describeBlocked()).toBe("undeclared");
     });
 });
+
+describe("per-command status", () => {
+    it("tells which of the six commands are blocked, undeclared or absent", async () => {
+        const run = vi.fn(async (file: string) => {
+            if (file === "glab") return { stdout: "glab 1.135.0", stderr: "", exitCode: 0 };
+            if (file === "git") throw new Error("Command disabled by user: git");
+            if (file === "where") throw new Error("Command not declared: where");
+            throw Object.assign(new Error(`Command failed to start: ${file} (ENOENT)`), { code: "ENOENT" });
+        });
+        const client = new GlabClient(run as never);
+        expect(await client.probeCommands()).toEqual([
+            { name: "glab", state: "ok" },
+            { name: "git", state: "disabled" },
+            { name: "where", state: "undeclared" },
+            { name: "which", state: "missing" },
+            { name: "cmd", state: "missing" },
+            { name: "sh", state: "missing" },
+        ]);
+    });
+});

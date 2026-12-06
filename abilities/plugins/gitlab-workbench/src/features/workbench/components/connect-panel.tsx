@@ -34,6 +34,7 @@ export function ConnectPanel({
     const [copied, setCopied] = useState(false);
     const [found, setFound] = useState<{ file: string; version: string } | null>(null);
     const [diagnosis, setDiagnosis] = useState<string | null>(null);
+    const [commands, setCommands] = useState<Array<{ name: string; state: string }>>([]);
 
     // 定位结果直接展示：找到了就写出版本与路径，没找到也不让人猜。
     useEffect(() => {
@@ -46,6 +47,12 @@ export function ConnectPanel({
             .catch(() => undefined);
         // 没找到时把 `glab --version` 的原始输出贴出来：宿主的门禁错误（"Command disabled by user"）
         // 与真的没装（ENOENT）长得很像，只有原文能区分。
+        void deps.client
+            .probeCommands()
+            .then((result) => {
+                if (live) setCommands(result);
+            })
+            .catch(() => undefined);
         void deps.client
             .diagnose()
             .then((result) => {
@@ -114,6 +121,25 @@ export function ConnectPanel({
             {blocked ? t("connect.blocked.body") : t(`connect.${need}.body`, { host: target.host, command: INSTALL_COMMANDS[platform], message: message ?? "" })}
             {found && need === "not-installed" ? (
                 <span className="mt-1 block max-w-sm text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">{t("connect.foundButBlocked")}</span>
+            ) : null}
+            {commands.length ? (
+                <span className="mt-1 flex max-w-sm flex-wrap items-center justify-center gap-1">
+                    {commands.map((command) => (
+                        <span
+                            key={command.name}
+                            className={`rounded-full px-1.5 py-px font-mono text-[10px] ${
+                                command.state === "ok"
+                                    ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                                    : command.state === "missing"
+                                      ? "bg-muted text-muted-foreground"
+                                      : "bg-amber-500/14 text-amber-700 dark:text-amber-400"
+                            }`}
+                            title={t(`connect.commandState.${command.state}`)}
+                        >
+                            {command.name}
+                        </span>
+                    ))}
+                </span>
             ) : null}
             {!found && diagnosis ? (
                 <span className="mt-1 block max-w-sm font-mono text-[10px] leading-relaxed break-all text-muted-foreground/80">{diagnosis}</span>

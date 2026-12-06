@@ -209,6 +209,30 @@ export class GlabClient {
         return this.blocked;
     }
 
+    /**
+     * 逐个探测插件需要的命令现在能不能跑。
+     *
+     * 宿主要求每条命令单独授权，升级后可能被重置；一旦 `git`、`where` 没有授权，
+     * 「从 git config 推家目录」「where 找路径」两条路一起断，只剩下猜目录。把每个命令的
+     * 状态列出来，用户就知道该在设置里勾哪几个。
+     */
+    async probeCommands(): Promise<Array<{ name: string; state: "ok" | "disabled" | "undeclared" | "missing" }>> {
+        const names = ["glab", "git", "where", "which", "cmd", "sh"];
+        const results: Array<{ name: string; state: "ok" | "disabled" | "undeclared" | "missing" }> = [];
+        for (const name of names) {
+            try {
+                await this.run(name, ["--version"], { timeoutMs: 6_000 });
+                results.push({ name, state: "ok" });
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                if (/command disabled by user/i.test(message)) results.push({ name, state: "disabled" });
+                else if (/command not declared/i.test(message)) results.push({ name, state: "undeclared" });
+                else results.push({ name, state: "missing" });
+            }
+        }
+        return results;
+    }
+
     /** 一次可用于排错的原始探测：`glab --version` 的输出或错误原文。 */
     async diagnose(): Promise<{ ok: boolean; detail: string }> {
         try {
@@ -429,7 +453,11 @@ export class GlabClient {
      */
     private async runWithDirPath(dir: string, args: string[], timeoutMs = TIMEOUT_MS) {
         if (!dir) throw new Error("No directory to look in");
-        return this.run("glab", args, { env: this.windowsShell ? { Path: dir } : { PATH: dir }, timeoutMs });
+        // Windows 环境里 `Path` 与 `PATH` 可能同时存在，宿主会把继承的那个也带上；
+        // 只覆盖一个时解析器可能读另一个（旧值）→ ENOENT。两个键一起给。
+        const env: Record<string, string> = { PATH: dir };
+        if (this.windowsShell) env.Path = dir;
+        return this.run("glab", args, { env, timeoutMs });
     }
 
     /** 这次解析用的是不是 Windows 的 shell（cmd）而不是 POSIX sh。 */
