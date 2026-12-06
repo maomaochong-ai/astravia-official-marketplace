@@ -1,0 +1,7 @@
+{
+  "name": "GitLab Workbench",
+  "description": "See the merge requests waiting on you across your GitLab instances, then hand one to the AI in its own clone with the pipeline, review and branch context already filled in.",
+  "guidingWords.inbox": "What needs me on GitLab?",
+  "guidingWords.review": "Review this merge request with the pipeline in mind",
+  "guidingWords.pipeline": "Why did the pipeline on this branch fail?"
+}

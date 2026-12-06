@@ -1,0 +1,40 @@
+{
+  "id": "gitlab-workbench",
+  "name": "%name%",
+  "version": "0.1.0",
+  "pluginApiVersion": "^2.4.0",
+  "entry": "dist/mf-manifest.json",
+  "moduleFederation": {
+    "remoteName": "gitlab_workbench",
+    "expose": "./plugin"
+  },
+  "styles": [
+    "dist/style.css"
+  ],
+  "permissions": [
+    "ui.slot.workspace-view",
+    "ui.slot.activity-tab",
+    "ui.slot.global",
+    "agent.command.run",
+    "agent.session.write",
+    "agent.tools.register",
+    "agent.toolHandler.execute",
+    "storage.read",
+    "storage.write",
+    "fs.read",
+    "shell.openExternal"
+  ],
+  "commands": [
+    "glab",
+    "git",
+    "find"
+  ],
+  "guidingWords": [
+    "%guidingWords.inbox%",
+    "%guidingWords.review%",
+    "%guidingWords.pipeline%"
+  ],
+  "description": "%description%",
+  "author": "Astravia",
+  "defaultLocale": "en"
+}

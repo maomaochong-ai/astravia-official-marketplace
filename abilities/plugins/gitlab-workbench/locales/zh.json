@@ -1,0 +1,7 @@
+{
+  "name": "GitLab 工作台",
+  "description": "一个页面看清各个 GitLab 实例里等你处理的合并请求，点一条就在它自己的克隆里交给 AI，流水线、评审与分支的上下文已经写好。",
+  "guidingWords.inbox": "GitLab 上有什么需要我处理的？",
+  "guidingWords.review": "结合流水线帮我评审这个合并请求",
+  "guidingWords.pipeline": "这个分支的流水线为什么失败？"
+}
