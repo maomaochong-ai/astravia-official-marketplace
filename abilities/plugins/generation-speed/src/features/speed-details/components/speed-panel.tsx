@@ -1,5 +1,5 @@
 import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
-import { toSpeedReadout } from "../../../domain/speed-readout";
+import { isSnapshotStale, toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
 import { SpeedSparkline } from "./speed-sparkline";
@@ -24,6 +24,7 @@ export function SpeedPanel({
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
+	const stale = isSnapshotStale(snapshot);
 	if (!readout || !call) {
 		return (
 			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -32,8 +33,8 @@ export function SpeedPanel({
 		);
 	}
 
-	const live = readout.state === "live";
-	const running = turn?.status === "running";
+	const live = readout.state === "live" && !stale;
+	const running = turn?.status === "running" && !stale;
 	// 大号速度：生成中看最近 2 秒（始终估算），轮次结束后看整轮平均，其余看本次调用平均。
 	const hero = live
 		? { value: readout.tokensPerSecond, approximate: true, caption: t("details.liveSpeed") }
@@ -41,7 +42,7 @@ export function SpeedPanel({
 			? { value: turn.tokensPerSecond, approximate: turn.estimated, caption: t("details.turnAverage") }
 			: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
 	const heroText = formatSpeed(hero.value, hero.approximate).replace(/ tok\/s$/, "");
-	const status = running ? t(`phase.${snapshot.phase}`) : t(`turnStatus.${turn?.status ?? "completed"}`);
+	const status = stale ? t("readout.stale") : running ? t(`phase.${snapshot.phase}`) : t(`turnStatus.${turn?.status ?? "completed"}`);
 	const showEstimateNote = hero.approximate || call.estimated;
 
 	return (

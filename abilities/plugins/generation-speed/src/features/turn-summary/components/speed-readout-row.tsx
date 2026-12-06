@@ -1,5 +1,5 @@
 import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
-import { toSpeedReadout } from "../../../domain/speed-readout";
+import { isSnapshotStale, toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import { SpeedIcon } from "./speed-icon";
 
@@ -13,13 +13,15 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	const { call, turn } = snapshot;
 	if (!readout || !call || readout.state === "empty") return null;
 
-	const live = readout.state === "live";
-	const running = turn?.status === "running";
+	// 宿主停更时不再声称「生成中」：宁可显示结算值或「—」，也不把「等待首字」永远钉在屏幕上。
+	const stale = isSnapshotStale(snapshot);
+	const live = readout.state === "live" && !stale;
+	const running = turn?.status === "running" && !stale;
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
 	const speed =
 		!running && turn
 			? formatSpeed(turn.tokensPerSecond, turn.estimated)
-			: readout.state === "waiting"
+			: readout.state === "waiting" && !stale
 				? t("readout.waiting")
 				: formatSpeed(readout.tokensPerSecond, readout.approximate);
 
@@ -46,6 +48,7 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 			</span>
 			<span className="shrink-0 font-medium tabular-nums text-foreground">{speed}</span>
 			{running ? <span className="shrink-0">{t(`phase.${snapshot.phase}`)}</span> : null}
+			{stale ? <span className="shrink-0">{t("readout.stale")}</span> : null}
 			{details.length > 0 ? <span className="min-w-0 truncate tabular-nums">{details.join(" · ")}</span> : null}
 		</button>
 	);

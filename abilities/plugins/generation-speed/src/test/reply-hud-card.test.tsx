@@ -85,6 +85,7 @@ fetchedPagesStore.handle({ type: "conversation-changed", conversation: { id: "s1
 describe("reply HUD card: speed row", () => {
 	it("shows the live speed and phase while the turn is generating", () => {
 		snapshot = makeSnapshot({
+			sampledAt: Date.now(),
 			phase: "text",
 			call: makeCall({ status: "streaming", recentTokensPerSecond: 123, estimated: true, endedAt: null }),
 			turn: makeTurn({ status: "running", endedAt: null, modelCalls: 1, outputTokens: 300, estimated: true }),
@@ -93,6 +94,20 @@ describe("reply HUD card: speed row", () => {
 		expect(screen.getByText("≈123 tok/s")).toBeTruthy();
 		expect(screen.getByText("Writing the reply")).toBeTruthy();
 		expect(screen.getByRole("button").textContent).toContain("first token 400 ms · ≈300 output tokens");
+	});
+
+	it("stops claiming a live phase when the host stopped pushing readings", () => {
+		// 用户切去看别的会话时回复在后台跑完：宿主那边这条读数就停在「已发出请求」，
+		// 这一行不能把「等待首字」永远钉在屏幕上。
+		snapshot = makeSnapshot({
+			sampledAt: Date.now() - 10 * 60_000,
+			phase: "waiting",
+			call: makeCall({ status: "streaming", firstTokenAt: null, lastTokenAt: null, endedAt: null, outputTokens: 0, tokensPerSecond: null, usage: null }),
+			turn: makeTurn({ status: "running", endedAt: null, outputTokens: 0, tokensPerSecond: null }),
+		});
+		render(<TurnSpeedCard />);
+		expect(screen.queryByText("Waiting for first token")).toBeNull();
+		expect(screen.getByText("No live reading")).toBeTruthy();
 	});
 
 	it("settles on the turn average with real tokens after the turn completes", () => {
@@ -139,6 +154,8 @@ describe("reply HUD card: speed row", () => {
 	});
 
 	it("draws the live speed trend in the dialog while generating", async () => {
+		// 采样时刻必须是「刚刚」，否则会被当成停更快照（宿主停推）。
+		const base = Date.now();
 		const streaming = (sampledAt: number, value: number) =>
 			makeSnapshot({
 				sampledAt,
@@ -146,11 +163,11 @@ describe("reply HUD card: speed row", () => {
 				call: makeCall({ status: "streaming", recentTokensPerSecond: value, estimated: true, endedAt: null, usage: null }),
 				turn: makeTurn({ status: "running", endedAt: null }),
 			});
-		snapshot = streaming(1000, 80);
+		snapshot = streaming(base, 80);
 		const { rerender } = render(<TurnSpeedCard />);
 		for (const [at, value] of [
-			[1250, 95],
-			[1500, 120],
+			[base + 250, 95],
+			[base + 500, 120],
 		] as const) {
 			snapshot = streaming(at, value);
 			act(() => rerender(<TurnSpeedCard />));

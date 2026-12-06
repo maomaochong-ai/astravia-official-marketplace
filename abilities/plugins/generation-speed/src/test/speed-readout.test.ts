@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatDuration, formatSpeed, formatTokens } from "../shared/formatters/metric-format";
-import { toSpeedReadout } from "../domain/speed-readout";
+import { isSnapshotStale, STALE_BEFORE_FIRST_TOKEN_MS, STALE_STREAMING_MS, toSpeedReadout } from "../domain/speed-readout";
 import { makeCall, makeSnapshot } from "./metrics-fixtures";
 
 describe("toSpeedReadout", () => {
@@ -51,6 +51,34 @@ describe("toSpeedReadout", () => {
 	it("reports waiting before the first token and empty before any generation", () => {
 		expect(toSpeedReadout(makeSnapshot({ phase: "waiting" }))?.state).toBe("waiting");
 		expect(toSpeedReadout(makeSnapshot({ call: null }))?.state).toBe("empty");
+	});
+});
+
+describe("isSnapshotStale", () => {
+	const streaming = (firstTokenAt: number | null) =>
+		makeSnapshot({
+			sampledAt: 10_000,
+			phase: firstTokenAt === null ? "waiting" : "text",
+			call: makeCall({ status: "streaming", firstTokenAt, endedAt: null }),
+		});
+
+	it("stays fresh right after the host pushed a sample", () => {
+		expect(isSnapshotStale(streaming(9_500), 10_500)).toBe(false);
+	});
+
+	it("flags a stream that stopped receiving samples", () => {
+		// 首字之后宿主每 250ms 推一次：4 秒没有新样本就是停推了。
+		expect(isSnapshotStale(streaming(9_500), 10_000 + STALE_STREAMING_MS - 1)).toBe(false);
+		expect(isSnapshotStale(streaming(9_500), 10_000 + STALE_STREAMING_MS + 1)).toBe(true);
+	});
+
+	it("gives the first token a long grace period, matching the host's own stall limit", () => {
+		expect(isSnapshotStale(streaming(null), 10_000 + 30_000)).toBe(false);
+		expect(isSnapshotStale(streaming(null), 10_000 + STALE_BEFORE_FIRST_TOKEN_MS + 1)).toBe(true);
+	});
+
+	it("never flags a finished call, however old the snapshot is", () => {
+		expect(isSnapshotStale(makeSnapshot(), Date.now() + 24 * 3600_000)).toBe(false);
 	});
 });
 
