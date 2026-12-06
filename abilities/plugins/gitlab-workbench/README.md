@@ -16,6 +16,16 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 | `gitlab_inbox` Agent tool | Returns the same to-do list to the AI, e.g. for "what needs me on GitLab?" or a scheduled morning digest. |
 | **In the conversation** | The tool call renders as a card instead of JSON: each item with its project, number, why it is waiting and a reminder count; a row opens the project, the arrow opens GitLab. Pending, failed and empty states each say what happened. |
 
+## Getting connected
+
+The plugin never asks for a token of its own and never installs system software silently. What it does instead, when `glab` is missing or signed out, is hand the job to the AI in the current conversation:
+
+- **Let the AI install it** puts a prompt in the input with the platform's install command, the `glab auth login --hostname <host>` step, a token fallback for instances where the OAuth callback cannot complete (VPN, internal DNS, issuer mismatch), and the verification commands. The user reviews and sends it.
+- **Copy the command** puts just the command on the clipboard, for people who prefer their own terminal.
+- **Retry** re-probes login and reloads the inbox, so the panel fills in without a restart.
+
+In **Settings → Instances**, clicking a host runs the real check: is there a session, and does `projects?membership=true` come back with a count. Three failures are separated — no session, expired/invalid token, network unreachable — because each needs a different next step.
+
 ## Instances
 
 One plugin, many deployments. `gitlab.com` and any self-hosted host can be configured side by side in Settings → *Instances* (one host per line, port included when the web UI uses one).
@@ -27,6 +37,10 @@ One plugin, many deployments. `gitlab.com` and any self-hosted host can be confi
 ## Diffs
 
 A merge request opens with its changed files as real unified diffs: two gutters, added and removed lines colored, hunk headers kept, each file collapsible. The text comes from `merge_requests/:iid/diffs`; when GitLab omits it because the diff is too large, the file says so instead of showing an empty box.
+
+## Issues
+
+The third tab lists a project's issues, defaulting to **assigned to me**; switch scope or state above the list. Clicking an issue puts a triage prompt into the conversation input, and the arrow opens it in GitLab. Counts come from `X-Total`.
 
 ## Pipelines
 
@@ -62,6 +76,7 @@ Answers expire and are re-checked in place: a project 5 min, "no project here" 2
 - Merge request lists read `X-Total` and `X-Next-Page` from `glab api -i`: the count is exact and "load more" appears only when GitLab says there is another page.
 - A failing instance is reported next to the list, not instead of it: the other instances still show their items.
 - Background refresh defaults to every 5 minutes (Settings → *Background refresh*, 0 turns it off); new to-dos raise a toast.
+- **Mark as handled** on an inbox row calls `POST /todos/:id/mark_as_done` for every reminder behind that row, then drops it locally. Failures are counted and the list is reloaded so it never claims more than GitLab agrees with.
 - Settings and the last snapshot are kept in the plugin's private storage (`~/.astravia/plugin-data/gitlab-workbench/`).
 
 ## Approvals and tiers
@@ -73,6 +88,7 @@ Free instances expose approve, unapprove, reset and the approval state; approval
 | Permission | Why |
 | --- | --- |
 | `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitLab page and the project tab |
+| `ui.slot.tool-call` | Optional: renders `gitlab_inbox` as a list in the transcript. Without it the host's default tool row is used and nothing else changes. |
 | `agent.command.run` (`glab`, `git`) | Read GitLab through `glab`, detect clones with `git` |
 | `agent.session.write` | Put a hand-off brief into the conversation input |
 | `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
