@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { RemoteTarget } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones, type CommitDetail } from "../../../domain/project-extras";
+import { listBranches } from "../../../domain/repository";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { ChipGroup, RefSelect, SearchField } from "./list-toolbar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { relativeTime } from "../../../shared/formatters/relative-time";
@@ -18,7 +20,8 @@ const chip = (active: boolean) => `h-6 rounded-full px-2.5 text-[11px] transitio
 /** Merge requests of the open project, with the state filter and "load more". */
 export function MergeRequestsPanel({ deps, project, onOpen }: { deps: WorkbenchDeps; project: RemoteTarget; onOpen: (mr: MergeRequestRow) => void }) {
     const { t, locale } = useTranslation();
-    const [state, setState] = useState<"opened" | "merged" | "closed">("opened");
+    const [state, setState] = useState<"opened" | "merged" | "closed" | "all">("opened");
+    const [search, setSearch] = useState("");
     const [items, setItems] = useState<MergeRequestRow[]>([]);
     const [total, setTotal] = useState<number | null>(null);
     const [hasMore, setHasMore] = useState(false);
@@ -31,7 +34,7 @@ export function MergeRequestsPanel({ deps, project, onOpen }: { deps: WorkbenchD
             setLoading(true);
             setError(null);
             try {
-                const result = await listMergeRequests(deps.client, project.host, project.path, { state, perPage: PER_PAGE, page: nextPage });
+                const result = await listMergeRequests(deps.client, project.host, project.path, { state, search, perPage: PER_PAGE, page: nextPage });
                 setItems((previous) => (nextPage === 1 ? result.items : [...previous, ...result.items]));
                 setTotal(result.total);
                 setHasMore(result.hasMore);
@@ -42,7 +45,7 @@ export function MergeRequestsPanel({ deps, project, onOpen }: { deps: WorkbenchD
                 setLoading(false);
             }
         },
-        [deps.client, project.host, project.path, state],
+        [deps.client, project.host, project.path, state, search],
     );
 
     useEffect(() => {
@@ -59,15 +62,16 @@ export function MergeRequestsPanel({ deps, project, onOpen }: { deps: WorkbenchD
 
     return (
         <div className="flex flex-col gap-1 p-2">
-            <div className="flex items-center gap-1 px-1">
+            <div className="flex flex-wrap items-center gap-1 px-1">
                 <div role="group" aria-label={t("project.stateFilter")} className={stateTone}>
-                    {(["opened", "merged", "closed"] as const).map((value) => (
+                    {(["opened", "merged", "closed", "all"] as const).map((value) => (
                         <button key={value} type="button" aria-pressed={state === value} onClick={() => setState(value)} className={chip(state === value)}>
                             {t(`mr.state.${value}`)}
                         </button>
                     ))}
                 </div>
-                {total !== null ? <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{total}</span> : null}
+                <SearchField value={search} onChange={setSearch} placeholder={t("filter.searchMr")} />
+                {total !== null ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{total}</span> : null}
             </div>
             {loading && !items.length ? (
                 <InboxSkeleton rows={5} />
@@ -98,11 +102,27 @@ export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [open, setOpen] = useState<string | null>(null);
+    const [branches, setBranches] = useState<string[]>([]);
+    const [ref, setRef] = useState("");
+    const [search, setSearch] = useState("");
+
+    // 分支列表只取一次：切项目时才需要重取。
+    useEffect(() => {
+        let live = true;
+        void listBranches(deps.client, project.host, project.path).then((list) => {
+            if (!live) return;
+            setBranches(list);
+            setRef((current) => (current && list.includes(current) ? current : (list[0] ?? "")));
+        });
+        return () => {
+            live = false;
+        };
+    }, [deps.client, project.host, project.path]);
 
     useEffect(() => {
         let live = true;
         setLoading(true);
-        void listCommits(deps.client, project.host, project.path, { page: 1 })
+        void listCommits(deps.client, project.host, project.path, { page: 1, ref: ref || undefined })
             .then((result) => {
                 if (!live) return;
                 setItems(result.items);
@@ -115,15 +135,24 @@ export function CommitsPanel({ deps, project }: { deps: WorkbenchDeps; project: 
         return () => {
             live = false;
         };
-    }, [deps.client, project.host, project.path]);
+    }, [deps.client, project.host, project.path, ref]);
 
     if (error) return <EmptyState title={t("commits.loadFailed")}>{error instanceof Error ? error.message : String(error)}</EmptyState>;
-    if (loading && !items.length) return <div className="p-2"><InboxSkeleton rows={6} /></div>;
-    if (!items.length) return <EmptyState title={t("commits.empty")} />;
+
+    const needle = search.trim().toLowerCase();
+    const visible = needle
+        ? items.filter((commit) => commit.title.toLowerCase().includes(needle) || commit.shortId.toLowerCase().includes(needle) || (commit.authorName ?? "").toLowerCase().includes(needle))
+        : items;
 
     return (
         <div className="flex flex-col gap-0.5 p-2">
-            {items.map((commit) => (
+            <div className="flex flex-wrap items-center gap-1 px-0.5 pb-1">
+                {branches.length > 1 ? <RefSelect value={ref} options={branches} onChange={setRef} /> : null}
+                <SearchField value={search} onChange={setSearch} placeholder={t("filter.searchCommit")} />
+            </div>
+            {loading && !items.length ? <InboxSkeleton rows={6} /> : null}
+            {!loading && !visible.length ? <EmptyState title={t("commits.empty")} /> : null}
+            {visible.map((commit) => (
                 <button
                     key={commit.id}
                     type="button"
@@ -169,11 +198,12 @@ export function MembersPanel({ deps, project }: { deps: WorkbenchDeps; project: 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [open, setOpen] = useState<MemberRow | null>(null);
+    const [query, setQuery] = useState("");
 
     useEffect(() => {
         let live = true;
         setLoading(true);
-        void listMembers(deps.client, project.host, project.path)
+        void listMembers(deps.client, project.host, project.path, { query: query.trim() || undefined })
             .then((result) => {
                 if (!live) return;
                 setItems(result.items);
@@ -184,12 +214,16 @@ export function MembersPanel({ deps, project }: { deps: WorkbenchDeps; project: 
         return () => {
             live = false;
         };
-    }, [deps.client, project.host, project.path]);
+    }, [deps.client, project.host, project.path, query]);
 
     if (error) return <EmptyState title={t("members.loadFailed")}>{error instanceof Error ? error.message : String(error)}</EmptyState>;
-    if (loading) return <div className="p-2"><InboxSkeleton rows={5} /></div>;
     return (
         <div className="flex flex-col gap-0.5 p-2">
+            <div className="px-0.5 pb-1">
+                <SearchField value={query} onChange={setQuery} placeholder={t("filter.searchMember")} />
+            </div>
+            {loading && !items.length ? <InboxSkeleton rows={5} /> : null}
+            {!loading && !items.length ? <EmptyState title={t("members.empty")} /> : null}
             {items.map((member) => (
                 <button
                     key={member.id}
@@ -218,11 +252,13 @@ export function MilestonesPanel({ deps, project }: { deps: WorkbenchDeps; projec
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [open, setOpen] = useState<MilestoneRow | null>(null);
+    const [state, setState] = useState<"active" | "closed" | "all">("active");
+    const [search, setSearch] = useState("");
 
     useEffect(() => {
         let live = true;
         setLoading(true);
-        void listMilestones(deps.client, project.host, project.path)
+        void listMilestones(deps.client, project.host, project.path, { state })
             .then((result) => {
                 if (!live) return;
                 setItems(result.items);
@@ -233,14 +269,28 @@ export function MilestonesPanel({ deps, project }: { deps: WorkbenchDeps; projec
         return () => {
             live = false;
         };
-    }, [deps.client, project.host, project.path]);
+    }, [deps.client, project.host, project.path, state]);
 
     if (error) return <EmptyState title={t("milestones.loadFailed")}>{error instanceof Error ? error.message : String(error)}</EmptyState>;
-    if (loading) return <div className="p-2"><InboxSkeleton rows={4} /></div>;
-    if (!items.length) return <EmptyState title={t("milestones.empty")}>{t("milestones.emptyBody")}</EmptyState>;
+
+    const needle = search.trim().toLowerCase();
+    const visible = needle ? items.filter((milestone) => milestone.title.toLowerCase().includes(needle)) : items;
+
     return (
         <div className="flex flex-col gap-0.5 p-2">
-            {items.map((milestone) => (
+            <div className="flex flex-wrap items-center gap-1 px-0.5 pb-1">
+                <ChipGroup
+                    label={t("milestones.state")}
+                    values={["active", "closed", "all"] as const}
+                    value={state}
+                    onChange={setState}
+                    format={(value) => t(`milestones.state.${value}`)}
+                />
+                <SearchField value={search} onChange={setSearch} placeholder={t("filter.searchMilestone")} />
+            </div>
+            {loading && !items.length ? <InboxSkeleton rows={4} /> : null}
+            {!loading && !visible.length ? <EmptyState title={t("milestones.empty")}>{t("milestones.emptyBody")}</EmptyState> : null}
+            {visible.map((milestone) => (
                 <button
                     key={milestone.id}
                     type="button"

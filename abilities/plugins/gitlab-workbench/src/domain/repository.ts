@@ -30,6 +30,19 @@ export async function listTree(client: GlabClient, host: string, path: string, o
 /** Above this the file is not worth showing in a panel; GitLab's blob endpoint has its own cap too. */
 export const MAX_FILE_BYTES = 200_000;
 
+/** Branch names of the project, most recently committed first. */
+export async function listBranches(client: GlabClient, host: string, path: string, search?: string): Promise<string[]> {
+    const body = await client
+        .api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/repository/branches`, {
+            host,
+            fields: { search: search?.trim() || undefined, per_page: 100, order_by: "updated", sort: "desc" },
+        })
+        .catch(() => []);
+    return (Array.isArray(body) ? body : [])
+        .map((entry) => (typeof entry.name === "string" ? entry.name : null))
+        .filter((name): name is string => name !== null);
+}
+
 export interface FileText {
     content: string;
     truncated: boolean;

@@ -1,9 +1,10 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
-import { type FileText, type TreeEntry, listTree, readRepositoryFile } from "../../../domain/repository";
+import { type FileText, type TreeEntry, listBranches, listTree, readRepositoryFile } from "../../../domain/repository";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { RefSelect } from "./list-toolbar";
 
 /**
  * The repository at a glance: folders you can walk into and files you can read without leaving.
@@ -18,20 +19,34 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
     const [file, setFile] = useState<{ path: string; text: FileText } | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
+    const [branches, setBranches] = useState<string[]>([]);
+    const [ref, setRef] = useState(refName ?? "");
+
+    useEffect(() => {
+        let live = true;
+        void listBranches(deps.client, host, project).then((list) => {
+            if (!live) return;
+            setBranches(list);
+            setRef((current) => (current && list.includes(current) ? current : (list[0] ?? refName ?? "")));
+        });
+        return () => {
+            live = false;
+        };
+    }, [deps.client, host, project, refName]);
 
     const load = useCallback(
         async (path: string) => {
             setLoading(true);
             setError(null);
             try {
-                setEntries(await listTree(deps.client, host, project, { path, ref: refName }));
+                setEntries(await listTree(deps.client, host, project, { path, ref: ref || undefined }));
             } catch (reason) {
                 setError(reason);
             } finally {
                 setLoading(false);
             }
         },
-        [deps.client, host, project, refName],
+        [deps.client, host, project, ref],
     );
 
     useEffect(() => {
@@ -42,7 +57,7 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
     const openFile = async (path: string) => {
         setFile({ path, text: { content: t("files.loading"), truncated: false, binary: false } });
         try {
-            const text = await readRepositoryFile(deps.client, host, project, path, refName);
+            const text = await readRepositoryFile(deps.client, host, project, path, ref || undefined);
             setFile({ path, text });
         } catch (reason) {
             setFile({ path, text: { content: reason instanceof Error ? reason.message : String(reason), truncated: false, binary: false } });
@@ -74,7 +89,13 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
                         </button>
                     </span>
                 ))}
-                {refName ? <span className="ml-auto shrink-0 truncate">@ {refName}</span> : null}
+                {branches.length ? (
+                    <span className="ml-auto shrink-0">
+                        <RefSelect value={ref} options={branches} onChange={setRef} />
+                    </span>
+                ) : refName ? (
+                    <span className="ml-auto shrink-0 truncate">@ {refName}</span>
+                ) : null}
             </div>
 
             {file ? (

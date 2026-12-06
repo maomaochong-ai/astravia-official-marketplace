@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { InboxItem } from "../../../domain/inbox";
 import { type RemoteTarget, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, fetchMergeRequest, fetchMergeRequestDiffs, listMergeRequests } from "../../../domain/merge-requests";
+import { listProjects } from "../../../domain/projects";
 import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones } from "../../../domain/project-extras";
 import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -30,6 +31,7 @@ import {
 } from "./project-tabs";
 import { PipelinePanel } from "./pipeline-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
+import { ProjectPicker } from "./project-picker";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
 
 import { SettingsDialog } from "./settings-dialog";
@@ -174,7 +176,6 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         state.connection.kind === "token-invalid" ||
         state.connection.kind === "command-disabled";
     const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
-    const recent = state.settings.recentProjects.filter((key) => key !== (project ? `${project.host}:${project.path}` : ""));
 
     const listColumn = useMemo(() => {
         if (needsSetup) {
@@ -236,29 +237,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             );
         }
         if (!project) {
+            // 没有项目时不再只列「最近」：头部的仓库选择器才是入口，这里只说清楚下一步。
             return (
-                <div className="flex flex-col gap-2 p-1">
-                    <p className="m-0 px-1 text-[12px] text-muted-foreground">{t("project.pick.body")}</p>
-                    {recent.length ? (
-                        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                            {recent.map((key) => {
-                                const [host, ...rest] = key.split(":");
-                                const path = rest.join(":");
-                                return (
-                                    <li key={key}>
-                                        <button
-                                            type="button"
-                                            onClick={() => setProject({ host, path })}
-                                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/45"
-                                        >
-                                            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{path}</span>
-                                            <span className="shrink-0 text-[10px] text-muted-foreground">{host}</span>
-                                        </button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    ) : null}
+                <div className="p-1">
+                    <EmptyState title={t("project.pick.title")}>{t("project.pick.body")}</EmptyState>
                 </div>
             );
         }
@@ -269,7 +251,36 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (tab === "members") return <MembersPanel deps={deps} project={project} />;
         if (tab === "milestones") return <MilestonesPanel deps={deps} project={project} />;
         return <MergeRequestsPanel deps={deps} project={project} onOpen={setOpenMr} />;
-    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, recent]);
+    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps]);
+
+    /**
+     * Pick a project without the user having to.
+     *
+     * The workbench used to start empty unless a folder had been opened before, which reads as
+     * "it cannot see my repositories". Prefer the most recent project, otherwise the first project
+     * the account can see on the connected instance.
+     */
+    useEffect(() => {
+        if (project || state.connection.kind !== "ready") return;
+        const [recentKey] = state.settings.recentProjects;
+        if (recentKey) {
+            const [host, ...rest] = recentKey.split(":");
+            if (rest.length) setProject({ host, path: rest.join(":") });
+            return;
+        }
+        const host = state.connection.hosts[0];
+        if (!host) return;
+        let live = true;
+        void listProjects(deps.client, host, { perPage: 1 })
+            .then((page) => {
+                const first = page.items[0];
+                if (live && first) setProject({ host, path: first.path });
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [project, state.connection, state.settings.recentProjects, deps.client]);
 
     // The right pane: whatever the current tab has open.
     useEffect(() => {
@@ -277,6 +288,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setOpenCommit(null);
         setOpenMember(null);
         setOpenMilestone(null);
+        setSelected(null);
     }, [tab, project?.host, project?.path]);
 
     const detail = useMemo(() => {
@@ -306,28 +318,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
                     {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
                     <span className="flex-1" />
-                    {recent.length && project ? (
-                        <label className="flex shrink-0 items-center gap-1">
-                            <span className="sr-only">{t("project.switch")}</span>
-                            <select
-                                value={`${project.host}:${project.path}`}
-                                onChange={(event) => {
-                                    const [host, ...rest] = event.target.value.split(":");
-                                    setProject({ host, path: rest.join(":") });
-                                }}
-                                className="h-6 max-w-[14rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                                <option value={`${project.host}:${project.path}`}>{project.path}</option>
-                                {recent.map((key) => {
-                                    const [host, ...rest] = key.split(":");
-                                    return (
-                                        <option key={key} value={key}>
-                                            {rest.join(":")} · {host}
-                                        </option>
-                                    );
-                                })}
-                            </select>
-                        </label>
+                    {state.connection.kind === "ready" ? (
+                        <ProjectPicker
+                            deps={deps}
+                            project={project}
+                            hosts={[...new Set([...(project ? [project.host] : []), ...state.connection.hosts])]}
+                            onPick={(target) => {
+                                setProject(target);
+                                setSelected(null);
+                            }}
+                        />
                     ) : null}
                     {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
                 </div>

@@ -5,6 +5,7 @@ import { listIssues } from "../../../domain/issues";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { SearchField } from "./list-toolbar";
 
 const PER_PAGE = 25;
 
@@ -17,7 +18,8 @@ const PER_PAGE = 25;
 export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host: string; project: string }) {
     const { t, locale } = useTranslation();
     const [scope, setScope] = useState<"assigned_to_me" | "all">("assigned_to_me");
-    const [state, setState] = useState<"opened" | "closed">("opened");
+    const [state, setState] = useState<"opened" | "closed" | "all">("opened");
+    const [search, setSearch] = useState("");
     const [items, setItems] = useState<IssueRow[]>([]);
     const [total, setTotal] = useState<number | null>(null);
     const [hasMore, setHasMore] = useState(false);
@@ -30,7 +32,7 @@ export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host
             setLoading(true);
             setError(null);
             try {
-                const result = await listIssues(deps.client, host, project, { scope, state, page: nextPage, perPage: PER_PAGE });
+                const result = await listIssues(deps.client, host, project, { scope, state, search, page: nextPage, perPage: PER_PAGE });
                 setItems((previous) => (nextPage === 1 ? result.items : [...previous, ...result.items]));
                 setTotal(result.total);
                 setHasMore(result.hasMore);
@@ -41,7 +43,7 @@ export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host
                 setLoading(false);
             }
         },
-        [deps.client, host, project, scope, state],
+        [deps.client, host, project, scope, state, search],
     );
 
     useEffect(() => {
@@ -79,7 +81,7 @@ export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host
                     ))}
                 </div>
                 <div role="group" aria-label={t("issues.state")} className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
-                    {(["opened", "closed"] as const).map((value) => (
+                    {(["opened", "closed", "all"] as const).map((value) => (
                         <button
                             key={value}
                             type="button"
@@ -91,7 +93,9 @@ export function IssuesPanel({ deps, host, project }: { deps: WorkbenchDeps; host
                         </button>
                     ))}
                 </div>
-                <span className="flex-1" />
+                <span className="min-w-0 flex-1">
+                    <SearchField value={search} onChange={setSearch} placeholder={t("filter.searchIssue")} />
+                </span>
                 {total !== null ? <span className="text-[11px] tabular-nums text-muted-foreground">{total}</span> : null}
             </div>
 
