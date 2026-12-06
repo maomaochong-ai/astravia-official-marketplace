@@ -1,0 +1,111 @@
+# GitLab Workbench
+
+An Astravia plugin that turns GitLab into a to-do list and hands any item to the AI with its context.
+
+## Requirements
+
+- Astravia Desktop 0.5.59 or later
+- [GitLab CLI](https://gitlab.com/gitlab-org/cli) installed and signed in (`glab auth login --hostname <host>`). The plugin runs `glab` with your login; it never reads or stores a token.
+
+## Surfaces
+
+| Surface | What it does |
+| --- | --- |
+| **GitLab** page (sidebar) | *Inbox*: every pending to-do across your instances — review requests, assignments, mentions and failed pipelines — merged into one row per merge request, ordered by what unblocks other people. *Merge requests*: one project's open merge requests with a detail pane holding the pipeline, approvals, changed files and comments. Sidebar badge = number of pending to-dos. |
+| **Project** activity tab | Shown in conversations whose folder is a clone of a GitLab project: project counters and the open merge requests, each with its latest pipeline status. The workbench button opens the same project with room for the diff. |
+| `gitlab_inbox` Agent tool | Returns the same to-do list to the AI, e.g. for "what needs me on GitLab?" or a scheduled morning digest. |
+
+## Instances
+
+One plugin, many deployments. `gitlab.com` and any self-hosted host can be configured side by side in Settings → *Instances* (one host per line, port included when the web UI uses one).
+
+- Every request carries `--hostname`, because `glab` otherwise guesses from the current directory's remote and can answer with another instance's data.
+- Cache keys, remembered clone paths and to-do deduplication all include the host: `group/project` on two instances are two projects.
+- HTTPS port belongs to the instance (`https://gitlab.example.com:8443`); an SSH port does not (`ssh://git@host:2222` still serves its web UI on `https://host`).
+
+## Pipelines
+
+The pane answers "which stage stopped it, and what did the job say" rather than "red or green":
+
+- stages with their jobs, durations and the worst outcome of each stage;
+- the tail of a failed job's log, read from `jobs/:id/trace` (plain text, not JSON);
+- retry or cancel a pipeline, retry or cancel a job — each confirmed first, with the exact request shown;
+- polling only while the pipeline can still change.
+
+`manual` and `skipped` are shown as neutral, never as passing: a pipeline nobody ran has verified nothing.
+
+## Hand-offs
+
+*Review with AI*, *Fix the pipeline* and *Triage* put a brief into the current conversation's input (not sent) and start from the item's own clone: project, merge request, source and target branch, pipeline state and the failing jobs. Every brief tells the AI to draft and wait for confirmation before committing, pushing, merging, approving or commenting.
+
+The folder is looked up in this order: the remembered clone (verified against the project's remote) → a clone found through Settings → *Code folders* → the guide dialog, which can point at an existing clone or run `glab repo clone` into a chosen parent.
+
+## Finding the clone
+
+The activity tab needs one fact: which GitLab project the conversation's folder belongs to. It asks twice, because the first way is not always available:
+
+1. `git remote -v` in that folder;
+2. the folder's own `.git/config`, read with the plugin's file permission — walked upwards like git does, so a conversation started in `repo/packages/app` still finds the clone. Linked worktrees (`gitdir:` pointer plus `commondir`) and submodules are followed.
+
+The second exists because on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn, and an app-launched Astravia may not have Homebrew's git on its `PATH`. When neither route works the panel says *"Cannot read this folder's git"* instead of blaming the folder.
+
+Answers expire and are re-checked in place: a project 5 min, "no project here" 20 s, "git cannot run" 10 s. The panel also re-checks when it becomes visible or the window regains focus, so cloning a repository, installing the tools or granting file access takes effect without a restart.
+
+## Data and refresh
+
+- One inbox refresh is one `GET /todos?state=pending` per instance, paged until a short page arrives (100 per page, at most 20 pages).
+- A failing instance is reported next to the list, not instead of it: the other instances still show their items.
+- Background refresh defaults to every 5 minutes (Settings → *Background refresh*, 0 turns it off); new to-dos raise a toast.
+- Settings and the last snapshot are kept in the plugin's private storage (`~/.astravia/plugin-data/gitlab-workbench/`).
+
+## Approvals and tiers
+
+Free instances expose approve, unapprove, reset and the approval state; approval *rules* are Premium. When the rules are unavailable the pane says how many people approved and that the instance does not report a required count, instead of inventing one.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitLab page and the project tab |
+| `agent.command.run` (`glab`, `git`) | Read GitLab through `glab`, detect clones with `git` |
+| `agent.session.write` | Put a hand-off brief into the conversation input |
+| `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
+| `storage.read`, `storage.write` | Settings, clone map, last snapshot |
+| `fs.read` | Read `.git/config` when git cannot run |
+| `shell.openExternal` | Open merge requests, pipelines and jobs in the browser |
+
+## Files
+
+```text
+src/
+  index.tsx                          activation: workspace view, project tab, Agent tool
+  domain/
+    glab-client.ts                   glab api wrapper: hosts, paging, error classification, raw text
+    instance.ts                      host and project-path identity
+    project-locator.ts               git remote and .git/config → project
+    gitlab-types.ts                  merge request, pipeline and job shapes
+    inbox.ts                         to-dos → grouped, de-duplicated rows
+    inbox-queries.ts                 one to-do list per instance, merged
+    merge-requests.ts                lists, detail, pipelines, job logs
+    write-actions.ts                 one API call per action, with the request it will send
+    handoff-prompts.ts               the briefs handed to the AI
+    settings.ts                      instances, scopes, polling
+    workbench-store.ts               settings, connection state, snapshot
+  features/
+    workbench/                       the page: inbox, merge requests, detail, write dialog, settings
+    current-project/                 the activity tab and its probe cache
+  shared/                            status pill, dialog shell, formatters, store subscription
+  tools/gitlab-inbox.ts              the Agent tool
+  test/                              domain and component tests, plus the fake glab server
+```
+
+## Development
+
+```bash
+npm install
+npm run check     # tsc --noEmit
+npm run test      # vitest
+npm run build     # vite build
+```
+
+`src/test/fake-glab.ts` answers the endpoints this plugin uses with the real shapes — paging, `state` / `scope` / `source_branch` filters, per-instance failures. Add a case there before changing a request.
