@@ -1,7 +1,7 @@
 {
   "id": "astravia-generative-ui",
-  "name": "%name%",
-  "version": "0.2.3",
+  "name": "Generative UI",
+  "version": "0.2.4",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

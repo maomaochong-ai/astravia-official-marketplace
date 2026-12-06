@@ -156,6 +156,12 @@ describe("visual answer guidance", () => {
         for (const scenario of ["automation", "batch", "im-claw", "cli"]) expect(run(scenario)).toEqual([]);
     });
 
+    it("still adds the guidance when the host reports no scenario or one we do not know", () => {
+        // 白名单写法会在宿主新增场景时静默丢掉整段指导语，模型于是回到用 Markdown 回答。
+        const run = provider();
+        for (const scenario of ["", "future-scenario"]) expect(run(scenario)).toHaveLength(1);
+    });
+
     it("tells the model both when to use a view and when not to", () => {
         expect(VISUAL_ANSWER_GUIDANCE).toMatch(/Rust vs Go/);
         expect(VISUAL_ANSWER_GUIDANCE).toMatch(/Answer in plain text instead/);

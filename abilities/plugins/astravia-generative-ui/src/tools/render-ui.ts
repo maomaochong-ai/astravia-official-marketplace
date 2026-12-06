@@ -21,7 +21,9 @@ Layout budget: the view renders inline in the conversation column, roughly 700px
 
 Interaction: when the user submits a form or clicks an action, it arrives as their next user message (forms include exact values as JSON). After rendering a form or actions, end your turn and wait; do not guess the answer.
 
-Do not use it for a short answer that reads fine as text, or to ask a single yes/no question. Use render_html instead only when the view needs custom layout, animation or behaviour these components cannot express.`;
+Do not use it for a short answer that reads fine as text, or to ask a single yes/no question. Use render_html instead only when the view needs custom layout, animation or behaviour these components cannot express.
+
+If the user asks for a dashboard, comparison, calculator, form, chart, checklist, status board or any other structured deliverable, call this tool — do not answer with a Markdown table or a described layout. One view per answer, with a one-line lead-in above the call and at most a short takeaway after it.`;
 
 function collectInteractive(blocks: readonly Block[], found: string[]): void {
     for (const block of blocks) {

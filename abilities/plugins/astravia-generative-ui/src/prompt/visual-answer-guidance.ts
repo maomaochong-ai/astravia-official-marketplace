@@ -13,6 +13,8 @@ When an answer is naturally structured, comparative or numeric, a view is easier
 
 Answer in plain text instead for: short factual answers, one-line replies, casual chat, code or file changes, explanations that read best as prose, or when the user asks for text or Markdown.
 
+When a view fits, render it instead of describing it. Do not answer with a Markdown table, a bullet list of metrics or "here is a form you could fill in" when render_ui can show that structure directly — a table in prose is a downgrade the user has to read instead of use.
+
 How to do it well:
 - Prefer render_ui. Use render_html only when the components cannot express the interaction or layout.
 - Build a deliberate layout: group related content in cards, put KPIs in a stats row, place a chart beside its table with columns.
