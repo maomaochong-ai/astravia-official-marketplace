@@ -54,7 +54,9 @@ describe("glab transport", () => {
         expect(joined).toContain("-f state=opened");
         expect(joined).toContain("-f scope=reviews_for_me");
         expect(joined).toContain("-f per_page=20");
-        expect(joined).not.toContain("--method");
+        // GET 必须显式声明：glab 见到 -f 会默认 POST（实测把「读项目」变成「建项目」→ 400）。
+        expect(joined).toContain("--method GET");
+        expect(joined).not.toContain("--method POST");
     });
 
     it("pages until a short page instead of trusting --paginate's concatenated output", async () => {
@@ -197,5 +199,16 @@ describe("git helpers", () => {
             throw Object.assign(new Error("spawn git ENOENT"), { code: "ENOENT" });
         }) as never);
         await expect(noGit.directoryExists("/code/proj")).rejects.toMatchObject({ code: "failed" });
+    });
+});
+
+describe("HTTP method", () => {
+    it("never lets glab turn a filtered read into a POST", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = { todos: [], mergeRequests: [] };
+        const client = new GlabClient(fake.run);
+        await client.api("projects/group%2Fproj/merge_requests", { fields: { state: "opened" } });
+        const args = fake.calls.at(-1)!.args;
+        expect(args[args.indexOf("--method") + 1]).toBe("GET");
     });
 });

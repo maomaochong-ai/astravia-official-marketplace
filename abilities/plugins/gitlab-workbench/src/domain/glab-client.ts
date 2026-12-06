@@ -221,12 +221,16 @@ export class GlabClient {
         const results: Array<{ name: string; state: "ok" | "disabled" | "undeclared" | "missing" }> = [];
         for (const name of names) {
             try {
+                // 只看「能不能启动」：`where --version`、`cmd --version` 这类会以非零码退出，
+                // 但命令本身是可用且已授权的。此前按退出码判定，于是全绿的开关被显示成灰的。
                 await this.run(name, ["--version"], { timeoutMs: 6_000 });
                 results.push({ name, state: "ok" });
             } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 if (/command disabled by user/i.test(message)) results.push({ name, state: "disabled" });
                 else if (/command not declared/i.test(message)) results.push({ name, state: "undeclared" });
+                // 抛错但错误里带着退出码/输出，说明进程起来了，只是不认这个参数。
+                else if (/exited with|exit code|usage:|not recognized/i.test(message)) results.push({ name, state: "ok" });
                 else results.push({ name, state: "missing" });
             }
         }
@@ -641,8 +645,14 @@ export class GlabClient {
      * glab 会在本机起一个回调端口并打开浏览器；回调一回来就退出。插件这里等它退出，
      * 再用真实请求验证。宿主的命令有超时上限，所以给足 120 秒并在超时时明确告知改用令牌。
      */
-    async loginWithWeb(host: string): Promise<{ ok: boolean; message: string }> {
+    async loginWithWeb(host: string): Promise<{ ok: boolean; message: string; code?: "client-id-required" }> {
         const normalized = normalizeHost(host) ?? DEFAULT_HOST;
+        // 自建实例的网页登录需要该实例上已注册的 OAuth 应用（client_id）。缺了 glab 会直接报
+        // `set 'client_id' first`；先探一次，别让用户对着浏览器等一个必然失败的流程。
+        if (normalized !== DEFAULT_HOST) {
+            const clientId = await this.readClientId(normalized);
+            if (!clientId) return { ok: false, code: "client-id-required", message: normalized };
+        }
         try {
             await this.exec(
                 ["auth", "login", "--hostname", normalized, "--web", "--git-protocol", "https", "--api-protocol", "https"],
@@ -651,11 +661,22 @@ export class GlabClient {
             );
         } catch (error) {
             const detail = error instanceof GlabError ? error.stderr.trim() || error.message : String(error);
-            return { ok: false, message: detail };
+            return { ok: false, code: /client_id/i.test(detail) ? "client-id-required" : undefined, message: detail };
         }
         const access = await this.verifyAccess(normalized);
         if (access.error) return { ok: false, message: access.error.stderr.trim() || access.error.message };
         return { ok: true, message: `${access.projects} project(s)` };
+    }
+
+    /** 读出为某个实例配置的 OAuth client_id（没配置返回 null）。 */
+    async readClientId(host: string): Promise<string | null> {
+        try {
+            const result = await this.run("glab", ["config", "get", "client_id", "--host", normalizeHost(host) ?? DEFAULT_HOST], { timeoutMs: 8_000 });
+            const value = result.stdout.trim();
+            return result.exitCode === 0 && value && !/not found|no such key/i.test(value) ? value : null;
+        } catch {
+            return null;
+        }
     }
 
     /**
@@ -664,6 +685,46 @@ export class GlabClient {
      */
     loginDeviceCommand(host: string): string {
         return `glab auth login --hostname ${normalizeHost(host) ?? DEFAULT_HOST} --device`;
+    }
+
+    /**
+     * 列出一个目录下的子目录。
+     *
+     * 宿主没有目录选择器 API，但 `cmd` / `sh` 已声明，所以用它们列目录，在插件里做一个
+     * 小型文件夹浏览器——比让用户手敲绝对路径可靠得多。
+     */
+    async listFolders(dir: string): Promise<string[]> {
+        const target = dir.trim();
+        if (!target) return [];
+        try {
+            const result = this.windowsShell
+                ? await this.run("cmd", ["/c", `dir "${target}" /b /ad /o:n`], { timeoutMs: 8_000 })
+                : await this.run("sh", ["-c", `ls -1p '${target.replace(/'/g, "'\\''")}' 2>/dev/null | grep '/$'`], { timeoutMs: 8_000 });
+            if (result.exitCode !== 0) return [];
+            return result.stdout
+                .split(/\r?\n/)
+                .map((line) => line.trim().replace(/\/+$/, ""))
+                .filter(Boolean)
+                .map((name) => (this.windowsShell ? `${target.replace(/[\\/]+$/, "")}\\${name}` : `${target.replace(/\/+$/, "")}/${name}`));
+        } catch {
+            return [];
+        }
+    }
+
+    /** 浏览起点：磁盘根（Windows）/ 常见根目录（POSIX）。 */
+    async browseRoots(): Promise<string[]> {
+        if (!this.windowsShell) return ["/", "/home", "/Users", "/opt"];
+        const roots: string[] = [];
+        for (const letter of "CDEFGH".split("")) {
+            const drive = `${letter}:\\`;
+            try {
+                const result = await this.run("cmd", ["/c", `if exist ${drive} echo ${drive}`], { timeoutMs: 5_000 });
+                if (result.exitCode === 0 && result.stdout.trim()) roots.push(drive);
+            } catch {
+                // 不存在的盘跳过
+            }
+        }
+        return roots.length ? roots : ["C:\\"];
     }
 
     /** `glab repo clone <path> <target> --hostname <host>`。宿主把单条命令限制在约两分钟。 */
@@ -702,11 +763,17 @@ export class GlabClient {
         return this.exec(this.argsFor(path, options), options.method ?? "GET", options.timeoutMs);
     }
 
-    /** 一条 API 调用的命令行：路径、主机、方法、字段。 */
+    /**
+     * 一条 API 调用的命令行：路径、主机、方法、字段。
+     *
+     * **GET 也要显式写 `--method GET`**：`glab api` 一旦看到 `-f` 字段就默认改用 POST，
+     * 于是 `projects -f membership=true` 变成「创建项目」→ 400，`todos -f state=pending`
+     * 变成 `POST /todos` → 404。实测确认，这是列表类请求全都取不到数据的根因。
+     */
     private argsFor(path: string, options: ApiOptions): string[] {
         const args = ["api", path, "--hostname", normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST];
         const method = options.method ?? "GET";
-        if (method !== "GET") args.push("--method", method);
+        args.push("--method", method);
         for (const [key, value] of Object.entries(options.fields ?? {})) {
             if (value === undefined) continue;
             // GET / DELETE 的字段是查询串；其余方法进请求体。两者都用 `-f`：`-F` 会把

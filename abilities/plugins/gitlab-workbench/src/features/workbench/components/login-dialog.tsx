@@ -64,7 +64,10 @@ export function LoginDialog({
                         )
                       : await deps.client.loginWithToken(effective, token);
             if (!result.ok) {
-                setError(result.message);
+                // 自建实例的网页登录要有 OAuth 应用（client_id）；这里直接给出命令与入口，
+                // 而不是把 glab 的英文报错丢给用户。
+                const code = (result as { code?: string }).code;
+                setError(code === "client-id-required" ? t("login.clientIdRequired", { host: effective }) : result.message);
                 return;
             }
             // 记住这个实例（下次打开默认选中它），否则刷新只查默认站点，登录看起来没生效。

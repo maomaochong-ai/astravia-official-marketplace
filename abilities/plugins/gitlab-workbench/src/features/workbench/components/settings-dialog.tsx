@@ -2,6 +2,7 @@ import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { useState } from "react";
 import { installAndLoginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
 import { LoginDialog } from "./login-dialog";
+import { FolderPickerDialog } from "./folder-picker";
 import { configuredHosts, parseList, parsePathList, type WorkbenchSettings } from "../../../domain/settings";
 import type { HostCheck } from "../../../domain/workbench-store";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
@@ -39,6 +40,7 @@ export function SettingsDialog({
     const [saving, setSaving] = useState(false);
     const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
     const [loginHost, setLoginHost] = useState<string | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
     const [diagnosis, setDiagnosis] = useState<string | null>(null);
 
     const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
@@ -247,6 +249,13 @@ export function SettingsDialog({
                         <span className="text-[12px] font-medium text-foreground">{t("settings.codeRoots")}</span>
                         <button
                             type="button"
+                            onClick={() => setPickerOpen(true)}
+                            className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                        >
+                            {t("settings.pickFolder")}
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => {
                                 const dir = cwd?.trim();
                                 if (!dir) {
@@ -255,8 +264,10 @@ export function SettingsDialog({
                                 }
                                 const next = [dir, ...parsePathList(codeRoots).filter((entry) => entry !== dir)];
                                 setCodeRoots(next.join("\n"));
+                                persist();
                             }}
-                            className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                            className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                            title={t("settings.useCurrentDirHint")}
                         >
                             {t("settings.useCurrentDir")}
                         </button>
@@ -291,6 +302,24 @@ export function SettingsDialog({
                     </label>
                 </div>
             </div>
+            {pickerOpen ? (
+                <FolderPickerDialog
+                    deps={deps}
+                    onClose={() => setPickerOpen(false)}
+                    onPick={(path) => {
+                        const next = [path, ...parsePathList(codeRoots).filter((entry) => entry !== path)];
+                        setCodeRoots(next.join("\n"));
+                        void onSave({
+                            ...settings,
+                            instances: parsePathList(instances),
+                            scopes: parseList(scopes),
+                            codeRoots: next,
+                            pollMinutes: Math.max(0, Math.min(120, Number(poll) || 0)),
+                            notifyNew: notify,
+                        });
+                    }}
+                />
+            ) : null}
             {loginHost ? (
                 <LoginDialog
                     deps={deps}
