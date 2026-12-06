@@ -1,6 +1,4 @@
-import type { MergeRequestRow } from "./merge-requests";
 import type { RemoteTarget } from "./instance";
-import type { PipelineJob } from "./merge-requests";
 
 /**
  * Prompts the AI receives when the user hands an item over.
@@ -19,7 +17,7 @@ export interface PipelineLine {
     web_url?: string;
 }
 
-export function reviewPrompt(input: { target: RemoteTarget; mr: MergeRequestRow; pipeline?: PipelineLine }): string {
+export function reviewPrompt(input: { target: RemoteTarget; mr: { iid: number; title: string; source_branch: string; target_branch: string }; pipeline?: PipelineLine }): string {
     return [
         `Review merge request ${label(input.target, input.mr)} — "${input.mr.title}".`,
         branchLine(input.mr),
@@ -33,7 +31,12 @@ export function reviewPrompt(input: { target: RemoteTarget; mr: MergeRequestRow;
         .join("\n");
 }
 
-export function fixPipelinePrompt(input: { target: RemoteTarget; mr?: MergeRequestRow; pipeline: PipelineLine; failedJobs: PipelineJob[] }): string {
+export function fixPipelinePrompt(input: {
+    target: RemoteTarget;
+    mr?: { iid: number; title: string; source_branch: string; target_branch: string };
+    pipeline: PipelineLine;
+    failedJobs: Array<{ name: string; status: string; failure_reason?: string | null; web_url?: string }>;
+}): string {
     const jobs = input.failedJobs.filter((job) => job.status === "failed");
     return [
         input.mr ? `Pipeline ${input.pipeline.id} failed on ${label(input.target, input.mr)} — "${input.mr.title}".` : `Pipeline ${input.pipeline.id} failed on ${input.target.path}.`,
@@ -47,7 +50,7 @@ export function fixPipelinePrompt(input: { target: RemoteTarget; mr?: MergeReque
     ].join("\n");
 }
 
-export function triagePrompt(input: { target: RemoteTarget; mr: MergeRequestRow }): string {
+export function triagePrompt(input: { target: RemoteTarget; mr: { iid: number; title: string; source_branch: string; target_branch: string; head_pipeline?: { id: number; status: string } | null } }): string {
     return [
         `Triage ${label(input.target, input.mr)} — "${input.mr.title}".`,
         branchLine(input.mr),
@@ -61,6 +64,41 @@ export function triagePrompt(input: { target: RemoteTarget; mr: MergeRequestRow 
         .join("\n");
 }
 
+/** Branch-level work: commit, push, pull, or open a merge request. */
+export function branchStepPrompt(input: {
+    step: "commit-and-mr" | "pull" | "push-and-mr" | "create-mr";
+    target: RemoteTarget;
+    branch: string;
+    defaultBranch: string | null;
+    changed: number;
+    ahead: number;
+    behind: number;
+}): string {
+    const { step, target, branch, defaultBranch, changed, ahead, behind } = input;
+    const head = (() => {
+        switch (step) {
+            case "commit-and-mr":
+                return `这个分支（${branch}）有 ${changed} 个文件没提交，帮我整理成一个提交并开合并请求。`;
+            case "pull":
+                return `这个分支（${branch}）比远端落后 ${behind} 个提交，帮我把更新拉下来并处理冲突。`;
+            case "push-and-mr":
+                return `这个分支（${branch}）还没推送到远端，${ahead > 0 ? `本地领先 ${ahead} 个提交，` : ""}帮我推送并开合并请求。`;
+            case "create-mr":
+                return `这个分支（${branch}）已经有上游了，帮我把它开成到 ${defaultBranch ?? "默认分支"} 的合并请求。`;
+        }
+    })();
+    return [
+        head,
+        `项目：${target.path}。`,
+        "",
+        "先看 git status 与最近的提交，把要提交的内容按逻辑分组；提交信息说清「改了什么、为什么」，不要罗列文件名。",
+        "合并请求的描述包含：动机、做法、验证方式（跑了什么命令）、风险点。",
+        "推送、创建合并请求之前先给我看一遍要执行的动作。",
+        "",
+        RULES,
+    ].join("\n");
+}
+
 export function pipelineLine(pipeline: PipelineLine): string {
     const parts = [`Pipeline #${pipeline.id}: ${pipeline.status}`];
     if (pipeline.ref) parts.push(`on ${pipeline.ref}`);
@@ -68,11 +106,11 @@ export function pipelineLine(pipeline: PipelineLine): string {
     return parts.join(" · ");
 }
 
-function branchLine(mr: MergeRequestRow): string {
+function branchLine(mr: { source_branch: string; target_branch: string }): string {
     return `Branch ${mr.source_branch} → ${mr.target_branch}.`;
 }
 
 /** `group/project!128` — the form GitLab itself uses in conversation. */
-export function label(target: RemoteTarget, mr: Pick<MergeRequestRow, "iid">): string {
+export function label(target: RemoteTarget, mr: { iid: number }): string {
     return `${target.path}!${mr.iid}`;
 }

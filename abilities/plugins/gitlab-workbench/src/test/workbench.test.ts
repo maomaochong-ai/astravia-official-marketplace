@@ -55,7 +55,7 @@ describe("hand-off prompts", () => {
             target,
             mr,
             pipeline: { id: 1, status: "failed" },
-            failedJobs: [{ id: 5, name: "e2e", status: "failed", web_url: "https://gitlab.example.com/jobs/5" }],
+            failedJobs: [{ name: "e2e", status: "failed", web_url: "https://gitlab.example.com/jobs/5" }],
         });
         expect(withJob).toContain("e2e");
         const without = fixPipelinePrompt({ target, pipeline: { id: 2, status: "failed" }, failedJobs: [] });

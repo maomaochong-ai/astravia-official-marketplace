@@ -49,7 +49,15 @@ export async function listMergeRequests(
     client: GlabClient,
     host: string,
     path: string,
-    options: { scope?: MergeRequestScope; state?: "opened" | "closed" | "merged" | "all"; search?: string; page?: number; perPage?: number } = {},
+    options: {
+        scope?: MergeRequestScope;
+        state?: "opened" | "closed" | "merged" | "all";
+        search?: string;
+        /** The branch the merge request comes from — how the activity tab finds "my branch's MR". */
+        sourceBranch?: string;
+        page?: number;
+        perPage?: number;
+    } = {},
 ): Promise<MergeRequestList> {
     const perPage = options.perPage ?? 25;
     const page = options.page ?? 1;
@@ -59,6 +67,7 @@ export async function listMergeRequests(
             state: options.state ?? "opened",
             scope: options.scope ?? "all",
             search: options.search || undefined,
+            source_branch: options.sourceBranch || undefined,
             order_by: "updated_at",
             per_page: perPage,
             page,

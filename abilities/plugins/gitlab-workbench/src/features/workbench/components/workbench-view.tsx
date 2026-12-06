@@ -168,6 +168,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const failures = state.snapshot?.failures ?? [];
     const needsSetup = state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "command-disabled";
     const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
+    const recent = state.settings.recentProjects.filter((key) => key !== (project ? `${project.host}:${project.path}` : ""));
 
     const content = useMemo(() => {
         if (needsSetup) {
@@ -309,6 +310,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         locale,
         deps,
         loadProject,
+        recent,
     ]);
 
     return (
@@ -322,6 +324,43 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 </div>
                 <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
             </div>
+
+            {project ? (
+                <div className="mx-auto mt-3 flex w-full max-w-3xl shrink-0 items-center gap-1.5 px-6 text-[11px] text-muted-foreground">
+                    <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-3.5 shrink-0" />
+                    <span className="min-w-0 truncate font-medium text-foreground" title={`${project.host}/${project.path}`}>
+                        {project.path}
+                    </span>
+                    <span className="shrink-0">· {project.host}</span>
+                    <span className="flex-1" />
+                    {recent.length ? (
+                        <label className="flex shrink-0 items-center gap-1">
+                            <span className="sr-only">{t("project.switch")}</span>
+                            <select
+                                value={`${project.host}:${project.path}`}
+                                onChange={(event) => {
+                                    const [host, ...rest] = event.target.value.split(":");
+                                    setProject({ host, path: rest.join(":") });
+                                    setSelected(null);
+                                }}
+                                className="h-6 max-w-[14rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <option value={`${project.host}:${project.path}`}>{project.path}</option>
+                                {recent
+                                    .filter((key) => key !== `${project.host}:${project.path}`)
+                                    .map((key) => {
+                                        const [host, ...rest] = key.split(":");
+                                        return (
+                                            <option key={key} value={key}>
+                                                {rest.join(":")} · {host}
+                                            </option>
+                                        );
+                                    })}
+                            </select>
+                        </label>
+                    ) : null}
+                </div>
+            ) : null}
 
             <div role="tablist" aria-label={t("view.title")} className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap gap-1 px-6 pt-3 pb-2">
                 {TABS.map((id) => (
