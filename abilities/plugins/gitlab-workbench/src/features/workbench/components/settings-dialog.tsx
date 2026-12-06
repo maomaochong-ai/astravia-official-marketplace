@@ -28,7 +28,7 @@ export function SettingsDialog({
     const [poll, setPoll] = useState(String(settings.pollMinutes));
     const [notify, setNotify] = useState(settings.notifyNew);
     const [saving, setSaving] = useState(false);
-    const [checks, setChecks] = useState<Record<string, { ok: boolean; detail: string }>>({});
+    const [checks, setChecks] = useState<Record<string, { ok: boolean; detail: string; pending?: boolean }>>({});
 
     const save = async () => {
         setSaving(true);
@@ -73,6 +73,7 @@ export function SettingsDialog({
                 <label className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-foreground">{t("settings.instances")}</span>
                     <span className="text-[11px] text-muted-foreground">{t("settings.instancesHint")}</span>
+                    <span className="text-[11px] text-muted-foreground">{t("settings.instancesNormalized", { hosts: configuredHosts({ ...settings, instances: parsePathList(instances) }).join("、") })}</span>
                     <textarea
                         value={instances}
                         onChange={(event) => setInstances(event.target.value)}
@@ -87,19 +88,30 @@ export function SettingsDialog({
                         <button
                             key={host}
                             type="button"
-                            onClick={() => void onCheck(host).then((result) => setChecks((previous) => ({ ...previous, [host]: result })))}
+                            onClick={() => {
+                                    // 点下去立刻给反馈：慢检查（auth status + 一次 API）期间不能像没反应。
+                                    setChecks((previous) => ({ ...previous, [host]: { ok: false, detail: t("settings.checking"), pending: true } }));
+                                    void onCheck(host)
+                                        .then((result) => setChecks((previous) => ({ ...previous, [host]: result })))
+                                        .catch((error: unknown) =>
+                                            setChecks((previous) => ({
+                                                ...previous,
+                                                [host]: { ok: false, detail: error instanceof Error ? error.message : String(error) },
+                                            })),
+                                        );
+                                }}
                             className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
                         >
                             <span
                                 aria-hidden="true"
-                                className={`size-1.5 rounded-full ${checks[host] === undefined ? "bg-muted-foreground/40" : checks[host]!.ok ? "bg-emerald-500" : "bg-red-500"}`}
+                                className={`size-1.5 rounded-full ${checks[host] === undefined ? "bg-muted-foreground/40" : checks[host]!.pending ? "animate-pulse bg-sky-500" : checks[host]!.ok ? "bg-emerald-500" : "bg-red-500"}`}
                             />
                             {host}
                         </button>
                     ))}
                     <span className="text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
                     {Object.entries(checks).map(([host, check]) => (
-                        <span key={host} className={`text-[11px] ${check.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                        <span key={host} className={`text-[11px] ${check.pending ? "text-muted-foreground" : check.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                             {host}: {check.detail}
                         </span>
                     ))}

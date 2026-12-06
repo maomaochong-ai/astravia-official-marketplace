@@ -76,6 +76,11 @@ export async function listMergeRequests(
 }
 
 /** One merge request with the pieces the detail pane shows. */
+export async function fetchMergeRequest(client: GlabClient, host: string, path: string, iid: number): Promise<MergeRequestRow> {
+    const raw = await client.api<Record<string, unknown>>(`projects/${projectId(path)}/merge_requests/${iid}`, { host });
+    return toRow(raw);
+}
+
 export interface MergeRequestDetail extends MergeRequestRow {
     description?: string | null;
     has_conflicts?: boolean;

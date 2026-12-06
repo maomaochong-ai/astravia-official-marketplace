@@ -206,7 +206,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                             <li key={mr.iid}>
                                 <button
                                     type="button"
-                                    onClick={() => deps.store.openProject(`${host}:${path}`)}
+                                    onClick={() => target && deps.store.openPreview({ host: target.host, project: target.path, iid: mr.iid })}
                                     className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/50"
                                 >
                                     <span className="min-w-0 flex-1">

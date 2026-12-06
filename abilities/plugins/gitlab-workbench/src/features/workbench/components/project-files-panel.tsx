@@ -1,0 +1,145 @@
+import { useTranslation } from "@astravia-org/plugin-sdk";
+import { useCallback, useEffect, useState } from "react";
+import { type FileText, type TreeEntry, listTree, readRepositoryFile } from "../../../domain/repository";
+import { EmptyState } from "../../../shared/components/empty-state";
+import { InboxSkeleton } from "../../../shared/components/column-skeletons";
+import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+
+/**
+ * The repository at a glance: folders you can walk into and files you can read without leaving.
+ *
+ * Reading is capped (`MAX_FILE_BYTES`) and binary files are named instead of being dumped — a panel
+ * is not a terminal, and a 4 MB minified bundle helps nobody.
+ */
+export function ProjectFilesPanel({ deps, host, project, refName }: { deps: WorkbenchDeps; host: string; project: string; refName?: string }) {
+    const { t } = useTranslation();
+    const [dir, setDir] = useState("");
+    const [entries, setEntries] = useState<TreeEntry[]>([]);
+    const [file, setFile] = useState<{ path: string; text: FileText } | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<unknown>(null);
+
+    const load = useCallback(
+        async (path: string) => {
+            setLoading(true);
+            setError(null);
+            try {
+                setEntries(await listTree(deps.client, host, project, { path, ref: refName }));
+            } catch (reason) {
+                setError(reason);
+            } finally {
+                setLoading(false);
+            }
+        },
+        [deps.client, host, project, refName],
+    );
+
+    useEffect(() => {
+        setFile(null);
+        void load("");
+    }, [load]);
+
+    const openFile = async (path: string) => {
+        setFile({ path, text: { content: t("files.loading"), truncated: false, binary: false } });
+        try {
+            const text = await readRepositoryFile(deps.client, host, project, path, refName);
+            setFile({ path, text });
+        } catch (reason) {
+            setFile({ path, text: { content: reason instanceof Error ? reason.message : String(reason), truncated: false, binary: false } });
+        }
+    };
+
+    const crumbs = dir ? dir.split("/") : [];
+
+    return (
+        <div className="flex min-h-0 flex-col gap-1 px-1 pt-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 px-1.5 text-[11px] text-muted-foreground">
+                <button type="button" onClick={() => { setDir(""); setFile(null); void load(""); }} className="rounded px-1 hover:bg-accent hover:text-foreground">
+                    {project.split("/").pop()}
+                </button>
+                {crumbs.map((part, index) => (
+                    <span key={`${part}-${index}`} className="flex items-center gap-1">
+                        <span aria-hidden="true">/</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = crumbs.slice(0, index + 1).join("/");
+                                setDir(next);
+                                setFile(null);
+                                void load(next);
+                            }}
+                            className="rounded px-1 hover:bg-accent hover:text-foreground"
+                        >
+                            {part}
+                        </button>
+                    </span>
+                ))}
+                {refName ? <span className="ml-auto shrink-0 truncate">@ {refName}</span> : null}
+            </div>
+
+            {file ? (
+                <div className="flex min-h-0 flex-col gap-1">
+                    <div className="flex items-center gap-2 px-1.5">
+                        <button
+                            type="button"
+                            onClick={() => setFile(null)}
+                            className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            {t("files.back")}
+                        </button>
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{file.path}</span>
+                        <button
+                            type="button"
+                            onClick={() => deps.openExternal(`https://${host}/${project}/-/blob/${refName ?? "HEAD"}/${file.path}`)}
+                            className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            {t("common.openInGitlab")}
+                        </button>
+                    </div>
+                    {file.text.binary ? (
+                        <EmptyState title={t("files.binary")}>{t("files.binaryBody")}</EmptyState>
+                    ) : (
+                        <pre className="m-0 max-h-[60vh] overflow-auto rounded-lg bg-background/70 p-2 font-mono text-[11px] leading-relaxed">
+                            {file.text.content}
+                            {file.text.truncated ? `\n… ${t("files.truncated")}` : ""}
+                        </pre>
+                    )}
+                </div>
+            ) : error ? (
+                <EmptyState tone="warning" title={t("files.loadFailed.title")} actions={<button type="button" onClick={() => void load(dir)} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
+                    {error instanceof Error ? error.message : String(error)}
+                </EmptyState>
+            ) : loading && !entries.length ? (
+                <InboxSkeleton rows={6} />
+            ) : entries.length ? (
+                <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                    {entries.map((entry) => (
+                        <li key={entry.path}>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (entry.type === "tree") {
+                                        setDir(entry.path);
+                                        void load(entry.path);
+                                    } else {
+                                        void openFile(entry.path);
+                                    }
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent/45"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`size-3.5 shrink-0 ${entry.type === "tree" ? "icon-[solar--folder-linear] text-sky-500" : "icon-[solar--document-text-linear] text-muted-foreground"}`}
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[12px] text-foreground">{entry.name}</span>
+                                {entry.type === "tree" ? <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-3 text-muted-foreground/60" /> : null}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <EmptyState title={t("files.empty.title")}>{t("files.empty.body")}</EmptyState>
+            )}
+        </div>
+    );
+}

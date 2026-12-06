@@ -39,6 +39,8 @@ export interface WorkbenchState {
     focusProject: string | null;
     /** 某个界面请求打开设置（活动栏无法直接弹窗）。 */
     settingsRequested: boolean;
+    /** 要在浮层里预览的合并请求（活动栏 / 收件箱点开时用）。 */
+    preview: { host: string; project: string; iid: number } | null;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -69,6 +71,7 @@ export class WorkbenchStore {
         focusItem: null,
         focusProject: null,
         settingsRequested: false,
+        preview: null,
     };
 
     private readonly listeners = new Set<() => void>();
@@ -188,6 +191,11 @@ export class WorkbenchStore {
     /** 活动栏等自身无法弹窗的界面用它请求打开设置。 */
     requestSettings(): void {
         this.setState({ settingsRequested: true });
+    }
+
+    /** 打开 / 关闭合并请求预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */
+    openPreview(target: { host: string; project: string; iid: number } | null): void {
+        this.setState({ preview: target });
     }
 
     clearSettingsRequest(): void {

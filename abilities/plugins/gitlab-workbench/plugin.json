@@ -1,7 +1,7 @@
 {
   "id": "gitlab-workbench",
   "name": "%name%",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -14,7 +14,9 @@
   "permissions": [
     "ui.slot.workspace-view",
     "ui.slot.activity-tab",
+    "ui.slot.global",
     "ui.slot.tool-call",
+    "ui.slot.turn-card",
     "agent.command.run",
     "agent.session.write",
     "agent.tools.register",

@@ -6,6 +6,8 @@ import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
 import { ProjectPanel } from "./features/current-project/components/project-panel";
 import { ProjectProbeCache } from "./features/current-project/services/project-probe-cache";
 import { InboxToolCall } from "./features/conversation/components/inbox-tool-call";
+import { ProjectTurnCard } from "./features/conversation/components/project-turn-card";
+import { ProjectPreviewHost } from "./features/workbench/components/project-preview-host";
 import { WorkbenchView } from "./features/workbench/components/workbench-view";
 import type { WorkbenchDeps } from "./shared/state/workbench-deps";
 import { gitlabInboxTool } from "./tools/gitlab-inbox";
@@ -30,7 +32,16 @@ const REQUIRED = [
 ] as const;
 
 /** 缺了只丢一个功能，不能因此报警。 */
-const OPTIONAL = ["ui.slot.tool-call", "agent.session.write", "agent.tools.register", "agent.toolHandler.execute", "fs.read", "shell.openExternal"] as const;
+const OPTIONAL = [
+    "ui.slot.global",
+    "ui.slot.tool-call",
+    "ui.slot.turn-card",
+    "agent.session.write",
+    "agent.tools.register",
+    "agent.toolHandler.execute",
+    "fs.read",
+    "shell.openExternal",
+] as const;
 
 /** Keeps data for this session only, used when storage was not granted. */
 function memoryStorage(): TextStorage {
@@ -127,6 +138,28 @@ export default definePlugin({
         ];
         // The inbox tool answers with JSON; in the conversation it should look like a list.
         // Without `ui.slot.tool-call` the transcript keeps the host's default row — degraded, not broken.
+        // 面板矩形内不能 portal，合并请求的完整界面由 global slot 承载。
+        if (ctx.permissions.has("ui.slot.global")) {
+            try {
+                disposables.push(ctx.ui.registerGlobalSlot({ id: "gitlab-preview", component: () => <ProjectPreviewHost deps={deps} /> }));
+            } catch (error) {
+                log.warn("Could not register the preview overlay", { error });
+            }
+        }
+        // 对话区里的项目摘要：只读一行，点开进工作台。
+        if (ctx.permissions.has("ui.slot.turn-card")) {
+            try {
+                disposables.push(
+                    ctx.ui.registerTurnCard({
+                        id: "gitlab-project-summary",
+                        component: () => <ProjectTurnCard deps={deps} />,
+                        scope_use: ["project", "conversation"],
+                    }),
+                );
+            } catch (error) {
+                log.warn("Could not register the conversation summary", { error });
+            }
+        }
         if (ctx.permissions.has("ui.slot.tool-call")) {
             try {
                 disposables.push(

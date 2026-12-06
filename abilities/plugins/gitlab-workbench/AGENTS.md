@@ -48,6 +48,11 @@ npm run build      # 产出 dist/ 与 release/*.astraviapkg
 `src/index.tsx` 里 `REQUIRED` 缺一个就告警；`OPTIONAL`（含 `ui.slot.tool-call`）缺了只写日志并降级，
 **不要**把可选贡献点放进告警：装插件时授权过一轮，之后新增的权限不会自动获得。
 
+## 面板矩形与浮层
+
+活动栏、侧栏页都在面板矩形内，禁止 `fixed` / portal 到 body。需要浮层的界面（合并请求预览）
+走 `ui.slot.global` 注册的 `ProjectPreviewHost`，面板只往 store 写 `openPreview(...)`。
+
 ## 连接引导
 
 `domain/connect-guide.ts` 生成「让 AI 装/登录」的提示词。改平台命令或验证步骤只改这一处；

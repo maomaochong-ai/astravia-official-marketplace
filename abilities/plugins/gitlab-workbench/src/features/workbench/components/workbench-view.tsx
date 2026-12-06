@@ -13,12 +13,14 @@ import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
 import { InboxList } from "./inbox-list";
 import { ConnectPanel } from "./connect-panel";
+import { ProjectFilesPanel } from "./project-files-panel";
+import { ProjectPipelinesPanel } from "./project-pipelines-panel";
 import { IssuesPanel } from "./issues-panel";
 import { MergeRequestDetailPane, type PendingWrite } from "./merge-request-detail-pane";
 import { SettingsDialog } from "./settings-dialog";
 import { WriteConfirmDialog } from "./write-confirm-dialog";
 
-type TabId = "inbox" | "project" | "issues";
+type TabId = "inbox" | "project" | "issues" | "pipelines" | "files";
 
 /** Cached data younger than this is used without hitting the network again. */
 const FRESH_ON_OPEN_MS = 60_000;
@@ -241,7 +243,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     <li key={mr.iid}>
                         <button
                             type="button"
-                            onClick={() => setActiveMr(mr)}
+                            onClick={() => {
+                                setActiveMr(mr);
+                                deps.store.openPreview({ host: project.host, project: project.path, iid: mr.iid });
+                            }}
                             aria-current={activeMr?.iid === mr.iid ? "true" : undefined}
                             className={`flex w-full items-start gap-2 rounded-xl px-3 py-2 text-left ${activeMr?.iid === mr.iid ? "bg-accent" : "hover:bg-accent/50"}`}
                         >
@@ -294,37 +299,39 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-            <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-3">
-                <h1 className="m-0 text-[15px] font-semibold">{t("view.title")}</h1>
-                {listKey ? <span className="truncate text-[11px] text-muted-foreground">{listKey.split(":")[1]}</span> : null}
-                <span className="flex-1" />
-                {failures.length ? (
-                    <span className="truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span>
-                ) : null}
+            <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-4">
+                <div className="flex min-w-0 items-baseline gap-2">
+                    <h1 className="m-0 text-[15px] font-semibold">{t("view.title")}</h1>
+                    {listKey ? <span className="truncate text-[11px] text-muted-foreground">{listKey.split(":")[1]}</span> : null}
+                    <span className="flex-1" />
+                    {failures.length ? <span className="truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
+                </div>
+                <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
             </div>
 
-            <div role="tablist" aria-label={t("view.title")} className="mt-1.5 flex shrink-0 items-center gap-0.5 border-b border-border/30 px-4 pb-0">
-                {(["inbox", "project", "issues"] as const).map((id) => (
+            <div role="tablist" aria-label={t("view.title")} className="mx-auto mt-2 flex w-full max-w-5xl shrink-0 items-center gap-0.5 border-b border-border/30 px-6">
+                {(["inbox", "project", "issues", "pipelines", "files"] as const).map((id) => (
                     <button
                         key={id}
                         type="button"
                         role="tab"
                         aria-selected={tab === id}
+                        disabled={id !== "inbox" && !project}
                         onClick={() => setTab(id)}
-                        className={`-mb-px h-7 rounded-t-md border-b-2 px-2.5 text-[12px] font-medium transition-colors ${
+                        className={`-mb-px h-7 rounded-t-md border-b-2 px-2.5 text-[12px] font-medium transition-colors disabled:opacity-40 ${
                             tab === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                         }`}
                     >
                         {t(`tab.${id}`)}
                         {id === "inbox" && attention.length ? <span className="ml-1 tabular-nums opacity-70">{attention.length}</span> : null}
-                        {id === "issues" && !project ? null : null}
+
                     </button>
                 ))}
             </div>
 
-            <div className="flex min-h-0 flex-1">
-                <div className="flex min-h-0 w-full max-w-md min-w-0 flex-col overflow-y-auto px-1.5 pt-1 pb-8">{body}</div>
-                <div className="min-h-0 min-w-0 flex-1 border-l border-border/25 bg-muted/15">
+            <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 px-6">
+                <div className="flex min-h-0 w-full max-w-sm min-w-0 flex-col overflow-y-auto pt-1 pb-8">{body}</div>
+                <div className="min-h-0 min-w-0 flex-1 border-l border-border/25 bg-muted/10">
                     {tab === "project" && activeMr && project ? (
                         <MergeRequestDetailPane
                             deps={deps}
@@ -337,6 +344,14 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     ) : tab === "issues" && project ? (
                 <div className="h-full overflow-y-auto">
                     <IssuesPanel deps={deps} host={project.host} project={project.path} />
+                </div>
+            ) : tab === "pipelines" && project ? (
+                <div className="h-full overflow-y-auto">
+                    <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />
+                </div>
+            ) : tab === "files" && project ? (
+                <div className="h-full overflow-y-auto">
+                    <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />
                 </div>
             ) : selected ? (
                         <div className="p-4 text-[12px] text-muted-foreground">
