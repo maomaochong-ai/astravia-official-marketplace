@@ -5,92 +5,72 @@ Click the line for a details panel with the live trend, first-token latency, cal
 token counts and a copyable source list. Click a site icon to open that page in your browser.
 
 No account, no key, no configuration. The plugin asks for four permissions and nothing else:
-`ui.slot.turn-card` (the footer card), `agent.session.read` (conversation events),
-`shell.openExternal` (opening a source) and `network.fetch` (site icons).
+`ui.slot.turn-card` (the footer card), `agent.session.read` (conversation events and the generation
+metrics), `shell.openExternal` (opening a source) and `network.fetch` (site icons).
 
 ## Where the numbers come from
 
-The numbers come from Astravia's own session event stream. `window.astravia.session.subscribe(sessionId, …)`
-delivers the same `SessionEvent`s the renderer uses, including `usage.update` (input / output / cacheRead /
-cacheWrite and the exact model), `model.request.started` (turnId + modelCallIndex), `conversation.turn.*`
-and `tool.end`. The plugin subscribes to that stream directly, so what it shows are provider-reported
-counts, not estimates:
+**The host computes them; the plugin only renders them.** `useGenerationMetrics()` from
+`@astravia-org/plugin-sdk` is a `useSyncExternalStore` over the host's own metrics hub
+(`renderer/domains/plugins/runtime/plugin-generation-metrics.ts`). Timestamps come from the runtime
+rather than from when the plugin happened to receive an event, and token counts come from the usage
+the provider reports — so this plugin, the host's own UI and any other plugin all read the same
+figure.
 
-| Reading | Source | Honesty |
+Because the hook is exported by the host's SDK module (`Plugin API ^2.12.0`), the manifest declares
+exactly that tier: on an older host the plugin refuses to install with a version error instead of
+failing to load. `agent.session.read` already covers the metrics (`agent.session.metrics` is only
+needed by plugins that do not read the conversation), so no extra permission is requested.
+
+| Reading | Source field | Honesty |
 | --- | --- | --- |
-| Token breakdown (input / cache read / cache write / output) | provider `usage`, taken from the first carrier that arrives: `usage.update`, the committed assistant `conversation.message.appended`, or the model stream's `done` | provider-reported, real |
-| Output tokens, turn total | sum of each call's `usage.output` | real |
-| Model calls | `model.request.started.modelCallIndex` | real turn identity |
-| First-token latency | turn start → first `thinking_delta` / `text_delta` | measured |
-| Generation time | sampled while the phase is generating | excludes tool time |
-| Live speed (last 2 s) | `text_delta` characters ÷ 4 in a rolling window | estimate, shown with `≈` |
+| Live speed (last 2 s) | `call.recentTokensPerSecond` | always an estimate, rendered with `≈` |
+| Call average | `call.tokensPerSecond` | real once the call ends; `null` while generating |
+| Turn average | `turn.tokensPerSecond` | real; `generationMs` excludes tool execution |
+| First-token latency | `call.timeToFirstTokenMs` | measured by the runtime |
+| Output tokens, turn total | `turn.outputTokens` | provider usage, estimated (`≈`) until the call ends |
+| Token breakdown (input / cache read / cache write / output) | `call.usage` | provider-reported; `null` until it arrives |
+| Model calls this turn | `turn.modelCalls` | real turn identity |
+| Model name | `call.model.id` | real |
 
-Which carrier arrives depends on the host build and on the conversation shape: `usage.update` is a telemetry
-summary that some sessions never emit, while the committed assistant message and the `done` event are
-needed by the renderer itself, so they are always in the stream. All three are normalized into one
-`usage` input (`session-feed.ts`), so the breakdown fills in whichever one shows up first.
+Two rules the display follows, straight from the host's documented semantics:
 
-Two further fallbacks keep the line alive where that IPC is unavailable at all: the plugin SDK's
-conversation events (phase and boundaries only) and, last, the growing reply text. Anything derived from
-an estimate is marked `estimated` and rendered with `≈`; the moment a real `usage` arrives the estimates
-are replaced and the dialog stops showing the estimate note.
+- **Never show 0 where there is no value.** `supported: false` (no active conversation, team
+  conversations) hides the row instead of printing zeros; a missing number is `—`.
+- **Mark what is estimated.** Anything derived from streamed text while a call runs is rendered with
+  `≈`, and the hero figure in the dialog switches back to the exact value the moment `estimated`
+  clears.
 
-`src/features/turn-summary/services/session-feed.ts` normalizes the host events;
-`src/features/turn-summary/services/generation-metrics.ts` is the pure reducer, tested against event
-sequences (`src/test/generation-metrics.test.ts`, `src/test/session-feed.test.ts`).
+The trend chart is sampled from `call.recentTokensPerSecond` on each host push (about every 250 ms
+while generating, including when the model stalls, which is what makes a stall visible). `null` — not
+0 — is the "no sample" value, so the line does not turn into a flat line at the bottom. The x-axis
+uses the observed span (capped to a 30 s window) so a 5-second reply is not squeezed into one sixth of
+the width, and the y-axis has a floor of 10 tok/s so a nearly idle window still has a readable scale.
+
+`src/features/turn-summary/hooks/use-speed-history.ts` samples; `src/features/speed-details/` renders.
 `src/domain/` holds only what is host-agnostic: the readout state machine and link extraction.
-
-A turn ends from whichever signal arrives first: the host's own boundary (`conversation.turn.*` /
-`turn-end`), the next user message, or an idle timeout. Two windows, because the phases differ:
-**2 s** while the reply/thinking is streaming (`SETTLE_AFTER_MS`) and **3 min** in the tool phases
-(`TOOL_IDLE_SETTLE_MS`) — a tool may legitimately run long, but a `tool-call-start` whose `end` the
-host never sends must not leave the row saying `Running tools` forever.
-
-Two implementation details are load-bearing and easy to regress:
-
-- **Re-observing an unchanged reply is not activity.** The footer re-renders on every delta and the
-  plugin reads the reply text each time; refreshing the idle clock there means the turn never settles
-  and the row stays on `Waiting…` permanently.
-- **A running turn always carries a `call`.** Upstream's host hands the plugin a call object from the
-  start of the turn (empty fields, filled later), which is why its dialog always has structure. This
-  port now does the same, so the dialog shows tiles with `—` instead of an empty box.
-
-When the card mounts mid-turn (plugin reload, switching back into a live reply), the text that already
-exists is counted once as produced tokens (`countExisting`), so the row appears immediately instead of
-waiting for the next chunk.
-host never closed.
 
 ## When the line does not appear
 
-Two defects were fixed on the way to 0.2.0, both about the line vanishing:
+Check in this order:
 
-- Once a turn was running, the row required a finished `call` object; during long thinking phases (and
-  in turns where the host sends no `turn-start`) there was none, so the row disappeared. It now renders
-  for the whole turn — `Waiting…`, the phase, then the numbers — and keeps the settled numbers after
-  the turn ends.
-- Closing and reopening a conversation cleared the reading. The store now survives the card being
-  remounted (it lives in module scope, the host mounts the card per turn).
-
-If the line is still missing, check in this order:
-
-1. The renderer console for `[reply-enhancement] turn card registered` — printed at activation.
-   Absent means `ui.slot.turn-card` was not granted (Settings → Abilities → Plugins).
+1. The renderer console for `[generation-speed] conversation events unavailable` — the sources row
+   needs `agent.session.read`; the speed row does not depend on it.
 2. Whether an element with `data-astravia-plugin-turn-card` exists below the message list. Absent
-   means the host did not mount the card (conversation scenario unknown, or a view that disables it).
-3. Which source is live: `usage.update` (real numbers), SDK events, or the reply-text fallback. All
-   three end in the same readout; if none arrives the line stays on `Waiting…` for that turn.
+   means the host did not mount the card (`ui.slot.turn-card` not granted, or a view that disables it).
+3. Whether `useGenerationMetrics()` returns `supported: true`. Team conversations and conversations
+   with no active session return `false` by design, and the row stays hidden.
+4. Whether `call` is `null`: before the first model call of a conversation there is nothing to show.
 
-Speed never reads your prompts: it counts the text the model streams back. Sources come from links
-in that reply plus URLs the turn's tools opened.
+Speed never reads your prompts: it is derived from the text the model streams back. Sources come from
+links in that reply plus URLs the turn's tools opened.
 
 ## Files
 
 ```text
 src/
-  index.tsx                          activation: turn card + conversation events
+  index.tsx                          activation: turn card + conversation events (sources only)
   domain/
-    generation-metrics.ts            pure reducer: events → snapshot
-    generation-metrics-store.ts      store + 250 ms clock while a turn runs
     speed-readout.ts                 snapshot → one readout state
     turn-sources.ts                  link extraction and merge
   features/
@@ -114,6 +94,7 @@ The packaged artifact is produced by CI; `dist/` and `release/` stay out of Git.
 
 ## Not carried over
 
-- Real token accounting and the cache-hit split — the host does not report them.
-- The upstream "team conversations are hidden" rule: this port keys on whether a conversation is
-  active, so it appears wherever the host fires turn events.
+- Deriving metrics from `message-updated` character counts. That measured the cross-process event
+  dispatch rate instead of generation speed, token-per-character differed several-fold between
+  scripts, and thinking / tool-argument phases produced no events at all — which is why 0.3.21
+  deleted that reducer and its store in favour of the host hook.

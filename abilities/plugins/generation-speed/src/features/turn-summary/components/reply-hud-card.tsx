@@ -1,4 +1,4 @@
-import { useGenerationMetrics } from "../hooks/use-generation-metrics";
+import { useGenerationMetrics } from "@astravia-org/plugin-sdk";
 import { useState } from "react";
 import { HudDetailsDialog, type HudTab } from "../../hud-details/components/hud-details-dialog";
 import { SourceChipsRow } from "../../turn-sources/components/source-chips-row";

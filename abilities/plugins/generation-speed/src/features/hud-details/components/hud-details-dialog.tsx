@@ -1,10 +1,9 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
+import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
 import { ButtonGroup, ButtonGroupItem, Dialog, DialogContent, DialogHeader, DialogTitle } from "@astravia-org/ui";
 import type { TurnSource } from "../../../domain/turn-sources";
 import { SpeedPanel } from "../../speed-details/components/speed-panel";
 import { SourceListPanel } from "../../turn-sources/components/source-list-panel";
 import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
-import type { GenerationMetricsSnapshot } from "../../turn-summary/services/generation-metrics";
 
 export type HudTab = "speed" | "sources";
 
@@ -52,7 +51,7 @@ export function HudDetailsDialog({
 			>
 				<DialogHeader className="gap-3">
 					<DialogTitle>{t("details.title")}</DialogTitle>
-					<ButtonGroup role="tablist" aria-label={t("details.title")} className="self-start">
+					<ButtonGroup variant="flat" role="tablist" aria-label={t("details.title")} className="self-start">
 						<ButtonGroupItem
 							role="tab"
 							aria-selected={tab === "speed"}

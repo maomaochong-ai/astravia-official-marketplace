@@ -1,4 +1,4 @@
-import type { GenerationTokenUsage } from "../../turn-summary/services/generation-metrics";
+import type { GenerationTokenUsage } from "@astravia-org/plugin-sdk";
 import { formatTokens } from "../../../shared/formatters/metric-format";
 
 /** 颜色写成内联值：对话框在插件样式作用域之外。 */

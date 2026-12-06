@@ -15,9 +15,10 @@ describe("plugin identity", () => {
 		expect(ability.version).toBe(manifest.version);
 	});
 
-	it("declares the host API version this product actually serves", () => {
-		// 清单校验只接受当前宿主支持的那一档：内部 `PLUGIN_API_VERSION` 是 2.10.0。
-		expect(manifest.pluginApiVersion).toBe("^2.0.0");
+	it("declares the host API version the metrics hook needs", () => {
+		// `useGenerationMetrics` 是 Plugin API 2.12.0 的导出：写低一档的旧宿主会整个加载失败，
+		// 写高一档又会让旧宿主拒装，所以钉在用到的那一档。
+		expect(manifest.pluginApiVersion).toBe("^2.12.0");
 	});
 
 	it("takes its display name and description from the locale catalogs", () => {

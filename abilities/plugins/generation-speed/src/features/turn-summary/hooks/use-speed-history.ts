@@ -1,4 +1,4 @@
-import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
+import type { GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
 import { useEffect, useState } from "react";
 
 export interface SpeedSample {

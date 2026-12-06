@@ -1,5 +1,4 @@
 import { definePlugin } from "@astravia-org/plugin-sdk";
-import { generationMetricsStore } from "./features/turn-summary/services/generation-metrics-store";
 import { fetchedPagesStore } from "./features/turn-sources/services/fetched-pages-store";
 import { ReplyHudCard } from "./features/turn-summary/components/reply-hud-card";
 import { setPluginContext } from "./plugin-context";
@@ -10,7 +9,7 @@ export default definePlugin({
 	activate(ctx) {
 		setPluginContext(ctx);
 
-		// 最新一轮回复下方的 HUD：实时速度 + 本轮来源，点击打开详情。
+		// 最新一轮回复下方的 HUD：宿主算好的生成读数 + 本轮来源，点击打开详情。
 		// 先注册卡片再订阅事件：订阅要 `agent.session.read`，宿主拒绝订阅不该让 HUD 一起消失。
 		const card = ctx.ui.registerTurnCard({
 			id: "turn-speed",
@@ -18,23 +17,17 @@ export default definePlugin({
 			scope_use: ["conversation", "project"],
 		});
 
-		// 宿主只推实时事件（订阅时会回放一次当前会话）：
-		//   · 打开的网页 → 来源行；
-		//   · 轮次 / delta / 工具事件 → 生成读数。
+		// 生成读数走 `useGenerationMetrics`（宿主计算、provider 上报），这里只订阅工具打开的网页。
 		let conversationEvents: { dispose(): void } | null = null;
 		try {
-			conversationEvents = ctx.conversation.on((event) => {
-				fetchedPagesStore.handle(event);
-				generationMetricsStore.handle(event);
-			});
+			conversationEvents = ctx.conversation.on((event) => fetchedPagesStore.handle(event));
 		} catch (error) {
-			console.warn("[generation-speed] conversation events unavailable; the HUD stays silent", error);
+			console.warn("[generation-speed] conversation events unavailable; the sources row stays empty", error);
 		}
 
 		return () => {
 			conversationEvents?.dispose();
 			card.dispose();
-			generationMetricsStore.dispose();
 			setPluginContext(null);
 		};
 	},

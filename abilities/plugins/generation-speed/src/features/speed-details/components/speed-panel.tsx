@@ -1,5 +1,4 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../../turn-summary/services/generation-metrics";
+import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
 import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
@@ -25,8 +24,6 @@ export function SpeedPanel({
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
-	const running = turn?.status === "running";
-	// 与上游一致：没有可显示的调用时只留一句占位。
 	if (!readout || !call) {
 		return (
 			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -36,14 +33,16 @@ export function SpeedPanel({
 	}
 
 	const live = readout.state === "live";
-	// 与上游同一套呈现：大数用当前读数，不额外标 ≈。
+	const running = turn?.status === "running";
+	// 大号速度：生成中看最近 2 秒（始终估算），轮次结束后看整轮平均，其余看本次调用平均。
 	const hero = live
-		? { value: readout.tokensPerSecond, caption: t("details.liveSpeed") }
+		? { value: readout.tokensPerSecond, approximate: true, caption: t("details.liveSpeed") }
 		: turn && !running
-			? { value: turn.tokensPerSecond, caption: t("details.turnAverage") }
-			: { value: call.tokensPerSecond, caption: t("details.callAverage") };
-	const heroText = formatSpeed(hero.value, false).replace(/ tok\/s$/, "");
+			? { value: turn.tokensPerSecond, approximate: turn.estimated, caption: t("details.turnAverage") }
+			: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
+	const heroText = formatSpeed(hero.value, hero.approximate).replace(/ tok\/s$/, "");
 	const status = running ? t(`phase.${snapshot.phase}`) : t(`turnStatus.${turn?.status ?? "completed"}`);
+	const showEstimateNote = hero.approximate || call.estimated;
 
 	return (
 		<div
@@ -73,11 +72,8 @@ export function SpeedPanel({
 					<span className="truncate" title={call.model?.id ?? undefined}>
 						{t("details.model", { value: call.model?.id ?? "—" })}
 					</span>
-					{/*
-					 * 上游这一行始终存在（用 visibility 占位），只是 estimated 为 true 时才可见。
-					 * 本仓 estimated 恒为 false，所以它永远隐藏——保留占位才能与上游布局一致。
-					 */}
-					<span className="truncate" style={{ visibility: "hidden" }} aria-hidden="true">
+					{/* estimated 时才可见；隐藏时仍占位，布局与数据无关。 */}
+					<span className="truncate" style={{ visibility: showEstimateNote ? "visible" : "hidden" }}>
 						{t("details.estimatedNote")}
 					</span>
 				</div>
@@ -86,13 +82,13 @@ export function SpeedPanel({
 			<section className="flex min-w-0 flex-col gap-4">
 				<div className="grid grid-cols-2 gap-3">
 					<StatTile label={t("metric.timeToFirstToken")} value={formatDuration(call.timeToFirstTokenMs)} />
-					<StatTile label={t("metric.callAverage")} value={formatSpeed(call.tokensPerSecond, false)} />
-					<StatTile label={t("metric.turnAverage")} value={turn ? formatSpeed(turn.tokensPerSecond, false) : "—"} />
+					<StatTile label={t("metric.callAverage")} value={formatSpeed(call.tokensPerSecond, call.estimated)} />
+					<StatTile label={t("metric.turnAverage")} value={turn ? formatSpeed(turn.tokensPerSecond, turn.estimated) : "—"} />
 					<StatTile label={t("metric.generationTime")} value={turn ? formatDuration(turn.generationMs) : "—"} />
 					<StatTile
 						label={t("metric.outputTokens")}
 						value={
-							turn ? formatTokens(turn.outputTokens, false) : formatTokens(call.outputTokens, false)
+							turn ? formatTokens(turn.outputTokens, turn.estimated) : formatTokens(call.outputTokens, call.estimated)
 						}
 					/>
 					<StatTile label={t("metric.modelCalls")} value={turn ? String(turn.modelCalls) : "—"} />

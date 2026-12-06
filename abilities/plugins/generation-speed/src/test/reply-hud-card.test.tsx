@@ -1,5 +1,4 @@
-import type { ConversationMessage, PluginContext } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../features/turn-summary/services/generation-metrics";
+import type { ConversationMessage, GenerationMetricsSnapshot, PluginContext } from "@astravia-org/plugin-sdk";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,12 +8,9 @@ import { makeCall, makeSnapshot, makeTurn } from "./metrics-fixtures";
 let snapshot: GenerationMetricsSnapshot = makeSnapshot();
 let messages: ConversationMessage[] = [];
 
-// 读数由插件自己推导（宿主不上报），所以 mock 的是本地 hook，不是 SDK。
-vi.mock("../features/turn-summary/hooks/use-generation-metrics", () => ({
-	useGenerationMetrics: () => snapshot,
-}));
-
+// 读数由宿主算好（`useGenerationMetrics`），插件只展示，所以 mock 的是宿主 hook。
 vi.mock("@astravia-org/plugin-sdk", () => ({
+	useGenerationMetrics: () => snapshot,
 	useConversationMessages: () => messages,
 	useTranslation: () => ({
 		locale: "en",
@@ -90,28 +86,24 @@ describe("reply HUD card: speed row", () => {
 	it("shows the live speed and phase while the turn is generating", () => {
 		snapshot = makeSnapshot({
 			phase: "text",
-			call: makeCall({ status: "streaming", recentTokensPerSecond: 123, estimated: true }),
-			turn: makeTurn({ status: "running", modelCalls: 1, outputTokens: 300, estimated: true }),
+			call: makeCall({ status: "streaming", recentTokensPerSecond: 123, estimated: true, endedAt: null }),
+			turn: makeTurn({ status: "running", endedAt: null, modelCalls: 1, outputTokens: 300, estimated: true }),
 		});
 		render(<TurnSpeedCard />);
-		expect(screen.getByText("123 tok/s")).toBeTruthy();
+		expect(screen.getByText("≈123 tok/s")).toBeTruthy();
 		expect(screen.getByText("Writing the reply")).toBeTruthy();
-		expect(screen.getByRole("button").textContent).toContain("first token 400 ms · 300 output tokens");
+		expect(screen.getByRole("button").textContent).toContain("first token 400 ms · ≈300 output tokens");
 	});
 
-	it("settles on the turn average after the turn completes", () => {
+	it("settles on the turn average with real tokens after the turn completes", () => {
 		snapshot = makeSnapshot({ turn: makeTurn() });
 		render(<TurnSpeedCard />);
 		expect(screen.getByText("113 tok/s")).toBeTruthy();
-		// 细节按出现顺序包含：输出 token、生成时长、模型调用、模型名。
-		const text = screen.getByRole("button").textContent ?? "";
-		expect(text).toContain("900 output tokens");
-		expect(text).toContain("2 model calls");
-		expect(text).toContain("claude-opus-5-5");
+		expect(screen.getByRole("button").textContent).toContain("900 output tokens · 2 model calls · claude-opus-5-5");
 		expect(screen.queryByText("Idle")).toBeNull();
 	});
 
-	it("stays hidden without a conversation or before any generation", () => {
+	it("stays hidden without metrics or before any generation", () => {
 		snapshot = makeSnapshot({ supported: false, call: null });
 		const { container, rerender } = render(<TurnSpeedCard />);
 		expect(container.textContent).toBe("");
@@ -120,7 +112,7 @@ describe("reply HUD card: speed row", () => {
 		expect(container.textContent).toBe("");
 	});
 
-	it("opens a details dialog with the turn summary and the model", async () => {
+	it("opens a details dialog with the turn summary, usage and model", async () => {
 		snapshot = makeSnapshot({ turn: makeTurn() });
 		render(<TurnSpeedCard />);
 		await userEvent.click(screen.getByRole("button", { name: /113 tok\/s/ }));
@@ -131,20 +123,19 @@ describe("reply HUD card: speed row", () => {
 		expect(dialog.textContent).toContain("Average of this turn");
 		expect(dialog.textContent).toContain("First-token latency400 ms");
 		expect(dialog.textContent).toContain("Model calls this turn2");
+		expect(dialog.textContent).toContain("Cache read1,500");
 		expect(dialog.textContent).toContain("Model: claude-opus-5-5");
 		// 没有走势数据时保留占位，布局不因数据到来而变化。
 		expect(dialog.textContent).toContain("Shows up while the model is generating");
 	});
 
-	it("keeps the token bar in place with dashes when there is no usage yet", async () => {
-		// 与上游一致：没有用量时仍然渲染比例条与图例，数值位置显示「—」，布局不跳。
-		snapshot = makeSnapshot({ call: makeCall({ usage: null }), turn: makeTurn() });
+	it("keeps the usage section in place with dashes before the provider reports usage", async () => {
+		snapshot = makeSnapshot({ call: makeCall({ usage: null, estimated: true }), turn: makeTurn() });
 		render(<TurnSpeedCard />);
 		await userEvent.click(screen.getByRole("button", { name: /113 tok\/s/ }));
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog.textContent).toContain("Token usage of the last call");
-		expect(dialog.textContent).toContain("Input tokens");
-		expect(dialog.textContent).toContain("—");
+		expect(dialog.textContent).toContain("Cache read—");
 	});
 
 	it("draws the live speed trend in the dialog while generating", async () => {
@@ -152,8 +143,8 @@ describe("reply HUD card: speed row", () => {
 			makeSnapshot({
 				sampledAt,
 				phase: "text",
-				call: makeCall({ status: "streaming", recentTokensPerSecond: value, estimated: true, usage: null }),
-				turn: makeTurn({ status: "running" }),
+				call: makeCall({ status: "streaming", recentTokensPerSecond: value, estimated: true, endedAt: null, usage: null }),
+				turn: makeTurn({ status: "running", endedAt: null }),
 			});
 		snapshot = streaming(1000, 80);
 		const { rerender } = render(<TurnSpeedCard />);
@@ -164,7 +155,7 @@ describe("reply HUD card: speed row", () => {
 			snapshot = streaming(at, value);
 			act(() => rerender(<TurnSpeedCard />));
 		}
-		await userEvent.click(screen.getByRole("button", { name: /120 tok\/s/ }));
+		await userEvent.click(screen.getByRole("button", { name: /≈120 tok\/s/ }));
 
 		const dialog = await screen.findByRole("dialog");
 		expect(dialog.textContent).toContain("Live speed · last 2 seconds");

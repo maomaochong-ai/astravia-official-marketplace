@@ -96,7 +96,7 @@
 				{
 					"icon": "solar:tag-price-linear",
 					"title": "Real counts, marked estimates",
-					"description": "The token mix comes from the usage the provider reports for each model call. Only the live figure, while text is still streaming, is estimated from the received text — and that one is marked ≈."
+					"description": "The token mix comes from the usage the provider reports for each model call. While the reply is still streaming, tokens are estimated from what has arrived and marked ≈; the host swaps in the real numbers once the call ends."
 				}
 			]
 		},
@@ -122,7 +122,7 @@
 			"type": "callout",
 			"tone": "info",
 			"title": "Good to know",
-			"content": "Token counts, cache hits and the model name are the numbers the provider reported for each call. The live speed while text streams is estimated from the received text and marked ≈; it is replaced by the real count when the call ends. Icons are fetched from the sites you cited, which is why the plugin asks for network access."
+			"content": "Token counts, cache hits and the model name are the numbers the provider reported for each call. While a reply is still streaming the host estimates tokens from what has arrived and marks them ≈; the real numbers replace them when the call ends. Icons are fetched from the sites you cited, which is why the plugin asks for network access."
 		},
 		{
 			"type": "links",

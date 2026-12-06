@@ -1,5 +1,4 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
-import type { GenerationMetricsSnapshot } from "../services/generation-metrics";
+import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
 import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import { SpeedIcon } from "./speed-icon";
@@ -19,14 +18,14 @@ export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetr
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。
 	const speed =
 		!running && turn
-			? formatSpeed(turn.tokensPerSecond, false)
+			? formatSpeed(turn.tokensPerSecond, turn.estimated)
 			: readout.state === "waiting"
 				? t("readout.waiting")
-				: formatSpeed(readout.tokensPerSecond, false);
+				: formatSpeed(readout.tokensPerSecond, readout.approximate);
 
 	const details = [
 		call.timeToFirstTokenMs !== null ? t("card.firstToken", { value: formatDuration(call.timeToFirstTokenMs) }) : null,
-		turn ? t("card.output", { value: formatTokens(turn.outputTokens, false) }) : null,
+		turn ? t("card.output", { value: formatTokens(turn.outputTokens, turn.estimated) }) : null,
 		turn && turn.modelCalls > 1 ? t("card.calls", { value: turn.modelCalls }) : null,
 		call.model?.id ?? null,
 	].filter((part): part is string => part !== null);

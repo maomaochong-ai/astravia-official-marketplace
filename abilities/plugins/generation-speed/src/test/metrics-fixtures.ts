@@ -2,24 +2,29 @@ import type {
 	GenerationCallMetrics,
 	GenerationMetricsSnapshot,
 	GenerationTurnMetrics,
-} from "../features/turn-summary/services/generation-metrics";
+} from "@astravia-org/plugin-sdk";
 
 /**
- * 测试用快照。字段与推导层一致：`usage` 为 null 表示「宿主没上报真实用量」，
- * 此时 `estimated` 必须为 true，界面才会带 `≈`。
+ * 测试用快照。字段取宿主 `GenerationMetricsSnapshot` 的形状：
+ * `estimated` 为 true 表示「provider 还没报真实用量」，界面才会带 `≈`；
+ * 生成中的 `recentTokensPerSecond` 始终是估算值。
  */
 export function makeCall(overrides: Partial<GenerationCallMetrics> = {}): GenerationCallMetrics {
 	return {
+		turnId: "turn-1",
 		modelCallIndex: 0,
-		status: "completed",
+		model: { provider: "anthropic", id: "claude-opus-5-5" },
+		status: "done",
+		requestedAt: 1000,
+		firstTokenAt: 1400,
+		lastTokenAt: 5400,
+		endedAt: 5400,
+		timeToFirstTokenMs: 400,
+		outputTokens: 480,
 		tokensPerSecond: 120,
 		recentTokensPerSecond: null,
 		estimated: false,
-		timeToFirstTokenMs: 400,
-		outputTokens: 480,
 		usage: { input: 2000, output: 480, cacheRead: 1500, cacheWrite: 0 },
-		usageEstimated: false,
-		model: { id: "claude-opus-5-5" },
 		...overrides,
 	};
 }
@@ -27,12 +32,14 @@ export function makeCall(overrides: Partial<GenerationCallMetrics> = {}): Genera
 export function makeTurn(overrides: Partial<GenerationTurnMetrics> = {}): GenerationTurnMetrics {
 	return {
 		turnId: "turn-1",
+		startedAt: 900,
+		endedAt: 9000,
 		status: "completed",
-		tokensPerSecond: 112.5,
-		estimated: false,
+		modelCalls: 2,
 		outputTokens: 900,
 		generationMs: 8000,
-		modelCalls: 2,
+		tokensPerSecond: 112.5,
+		estimated: false,
 		...overrides,
 	};
 }
@@ -45,7 +52,6 @@ export function makeSnapshot(overrides: Partial<GenerationMetricsSnapshot> = {})
 		phase: "idle",
 		call: makeCall(),
 		turn: null,
-		received: [],
 		...overrides,
 	};
 }

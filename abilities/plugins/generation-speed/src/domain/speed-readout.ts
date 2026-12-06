@@ -1,4 +1,4 @@
-import type { GenerationMetricsSnapshot, GenerationPhase } from "../features/turn-summary/services/generation-metrics";
+import type { GenerationMetricsSnapshot, GenerationPhase } from "@astravia-org/plugin-sdk";
 
 /** 顶栏读数处于哪种状态，决定文案与是否高亮。 */
 export type SpeedReadoutState =
