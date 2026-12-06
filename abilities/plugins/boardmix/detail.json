@@ -17,7 +17,7 @@
       "showcase": {
         "template": "chat-thread",
         "user_prompt": "Take me to the Boardmix AI flowchart and build one from the doc I just opened.",
-        "assistant_reply": "Flowchart entry is open. Sign in once on the page that appeared; the canvas is yours from there."
+        "assistant_reply": "Flowchart entry is open. Sign in once; the canvas is yours from there."
       }
     },
     {

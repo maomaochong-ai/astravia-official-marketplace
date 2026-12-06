@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "审查这个 Worker，添加合适的存储绑定，在本地验证，并准备一份安全的部署方案。",
-        "assistant_reply": "我会检查项目、核对最新 Cloudflare 文档、应用 Workers 最佳实践，并在执行部署或账号变更前请你确认。"
+        "assistant_reply": "我会检查项目、应用 Workers 实践，并在部署或账号变更前请你确认。"
       }
     },
     {

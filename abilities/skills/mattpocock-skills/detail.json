@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Review the branch we just merged since main, then cut the leftovers into tickets.",
-        "assistant_reply": "I'll review it along the Standards and Spec axes, then file tracer-bullet tickets from what we find."
+        "assistant_reply": "I'll review along Standards and Spec, then file tracer-bullet tickets."
       }
     },
     {

@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "What is trending on Zhihu today? Pick the technology topics and include links.",
-        "assistant_reply": "I’ll check the current list, pick relevant technology topics and include the available source links so you can explore them."
+        "assistant_reply": "I’ll pick the relevant tech topics from the list and link what you can read."
       }
     },
     {

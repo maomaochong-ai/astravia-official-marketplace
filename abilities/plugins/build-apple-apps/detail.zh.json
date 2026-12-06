@@ -18,7 +18,7 @@
         "template": "chat-over-canvas",
         "canvas": "code",
         "user_prompt": "把这个 App 跑起来，进到设置页看看深色模式下对不对。",
-        "assistant_reply": "已构建并安装到 iPhone 17 Pro，切到深色模式后通过深链进入设置页——右侧面板就是实时画面，你可以直接上手点一遍流程。"
+        "assistant_reply": "已构建并装到 iPhone 17 Pro，深色模式与设置页就绪，右侧可上手。"
       }
     },
     {

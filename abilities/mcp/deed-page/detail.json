@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Publish the summary page you just made so I can send it to the team, and make it expire in a week.",
-        "assistant_reply": "I'll publish index.html with a seven-day expiry and send you the link. Save the owner token from this publish privately — anyone holding it can update or delete your sites."
+        "assistant_reply": "Published with a seven-day link. Keep the owner token private; it can delete your site."
       }
     },
     {

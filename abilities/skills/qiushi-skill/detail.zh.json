@@ -121,7 +121,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "迁移做到一半，什么都落后了，我该从哪儿开始？",
-        "assistant_reply": "先摸事实：哪一段能干净迁完，卡的是数据还是依赖。再找牵制其余部分的那个矛盾。本周只打通一条端到端路径，其余排期。"
+        "assistant_reply": "先摸事实，再找牵制其余部分的矛盾。本周只打通一条端到端路径。"
       }
     },
     {

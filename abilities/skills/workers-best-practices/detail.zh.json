@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "部署前帮我审查这个 Worker 的生产风险。",
-        "assistant_reply": "我会检查请求生命周期、悬空 Promise、流式响应、Bindings、Secret 处理和可观测性，并按优先级给出具体修复。"
+        "assistant_reply": "我会检查生命周期、Promise、流式、Bindings 与 Secret，并按优先级给出修复。"
       }
     },
     {

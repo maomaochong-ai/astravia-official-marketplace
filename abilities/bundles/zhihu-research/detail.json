@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Find Zhihu discussions about standing desks for working from home. Summarize the benefits, common complaints and source links.",
-        "assistant_reply": "I’ll look for relevant experiences, separate recurring themes from individual opinions, and include links you can review. I’ll flag gaps in the evidence."
+        "assistant_reply": "I’ll group the experiences, keep opinions apart from evidence, and link the gaps."
       }
     },
     {

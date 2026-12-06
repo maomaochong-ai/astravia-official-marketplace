@@ -18,7 +18,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Explain this line of poetry, show pinyin above the Chinese characters, and save the interpretation with my reading notes.",
-        "assistant_reply": "I’ll keep the selected line as context, explain its literal meaning and imagery, add pinyin in place, and save the answer to this reading record automatically."
+        "assistant_reply": "I’ll explain the line, add pinyin above the characters, and save it to the record."
       }
     },
     {

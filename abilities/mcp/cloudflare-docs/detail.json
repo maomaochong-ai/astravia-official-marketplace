@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Check the current D1 backup and restore options before we design this migration.",
-        "assistant_reply": "I’ll search the current Cloudflare documentation, distinguish supported workflows from assumptions, and link the relevant reference."
+        "assistant_reply": "I’ll search the current docs, separate what’s supported from guesses, and link it."
       }
     },
     {

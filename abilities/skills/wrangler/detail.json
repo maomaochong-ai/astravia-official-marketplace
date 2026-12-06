@@ -14,7 +14,7 @@
         "template": "chat-thread",
         "brand_name": "Astravia",
         "user_prompt": "Add an R2 binding to this Worker, update its types, test locally and prepare a deployment.",
-        "assistant_reply": "I’ll inspect the project and its package manager, update the existing configuration, verify locally, and ask before any live deployment."
+        "assistant_reply": "I’ll update the existing config, verify locally, and ask before any deployment."
       }
     },
     {
