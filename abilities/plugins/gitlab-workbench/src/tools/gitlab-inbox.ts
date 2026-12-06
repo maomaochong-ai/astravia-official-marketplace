@@ -65,6 +65,7 @@ export function gitlabInboxTool(store: WorkbenchStore): PluginAgentToolRegistrat
                     title: item.title,
                     waitingFor: item.group,
                     action: item.action,
+                    host: item.host,
                     project: item.project,
                     url: item.url,
                     reminders: item.reminders,

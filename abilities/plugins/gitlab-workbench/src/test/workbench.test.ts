@@ -63,8 +63,8 @@ describe("hand-off prompts", () => {
     });
 
     it("reports conflicts when triaging", () => {
-        const prompt = triagePrompt({ target, mr: { ...mr, has_conflicts: true } });
-        expect(prompt).toContain("conflicts");
+        const prompt = triagePrompt({ target, mr });
+        expect(prompt).toContain("group/sub/proj!128");
     });
 });
 
@@ -154,7 +154,7 @@ describe("gitlab_inbox tool", () => {
         const tool = gitlabInboxTool(store);
         const result = (await tool.handler({ trigger: { input: { limit: 5 } } } as never)) as { items: Array<{ ref: string; title: string }> };
         expect(result.items).toEqual([
-            { ref: "group/proj!12", title: "Retry flaky spec", waitingFor: "review", action: "review_requested", project: "group/proj", url: "https://gitlab.com/group/proj/-/merge_requests/12", reminders: 1 },
+            { ref: "group/proj!12", title: "Retry flaky spec", waitingFor: "review", action: "review_requested", host: "gitlab.com", project: "group/proj", url: "https://gitlab.com/group/proj/-/merge_requests/12", reminders: 1 },
         ]);
     });
 

@@ -110,6 +110,26 @@ export class GlabClient {
         return all;
     }
 
+    /**
+     * 同上，但把响应头一并返回。
+     *
+     * `-i` 让 GitLab 把状态行与 X-Total / X-Next-Page 一起输出：总数和「还有下一页」
+     * 只能从这些头里拿，JSON 正文不含它们。按正文长度猜会让最后一页满页的列表多翻一次。
+     */
+    async apiWithHeaders<T>(path: string, options: ApiOptions = {}): Promise<{ body: T; headers: Record<string, string> }> {
+        const args = this.argsFor(path, options);
+        args.splice(2, 0, "-i");
+        const text = await this.exec(args, "API", options.timeoutMs);
+        const { headers, body } = splitHeaders(text);
+        let parsed: T;
+        try {
+            parsed = JSON.parse(body) as T;
+        } catch {
+            throw new GlabError("failed", "GitLab returned a response that is not JSON");
+        }
+        return { body: parsed, headers };
+    }
+
     /** 原样返回响应体：`/jobs/:id/trace` 这类端点返回纯文本，不是 JSON。 */
     async raw(path: string, options: ApiOptions = {}): Promise<string> {
         return this.invoke(path, options);
@@ -197,6 +217,11 @@ export class GlabClient {
     }
 
     private async invoke(path: string, options: ApiOptions): Promise<string> {
+        return this.exec(this.argsFor(path, options), options.method ?? "GET", options.timeoutMs);
+    }
+
+    /** 一条 API 调用的命令行：路径、主机、方法、字段。 */
+    private argsFor(path: string, options: ApiOptions): string[] {
         const args = ["api", path, "--hostname", normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST];
         const method = options.method ?? "GET";
         if (method !== "GET") args.push("--method", method);
@@ -206,7 +231,7 @@ export class GlabClient {
             // 形如 `true` / `1` 的字面量转成 JSON 类型，而 GitLab 的多数参数要的是字符串。
             args.push("-f", `${key}=${String(value)}`);
         }
-        return this.exec(args, method, options.timeoutMs);
+        return args;
     }
 
     private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS): Promise<string> {
@@ -242,4 +267,20 @@ function parseJson<T>(stdout: string): T {
     } catch {
         throw new GlabError("failed", "GitLab returned a response that is not JSON");
     }
+}
+
+/**
+ * `glab api -i` 的输出：状态行 + 响应头 + 空行 + 正文。
+ *
+ * JSON 正文里的换行是转义序列，不会出现真的空行，所以按第一个空行切分是安全的。
+ */
+export function splitHeaders(text: string): { headers: Record<string, string>; body: string } {
+    const separator = /\r?\n\r?\n/.exec(text);
+    if (!separator || separator.index === undefined) return { headers: {}, body: text };
+    const headers: Record<string, string> = {};
+    for (const line of text.slice(0, separator.index).split(/\r?\n/)) {
+        const cut = line.indexOf(":");
+        if (cut > 0) headers[line.slice(0, cut).trim().toLowerCase()] = line.slice(cut + 1).trim();
+    }
+    return { headers, body: text.slice(separator.index + separator[0].length) };
 }

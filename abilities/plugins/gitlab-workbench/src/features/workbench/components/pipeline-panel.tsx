@@ -1,8 +1,8 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
 import type { GlabClient } from "../../../domain/glab-client";
-import { type GitlabJob, type GitlabPipelineSummary, pipelineTone } from "../../../domain/gitlab-types";
-import { listPipelines, fetchPipeline, fetchJobTrace } from "../../../domain/merge-requests";
+import { pipelineTone } from "../../../domain/gitlab-types";
+import { type PipelineJob, listPipelines, fetchPipeline, fetchJobTrace } from "../../../domain/merge-requests";
 import { StatusPill, type PillTone } from "../../../shared/components/status-pill";
 import { formatDuration } from "../../../shared/formatters/relative-time";
 
@@ -16,8 +16,8 @@ export type PipelineWrite =
     | { kind: "cancel-job"; jobId: number };
 
 interface PipelineState {
-    pipeline: GitlabPipelineSummary | null;
-    jobs: GitlabJob[];
+    pipeline: { id: number; status: string; ref?: string; web_url?: string } | null;
+    jobs: PipelineJob[];
     active: boolean;
     loading: boolean;
     error: unknown;
@@ -76,7 +76,7 @@ export function PipelinePanel({
         return () => clearInterval(timer);
     }, [state.active, load]);
 
-    const openTrace = async (job: GitlabJob) => {
+    const openTrace = async (job: PipelineJob) => {
         setState((previous) => ({ ...previous, trace: { jobId: job.id, text: t("pipeline.loadingLog") } }));
         try {
             const text = await fetchJobTrace(client, host, project, job.id);
@@ -181,14 +181,14 @@ export function PipelinePanel({
 
 interface Stage {
     name: string;
-    jobs: GitlabJob[];
+    jobs: PipelineJob[];
     tone: PillTone;
     durationMs: number;
 }
 
 /** Jobs grouped into stages; a stage takes the worst outcome of its jobs. */
-function groupByStage(jobs: readonly GitlabJob[]): Stage[] {
-    const map = new Map<string, GitlabJob[]>();
+function groupByStage(jobs: readonly PipelineJob[]): Stage[] {
+    const map = new Map<string, PipelineJob[]>();
     for (const job of jobs) {
         const name = job.stage ?? job.name;
         map.set(name, [...(map.get(name) ?? []), job]);

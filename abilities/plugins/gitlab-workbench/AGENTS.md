@@ -43,6 +43,11 @@ npm run build      # 产出 dist/ 与 release/*.astraviapkg
 本目录的 `node_modules` 指向同一仓库内相邻插件的依赖（同一套版本），正式构建由 CI 的
 `npm ci` 完成。
 
+## 对话里的呈现
+
+`gitlab_inbox` 在对话中以卡片渲染（`features/conversation/`）。改工具输出字段时同步改那里：
+卡片只认 `items[].{ref,title,waitingFor,host,project,url,reminders}` 与 `total`/`failures`/`error`。
+
 ## 改接口层之前
 
 `domain/` 是唯一对 GitLab 方言负责的地方。改端点之前先在 `src/test/fake-glab.ts` 把真实的响应

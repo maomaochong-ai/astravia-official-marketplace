@@ -5,6 +5,7 @@ import { DEFAULT_HOST } from "./domain/instance";
 import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
 import { ProjectPanel } from "./features/current-project/components/project-panel";
 import { ProjectProbeCache } from "./features/current-project/services/project-probe-cache";
+import { InboxToolCall } from "./features/conversation/components/inbox-tool-call";
 import { WorkbenchView } from "./features/workbench/components/workbench-view";
 import type { WorkbenchDeps } from "./shared/state/workbench-deps";
 import { gitlabInboxTool } from "./tools/gitlab-inbox";
@@ -18,6 +19,7 @@ const log = logger.child("gitlab");
 const DECLARED = [
     "ui.slot.workspace-view",
     "ui.slot.activity-tab",
+    "ui.slot.tool-call",
     "agent.command.run",
     "agent.session.write",
     "agent.tools.register",
@@ -118,6 +120,12 @@ export default definePlugin({
                 initiallyVisible: false,
             }),
             ctx.agent.registerTool(gitlabInboxTool(store)),
+            // The inbox tool answers with JSON; in the conversation it should look like a list.
+            ctx.ui.registerToolCallSlot({
+                id: "gitlab-inbox-card",
+                toolName: "gitlab_inbox",
+                component: (props) => <InboxToolCall {...props} deps={deps} />,
+            }),
         ];
 
         if (!ctx.permissions.has("agent.command.run")) store.block(t("permissions.command"));

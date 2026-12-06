@@ -1,7 +1,6 @@
 import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
-import type { GitlabMergeRequest, GitlabProject } from "../../../domain/gitlab-types";
-import { fetchProject, listMergeRequests } from "../../../domain/merge-requests";
+import { type MergeRequestRow, type ProjectFacts, fetchProject, listMergeRequests } from "../../../domain/merge-requests";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { pipelineTone } from "../../../domain/gitlab-types";
@@ -20,8 +19,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     const { t, locale } = useTranslation();
     const { cwd, active } = useActivityTab();
     const probe = useProjectProbe(deps.probes, cwd);
-    const [project, setProject] = useState<GitlabProject | null>(null);
-    const [items, setItems] = useState<GitlabMergeRequest[]>([]);
+    const [project, setProject] = useState<ProjectFacts | null>(null);
+    const [items, setItems] = useState<MergeRequestRow[]>([]);
     const [error, setError] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
 

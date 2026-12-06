@@ -34,6 +34,7 @@ describe("plugin identity", () => {
         expect(manifest.permissions).toEqual([
             "ui.slot.workspace-view",
             "ui.slot.activity-tab",
+            "ui.slot.tool-call",
             "agent.command.run",
             "agent.session.write",
             "agent.tools.register",

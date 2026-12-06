@@ -1,14 +1,19 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useEffect, useMemo, useState } from "react";
-import type { GitlabMergeRequest } from "../../../domain/gitlab-types";
-import { fetchMergeRequestDetail, fetchMergeRequestDiscussions, type MergeRequestDetail } from "../../../domain/merge-requests";
-import { relativeTime } from "../../../shared/formatters/relative-time";
-import { EmptyState } from "../../../shared/components/empty-state";
-import { StatusPill } from "../../../shared/components/status-pill";
+import { useEffect, useState } from "react";
+import type {
+    DiscussionNote,
+    FileDiff,
+    MergeRequestDetail,
+    MergeRequestRow,
+} from "../../../domain/merge-requests";
+import { fetchMergeRequestDetail, fetchMergeRequestDiscussions, fetchMergeRequestDiffs } from "../../../domain/merge-requests";
 import { pipelineTone } from "../../../domain/gitlab-types";
-import { PipelinePanel, type PipelineWrite } from "./pipeline-panel";
+import { fixPipelinePrompt, label as itemLabel, reviewPrompt, triagePrompt } from "../../../domain/handoff-prompts";
+import { StatusPill } from "../../../shared/components/status-pill";
+import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
-import { reviewPrompt, triagePrompt, fixPipelinePrompt, label as itemLabel } from "../../../domain/handoff-prompts";
+import { FileDiffView } from "./file-diff-view";
+import { PipelinePanel, type PipelineWrite } from "./pipeline-panel";
 
 /** Which write the user is about to confirm; the dialog renders the exact request. */
 export type PendingWrite =
@@ -20,11 +25,20 @@ export type PendingWrite =
     | { kind: "reopen" }
     | PipelineWrite;
 
+interface DetailState {
+    detail: MergeRequestDetail | null;
+    files: FileDiff[];
+    notes: DiscussionNote[];
+    error: unknown;
+    loading: boolean;
+}
+
 /**
  * One merge request: what it changes, what the pipeline says, and the actions worth taking.
  *
- * The pipeline is loaded here rather than in the list because it costs two requests per branch; the
- * list only shows what GitLab already returns with the merge request.
+ * Detail, diffs and comments load together so the pane never shows a title with three empty
+ * sections; the diff is rendered from GitLab's unified text rather than a file list, because the
+ * line that broke is the useful part.
  */
 export function MergeRequestDetailPane({
     deps,
@@ -37,46 +51,38 @@ export function MergeRequestDetailPane({
     deps: WorkbenchDeps;
     host: string;
     project: string;
-    mr: GitlabMergeRequest;
+    mr: MergeRequestRow;
     onWrite: (pending: PendingWrite) => void;
     onClose: () => void;
 }) {
     const { t, locale } = useTranslation();
-    const [detail, setDetail] = useState<MergeRequestDetail | null>(null);
-    const [notes, setNotes] = useState<NonNullable<MergeRequestDetail["discussions"]>>([]);
-    const [error, setError] = useState<unknown>(null);
+    const [state, setState] = useState<DetailState>({ detail: null, files: [], notes: [], error: null, loading: true });
 
     useEffect(() => {
         let live = true;
-        setDetail(null);
-        setNotes([]);
-        setError(null);
+        setState({ detail: null, files: [], notes: [], error: null, loading: true });
         void Promise.all([
             fetchMergeRequestDetail(deps.client, host, project, mr.iid),
+            fetchMergeRequestDiffs(deps.client, host, project, mr.iid).catch(() => []),
             fetchMergeRequestDiscussions(deps.client, host, project, mr.iid).catch(() => []),
         ])
-            .then(([next, discussions]) => {
-                if (!live) return;
-                setDetail(next);
-                setNotes(discussions);
+            .then(([detail, files, notes]) => {
+                if (live) setState({ detail, files, notes, error: null, loading: false });
             })
-            .catch((reason: unknown) => {
-                if (live) setError(reason);
+            .catch((error: unknown) => {
+                if (live) setState({ detail: null, files: [], notes: [], error, loading: false });
             });
         return () => {
             live = false;
         };
     }, [deps.client, host, project, mr.iid]);
 
-    const shown = detail ?? mr;
-    const pipelineStatus = shown.head_pipeline?.status ?? null;
+    const detail = state.detail;
+    const pipelineStatus = mr.head_pipeline?.status ?? null;
     const approvals = detail?.approvals;
     const approved = approvals?.approved_by?.length ?? 0;
     const required = detail?.approvalRules ? (approvals?.approvals_required ?? 0) : null;
-    const comments = useMemo(
-        () => notes.flatMap((discussion) => discussion.notes ?? []).filter((note) => !note.system).slice(-20),
-        [notes],
-    );
+    const comments = state.notes.filter((note) => !note.system).slice(-20);
 
     const hand = (prompt: string) => {
         deps.insertPrompt(prompt);
@@ -87,16 +93,17 @@ export function MergeRequestDetailPane({
         <section className="flex h-full min-h-0 flex-col" aria-label={t("mr.detail")}>
             <header className="flex shrink-0 items-start gap-2 border-b border-border/50 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] tabular-nums text-muted-foreground">
                             {project}!{mr.iid}
                         </span>
                         {pipelineStatus ? <StatusPill tone={pipelineTone(pipelineStatus)} label={t(`pipeline.status.${pipelineStatus}`)} /> : null}
-                        <span className="text-[11px] text-muted-foreground">{t(`mr.state.${shown.state}`)}</span>
+                        <span className="text-[11px] text-muted-foreground">{t(`mr.state.${mr.state}`)}</span>
+                        {detail?.has_conflicts ? <span className="text-[11px] text-amber-600 dark:text-amber-400">{t("mr.conflicts")}</span> : null}
                     </div>
                     <h3 className="m-0 mt-0.5 text-sm font-semibold text-foreground">{mr.title}</h3>
-                    <p className="m-0 mt-0.5 text-[11px] text-muted-foreground">
-                        {mr.author ? `@${mr.author.username} · ` : ""}
+                    <p className="m-0 mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {mr.author?.username ? `@${mr.author.username} · ` : ""}
                         {mr.source_branch} → {mr.target_branch}
                         {mr.updated_at ? ` · ${relativeTime(mr.updated_at, locale)}` : ""}
                     </p>
@@ -112,9 +119,9 @@ export function MergeRequestDetailPane({
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-                {error ? (
+                {state.error ? (
                     <p className="m-0 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-                        {t("mr.loadFailed", { message: error instanceof Error ? error.message : String(error) })}
+                        {t("mr.loadFailed", { message: state.error instanceof Error ? state.error.message : String(state.error) })}
                     </p>
                 ) : null}
 
@@ -122,7 +129,15 @@ export function MergeRequestDetailPane({
                     <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             type="button"
-                            onClick={() => hand(reviewPrompt({ target: { host, path: project }, mr, pipeline: shown.head_pipeline ?? undefined }))}
+                            onClick={() =>
+                                hand(
+                                    reviewPrompt({
+                                        target: { host, path: project },
+                                        mr,
+                                        pipeline: mr.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status, ref: mr.source_branch, web_url: mr.head_pipeline.web_url } : undefined,
+                                    }),
+                                )
+                            }
                             className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
                         >
                             {t("mr.action.review")}
@@ -134,7 +149,12 @@ export function MergeRequestDetailPane({
                                     fixPipelinePrompt({
                                         target: { host, path: project },
                                         mr,
-                                        pipeline: { id: shown.head_pipeline?.id ?? 0, status: pipelineStatus ?? "unknown", ref: mr.source_branch, web_url: shown.head_pipeline?.web_url },
+                                        pipeline: {
+                                            id: mr.head_pipeline?.id ?? 0,
+                                            status: pipelineStatus ?? "unknown",
+                                            ref: mr.source_branch,
+                                            web_url: mr.head_pipeline?.web_url,
+                                        },
                                         failedJobs: [],
                                     }),
                                 )
@@ -145,7 +165,7 @@ export function MergeRequestDetailPane({
                         </button>
                         <button
                             type="button"
-                            onClick={() => hand(triagePrompt({ target: { host, path: project }, mr, pipeline: shown.head_pipeline ?? undefined }))}
+                            onClick={() => hand(triagePrompt({ target: { host, path: project }, mr }))}
                             className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
                         >
                             {t("mr.action.triage")}
@@ -163,55 +183,37 @@ export function MergeRequestDetailPane({
 
                     <section aria-label={t("pipeline.title")} className="flex flex-col gap-1.5">
                         <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("pipeline.title")}</h4>
-                        <PipelinePanel
-                            client={deps.client}
-                            host={host}
-                            project={project}
-                            refName={mr.source_branch}
-                            onOpenExternal={deps.openExternal}
-                            onWrite={onWrite}
-                        />
+                        <PipelinePanel client={deps.client} host={host} project={project} refName={mr.source_branch} onOpenExternal={deps.openExternal} onWrite={onWrite} />
                     </section>
 
                     <section aria-label={t("mr.approvals")} className="flex flex-col gap-1">
                         <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.approvals")}</h4>
                         <p className="m-0 text-[12px] text-foreground">
-                            {required === null
-                                ? t("mr.approvalsUnknown", { approved })
-                                : t("mr.approvalsCount", { approved, required })}
+                            {state.loading ? t("mr.loading") : required === null ? t("mr.approvalsUnknown", { approved }) : t("mr.approvalsCount", { approved, required })}
                         </p>
                         <div className="flex gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => onWrite({ kind: "approve" })}
-                                className="rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent"
-                            >
+                            <button type="button" onClick={() => onWrite({ kind: "approve" })} className="rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent">
                                 {t("mr.action.approve")}
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => onWrite({ kind: "unapprove" })}
-                                className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                            >
+                            <button type="button" onClick={() => onWrite({ kind: "unapprove" })} className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground">
                                 {t("mr.action.unapprove")}
                             </button>
                         </div>
                     </section>
 
-                    <section aria-label={t("mr.changes")} className="flex flex-col gap-1">
-                        <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.changes")}</h4>
-                        {detail?.diffs?.length ? (
-                            <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]">
-                                {detail.diffs.slice(0, 30).map((diff) => (
-                                    <li key={`${diff.old_path}-${diff.new_path}`} className="flex items-baseline gap-2">
-                                        <span className="min-w-0 flex-1 truncate text-foreground">{diff.new_path}</span>
-                                        <span className="shrink-0 tabular-nums text-emerald-600 dark:text-emerald-400">+{diff.additions ?? 0}</span>
-                                        <span className="shrink-0 tabular-nums text-red-600 dark:text-red-400">−{diff.deletions ?? 0}</span>
-                                    </li>
+                    <section aria-label={t("mr.changes")} className="flex flex-col gap-1.5">
+                        <div className="flex items-baseline gap-2">
+                            <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.changes")}</h4>
+                            <span className="text-[11px] text-muted-foreground">{t("mr.fileCount", { count: state.files.length })}</span>
+                        </div>
+                        {state.files.length ? (
+                            <div className="flex flex-col gap-1">
+                                {state.files.map((file, index) => (
+                                    <FileDiffView key={`${file.old_path}-${file.new_path}`} file={file} defaultOpen={index === 0 && state.files.length <= 3} />
                                 ))}
-                            </ul>
+                            </div>
                         ) : (
-                            <p className="m-0 text-[12px] text-muted-foreground">{t("mr.noChanges")}</p>
+                            <p className="m-0 text-[12px] text-muted-foreground">{state.loading ? t("mr.loading") : t("mr.noChanges")}</p>
                         )}
                     </section>
 
@@ -230,26 +232,22 @@ export function MergeRequestDetailPane({
                                 ))}
                             </ul>
                         ) : (
-                            <p className="m-0 text-[12px] text-muted-foreground">{t("mr.noComments")}</p>
+                            <p className="m-0 text-[12px] text-muted-foreground">{state.loading ? t("mr.loading") : t("mr.noComments")}</p>
                         )}
-                        <button
-                            type="button"
-                            onClick={() => onWrite({ kind: "comment", body: "" })}
-                            className="self-start rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent"
-                        >
+                        <button type="button" onClick={() => onWrite({ kind: "comment", body: "" })} className="self-start rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent">
                             {t("mr.action.comment")}
                         </button>
                     </section>
 
-                    <div className="flex gap-1.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         <button
                             type="button"
-                            onClick={() => onWrite({ kind: shown.state === "opened" ? "close" : "reopen" })}
+                            onClick={() => onWrite({ kind: mr.state === "opened" ? "close" : "reopen" })}
                             className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
-                            {shown.state === "opened" ? t("mr.action.close") : t("mr.action.reopen")}
+                            {mr.state === "opened" ? t("mr.action.close") : t("mr.action.reopen")}
                         </button>
-                        {shown.state === "opened" ? (
+                        {mr.state === "opened" ? (
                             <button
                                 type="button"
                                 onClick={() => onWrite({ kind: "merge" })}
@@ -259,20 +257,10 @@ export function MergeRequestDetailPane({
                             </button>
                         ) : null}
                         <span className="flex-1" />
-                        <span className="self-center text-[11px] text-muted-foreground">{itemLabel({ host, path: project }, mr)}</span>
+                        <span className="text-[11px] text-muted-foreground">{itemLabel({ host, path: project }, mr)}</span>
                     </div>
                 </div>
             </div>
         </section>
-    );
-}
-
-/** Placeholder while the detail request is in flight. */
-export function MergeRequestDetailSkeleton() {
-    const { t } = useTranslation();
-    return (
-        <div className="p-4">
-            <EmptyState title={t("mr.loading")} />
-        </div>
     );
 }

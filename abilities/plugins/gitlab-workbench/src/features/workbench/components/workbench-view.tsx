@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { label as itemLabel } from "../../../domain/handoff-prompts";
 import type { InboxItem } from "../../../domain/inbox";
 import type { RemoteTarget } from "../../../domain/instance";
-import type { GitlabMergeRequest } from "../../../domain/gitlab-types";
-import { listMergeRequests } from "../../../domain/merge-requests";
+import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { projectKey } from "../../../domain/instance";
 import { planWrite, runWrite, type WriteAction } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -33,10 +32,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [tab, setTab] = useState<TabId>("inbox");
     const [selected, setSelected] = useState<InboxItem | null>(null);
     const [project, setProject] = useState<RemoteTarget | null>(null);
-    const [list, setList] = useState<GitlabMergeRequest[]>([]);
+    const [list, setList] = useState<MergeRequestRow[]>([]);
+    const [listTotal, setListTotal] = useState<number | null>(null);
+    const [hasMore, setHasMore] = useState(false);
     const [listLoading, setListLoading] = useState(false);
     const [listError, setListError] = useState<unknown>(null);
-    const [activeMr, setActiveMr] = useState<GitlabMergeRequest | null>(null);
+    const [activeMr, setActiveMr] = useState<MergeRequestRow | null>(null);
     const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -65,13 +66,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         deps.store.focus(null);
     }, [state.focusItem, deps.store]);
 
-    const loadProject = useCallback(async () => {
+    const loadProject = useCallback(async (page = 1) => {
         if (!project) return;
         setListLoading(true);
         setListError(null);
         try {
-            const page = await listMergeRequests(deps.client, project.host, project.path, { state: "opened", perPage: 25 });
-            setList(page.items);
+            const result = await listMergeRequests(deps.client, project.host, project.path, { state: "opened", perPage: 25, page });
+            // Page 2 appends; a refresh always replaces, so the list never shows the same row twice.
+            setList((previous) => (page === 1 ? result.items : [...previous, ...result.items]));
+            setListTotal(result.total);
+            setHasMore(result.hasMore);
         } catch (error) {
             setListError(error);
         } finally {
@@ -80,7 +84,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     }, [deps.client, project]);
 
     useEffect(() => {
-        void loadProject();
+        void loadProject(1);
     }, [loadProject]);
 
     // Follow refreshed data for the open item.
@@ -97,7 +101,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             await runWrite(deps.client, planWrite(action, { host: project.host, project: project.path, iid }), { host: project.host, project: project.path });
             deps.notify(t("write.done"));
             setPendingWrite(null);
-            await loadProject();
+            await loadProject(1);
             await deps.store.refresh();
         } catch (error) {
             deps.notify(t("write.failed"), error);
@@ -147,7 +151,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         }
         if (listError) {
             return (
-                <EmptyState title={t("project.loadFailed.title")} action={<button type="button" onClick={() => void loadProject()} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
+                <EmptyState title={t("project.loadFailed.title")} action={<button type="button" onClick={() => void loadProject(1)} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
                     {listError instanceof Error ? listError.message : String(listError)}
                 </EmptyState>
             );
@@ -156,6 +160,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (!list.length) return <EmptyState title={t("project.empty.title")}>{t("project.empty.body")}</EmptyState>;
         return (
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                {listTotal !== null ? (
+                    <li className="px-3 pb-1 text-[11px] text-muted-foreground">{t("project.openCount", { count: listTotal })}</li>
+                ) : null}
                 {list.map((mr) => (
                     <li key={mr.iid}>
                         <button
@@ -174,6 +181,18 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         </button>
                     </li>
                 ))}
+                {hasMore ? (
+                    <li className="px-3 pt-1">
+                        <button
+                            type="button"
+                            onClick={() => void loadProject(Math.floor(list.length / 25) + 1)}
+                            disabled={listLoading}
+                            className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent disabled:opacity-50"
+                        >
+                            {t("project.loadMore")}
+                        </button>
+                    </li>
+                ) : null}
             </ul>
         );
     }, [
@@ -187,6 +206,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         listError,
         listLoading,
         list,
+        listTotal,
+        hasMore,
         activeMr,
         t,
         locale,
@@ -257,7 +278,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         />
                     ) : selected ? (
                         <div className="p-4 text-[12px] text-muted-foreground">
-                            {t("view.selectedHint", { item: itemLabel({ host: selected.host, path: selected.project }, { iid: selected.iid ?? 0 } as GitlabMergeRequest) })}
+                            {t("view.selectedHint", { item: itemLabel({ host: selected.host, path: selected.project }, { iid: selected.iid ?? 0 } ) })}
                         </div>
                     ) : (
                         <div className="p-4 text-[12px] text-muted-foreground">{t("view.pickHint")}</div>
