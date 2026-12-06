@@ -6,7 +6,7 @@ import { fetchIssueCounts } from "../../../domain/issues";
 import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, listMergeRequests, listPipelines } from "../../../domain/merge-requests";
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
 import { listProjectPipelines } from "../../../domain/pipelinese";
-import { type CommitRow, listCommits } from "../../../domain/project-extras";
+import { type CommitRow, type ProjectTotals, fetchProjectTotals, listCommits } from "../../../domain/project-extras";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
@@ -45,6 +45,7 @@ interface Overview {
     commits: CommitRow[];
     /** 最近的流水线（比单条状态更能说明当前是否健康）。 */
     pipelines: Array<{ id: number; status: string; ref?: string; web_url?: string }>;
+    totals: ProjectTotals | null;
 }
 
 /**
@@ -110,6 +111,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
             const latest = pipelines[0] ?? null;
             const detail = latest ? await fetchPipeline(deps.client, host, path, latest.id).catch(() => null) : null;
             // 活动面板要「有用」而不是只报数字：把最近提交与最近流水线一起带出来。
+            const totals = await fetchProjectTotals(deps.client, host, path, branch?.name).catch(() => null);
             const [recentCommits, recentPipelines] = await Promise.all([
                 listCommits(deps.client, host, path, { page: 1, perPage: 5, ref: branch?.name }).catch(() => null),
                 listProjectPipelines(deps.client, host, path, { perPage: 4 }).catch(() => null),
@@ -123,6 +125,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 branchMr: branchMrs?.items[0] ?? null,
                 pipeline: latest ? { id: latest.id, status: latest.status, ref: latest.ref ?? ref, web_url: latest.web_url } : (detail?.pipeline ?? null),
                 items: open?.items ?? [],
+                totals,
                 commits: recentCommits?.items ?? [],
                 pipelines: recentPipelines?.items ?? [],
             });
@@ -294,6 +297,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
 
                 <ProjectStatsCard
                     project={overview?.project ?? null}
+                    totals={overview?.totals ?? null}
                     baseUrl={`${webBase(publicHost(target.host, deps.store.getSettings().instances))}/${target.path}`}
                     openMergeRequests={overview?.openMergeRequests ?? null}
                     assignedToMe={overview?.assignedToMe ?? null}

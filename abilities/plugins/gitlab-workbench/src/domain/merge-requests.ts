@@ -55,6 +55,11 @@ export async function listMergeRequests(
         search?: string;
         /** The branch the merge request comes from — how the activity tab finds "my branch's MR". */
         sourceBranch?: string;
+        labels?: string;
+        assigneeUsername?: string;
+        authorUsername?: string;
+        orderBy?: "created_at" | "updated_at";
+        sort?: "asc" | "desc";
         page?: number;
         perPage?: number;
     } = {},
@@ -68,7 +73,11 @@ export async function listMergeRequests(
             scope: options.scope ?? "all",
             search: options.search || undefined,
             source_branch: options.sourceBranch || undefined,
-            order_by: "updated_at",
+            labels: options.labels || undefined,
+            assignee_username: options.assigneeUsername || undefined,
+            author_username: options.authorUsername || undefined,
+            order_by: options.orderBy ?? "updated_at",
+            sort: options.sort ?? "desc",
             per_page: perPage,
             page,
         },
@@ -255,10 +264,17 @@ export interface ProjectFacts {
     forks_count?: number;
     open_issues_count?: number;
     last_activity_at?: string;
+    /** 主语言；GitLab 用 `null` 表示没识别出来。 */
+    language?: string | null;
+    /** 许可证是对象形态（`{ key, name, nickname }`），也可能没有。 */
+    license?: { key?: string; name?: string; nickname?: string } | null;
+    /** `?statistics=true` 才有：提交数、仓库大小。 */
+    statistics?: { commit_count?: number; repository_size?: number } | null;
 }
 
 export async function fetchProject(client: GlabClient, host: string, path: string): Promise<ProjectFacts> {
-    return client.api<ProjectFacts>(`projects/${await client.projectRef(host, path)}`, { host });
+    // `statistics` 要显式要，否则提交数永远缺席。
+    return client.api<ProjectFacts>(`projects/${await client.projectRef(host, path)}`, { host, fields: { statistics: "true" } });
 }
 
 /** How many merge requests of each state a project has, from `X-Total` on a one-item request. */

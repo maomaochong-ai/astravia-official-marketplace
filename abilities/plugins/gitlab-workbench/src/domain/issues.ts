@@ -45,7 +45,18 @@ export async function listIssues(
     client: GlabClient,
     host: string,
     path: string,
-    options: { scope?: "assigned_to_me" | "created_by_me" | "all"; state?: "opened" | "closed" | "all"; search?: string; page?: number; perPage?: number } = {},
+    options: {
+        scope?: "assigned_to_me" | "created_by_me" | "all";
+        state?: "opened" | "closed" | "all";
+        search?: string;
+        page?: number;
+        perPage?: number;
+        labels?: string;
+        assigneeUsername?: string;
+        authorUsername?: string;
+        orderBy?: "created_at" | "updated_at";
+        sort?: "asc" | "desc";
+    } = {},
 ): Promise<IssueList> {
     const perPage = options.perPage ?? 25;
     const page = options.page ?? 1;
@@ -55,7 +66,11 @@ export async function listIssues(
             state: options.state ?? "opened",
             scope: options.scope ?? "all",
             search: options.search || undefined,
-            order_by: "updated_at",
+            labels: options.labels || undefined,
+            assignee_username: options.assigneeUsername || undefined,
+            author_username: options.authorUsername || undefined,
+            order_by: options.orderBy ?? "updated_at",
+            sort: options.sort ?? "desc",
             per_page: perPage,
             page,
         },

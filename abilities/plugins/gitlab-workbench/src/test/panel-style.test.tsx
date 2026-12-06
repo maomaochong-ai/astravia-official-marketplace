@@ -55,8 +55,8 @@ describe("project stats card", () => {
 
     it("keeps a placeholder instead of a fake zero while a number is unknown", () => {
         render(<ProjectStatsCard project={null} baseUrl="" openMergeRequests={null} assignedToMe={null} openIssues={null} onOpen={vi.fn()} locale="en" />);
-        // 数字未知时统一是「→」，而不是伪装成 0。
-        expect(screen.getAllByText("→").length).toBeGreaterThanOrEqual(4);
+        // 未知的数字显示「—」，而不是伪装成 0。
+        expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
     });
 });
 

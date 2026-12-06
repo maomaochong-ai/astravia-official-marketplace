@@ -146,6 +146,36 @@ function webBaseOf(host: string): string {
     return `https://${host.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`;
 }
 
+export interface ProjectTotals {
+    members: number | null;
+    milestones: number | null;
+    commits: number | null;
+}
+
+/**
+ * 侧栏统计卡需要的几个总数。
+ *
+ * 每个都用 `per_page=1` 读 `X-Total`；实例不发这个头时保持 `null`（界面显示「—」），
+ * 不要用「这一页有几条」冒充总数。
+ */
+export async function fetchProjectTotals(client: GlabClient, host: string, path: string, ref?: string): Promise<ProjectTotals> {
+    const project = await client.projectRef(host, path);
+    const count = async (endpoint: string, fields: Record<string, string | number | undefined> = {}): Promise<number | null> => {
+        try {
+            const { headers } = await client.apiWithHeaders<unknown[]>(`projects/${project}/${endpoint}`, { host, fields: { per_page: 1, ...fields } });
+            return headerNumber(headers, "x-total");
+        } catch {
+            return null;
+        }
+    };
+    const [members, milestones, commits] = await Promise.all([
+        count("members/all"),
+        count("milestones", { state: "active" }),
+        count("repository/commits", ref ? { ref_name: ref } : {}),
+    ]);
+    return { members, milestones, commits };
+}
+
 export interface MilestoneRow {
     id: number;
     iid: number;
