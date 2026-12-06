@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DEFAULT_HOST, normalizeHost } from "../../../domain/instance";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -7,46 +7,60 @@ import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 /**
  * 登录一个 GitLab 实例，不用离开 Astravia。
  *
- * 自建实例的浏览器 OAuth 回调经常走不通（VPN、内网 DNS、issuer 和站点域名不一致），CLI 的
- * 交互式登录也没法在插件里完成。所以这里做成一屏：先在浏览器里建一个 token（按钮直达、名称与
- * scope 已预填），粘回来，插件执行 `glab auth login --token`，成功后立刻验证并刷新面板。
+ * **目标实例必须可选**：默认值只在「用户确实用 gitlab.com」时才成立。自建实例（VPN 内网）
+ * 是常态，登录时必须能把目标换成自己的站点，成功后还要把它记进设置——否则刷新时仍然只查
+ * gitlab.com，看起来就像登录没生效。
  *
- * token 只在这里用一次：插件不写自己的存储，CLI 把凭据放进它自己的配置。
+ * 令牌只在这里用一次：插件不写自己的存储，CLI 把凭据放进它自己的配置。
  */
 export function LoginDialog({
     deps,
     host,
+    knownHosts = [],
     onClose,
     onSuccess,
 }: {
     deps: WorkbenchDeps;
+    /** 打开时预选的目标实例。 */
     host?: string;
+    /** 可以选的实例（已配置的 + 探测到的）。 */
+    knownHosts?: readonly string[];
     onClose: () => void;
     onSuccess: () => void;
 }) {
     const { t } = useTranslation();
-    const target = normalizeHost(host ?? "") ?? DEFAULT_HOST;
+    const initial = normalizeHost(host ?? "") ?? normalizeHost(knownHosts[0] ?? "") ?? DEFAULT_HOST;
+    const [target, setTarget] = useState(initial);
+    const [custom, setCustom] = useState("");
+    const [useCustom, setUseCustom] = useState(false);
     const [token, setToken] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // GitLab 16+ 支持用查询参数预填 token 名称与 scope，用户少点几次。
-    const tokenUrl = `https://${target}/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api`;
+    const options = useMemo(() => {
+        const list = [initial, ...knownHosts.map((entry) => normalizeHost(entry)).filter((entry): entry is string => Boolean(entry)), DEFAULT_HOST];
+        return [...new Set(list)];
+    }, [initial, knownHosts]);
+
+    const effective = useCustom ? normalizeHost(custom) ?? "" : target;
+    const tokenUrl = `https://${effective || DEFAULT_HOST}/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api`;
+    const canSubmit = Boolean(effective) && token.trim().length > 0 && !busy;
 
     const submit = async () => {
-        if (!token.trim()) return;
+        if (!canSubmit) return;
         setBusy(true);
         setError(null);
         try {
-            const result = await deps.client.loginWithToken(target, token);
+            const result = await deps.client.loginWithToken(effective, token);
             if (!result.ok) {
                 setError(result.message);
                 return;
             }
-            // 登录成功：立刻探测一次，侧栏 / 活动栏随之就能出数据。
+            // 记住这个实例，否则刷新只查默认站点，登录看起来没生效。
+            await deps.store.addInstance(effective);
             deps.client.forgetExecutable();
             await deps.store.refresh();
-            deps.notify(t("login.done", { host: target }));
+            deps.notify(t("login.done", { host: effective }));
             onSuccess();
             onClose();
         } catch (cause) {
@@ -58,7 +72,7 @@ export function LoginDialog({
 
     return (
         <PluginDialog
-            title={t("login.title", { host: target })}
+            title={t("login.title", { host: effective || DEFAULT_HOST })}
             onClose={onClose}
             footer={
                 <>
@@ -68,7 +82,7 @@ export function LoginDialog({
                     <button
                         type="button"
                         onClick={() => void submit()}
-                        disabled={busy || !token.trim()}
+                        disabled={!canSubmit}
                         className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                         {busy ? t("login.signingIn") : t("login.submit")}
@@ -76,9 +90,44 @@ export function LoginDialog({
                 </>
             }
         >
-            <ol className="m-0 flex list-decimal flex-col gap-2 pl-4 text-[12px] leading-relaxed text-foreground">
+            <label className="flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-foreground">{t("login.target")}</span>
+                <select
+                    aria-label={t("login.target")}
+                    value={useCustom ? "__custom" : target}
+                    onChange={(event) => {
+                        if (event.target.value === "__custom") {
+                            setUseCustom(true);
+                            return;
+                        }
+                        setUseCustom(false);
+                        setTarget(event.target.value);
+                    }}
+                    className="h-8 w-full rounded-lg bg-muted/60 px-2 text-[12px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    {options.map((option) => (
+                        <option key={option} value={option}>
+                            {option}
+                        </option>
+                    ))}
+                    <option value="__custom">{t("login.targetCustom")}</option>
+                </select>
+                {useCustom ? (
+                    <input
+                        type="text"
+                        aria-label={t("login.targetCustom")}
+                        value={custom}
+                        onChange={(event) => setCustom(event.target.value)}
+                        placeholder="gitlab.example.com"
+                        spellCheck={false}
+                        className="mt-1 w-full rounded-lg bg-muted/60 p-2 font-mono text-[12px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                ) : null}
+            </label>
+
+            <ol className="m-0 mt-3 flex list-decimal flex-col gap-2 pl-4 text-[12px] leading-relaxed text-foreground">
                 <li>
-                    {t("login.step1")}
+                    {t("login.step1", { host: effective || DEFAULT_HOST })}
                     <button
                         type="button"
                         onClick={() => deps.openExternal(tokenUrl)}

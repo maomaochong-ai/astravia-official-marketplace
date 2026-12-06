@@ -22,9 +22,10 @@ afterEach(() => {
 });
 
 function setup(login: (host: string, token: string) => Promise<{ ok: boolean; message: string }>) {
+    const addInstance = vi.fn(async () => {});
     const deps = {
         client: { loginWithToken: login, forgetExecutable: vi.fn() },
-        store: { refresh: vi.fn(async () => {}) },
+        store: { refresh: vi.fn(async () => {}), addInstance },
         notify: vi.fn(),
         openExternal: vi.fn(),
     } as unknown as WorkbenchDeps;
@@ -53,6 +54,8 @@ describe("login dialog", () => {
         await userEvent.click(screen.getByRole("button", { name: en["login.submit"] }));
 
         expect(login).toHaveBeenCalledWith("gitlab.example.com", "glpat-abcdefghijklmnop");
+        // 记住实例，否则刷新只查默认站点，登录看起来没生效。
+        expect(deps.store.addInstance).toHaveBeenCalledWith("gitlab.example.com");
         expect(deps.store.refresh).toHaveBeenCalled();
         expect(onSuccess).toHaveBeenCalled();
         expect(onClose).toHaveBeenCalled();

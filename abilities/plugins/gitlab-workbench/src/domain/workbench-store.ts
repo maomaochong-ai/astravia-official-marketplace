@@ -259,6 +259,20 @@ export class WorkbenchStore {
         }
     }
 
+    /**
+     * 把一个实例加进设置（登录成功后调用）。
+     *
+     * 不加的话 `configuredHosts()` 仍然只查 gitlab.com：用户登录了自建实例，刷新后依然是
+     * 「未登录」，看起来就像登录没生效。
+     */
+    async addInstance(host: string): Promise<void> {
+        const normalized = host.trim().toLowerCase();
+        if (!normalized) return;
+        const current = this.state.settings.instances;
+        if (current.some((entry) => entry.toLowerCase() === normalized)) return;
+        await this.saveSettings({ ...this.state.settings, instances: [normalized, ...current] });
+    }
+
     /** 打开 / 关闭合并请求预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */
     openPreview(target: { host: string; project: string; iid: number } | null): void {
         this.setState({ preview: target });

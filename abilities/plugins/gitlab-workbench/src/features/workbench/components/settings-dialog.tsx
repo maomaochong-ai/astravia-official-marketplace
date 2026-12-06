@@ -1,6 +1,7 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useState } from "react";
-import { installAndLoginPrompt, loginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
+import { installAndLoginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
+import { LoginDialog } from "./login-dialog";
 import { configuredHosts, parseList, parsePathList, type WorkbenchSettings } from "../../../domain/settings";
 import type { HostCheck } from "../../../domain/workbench-store";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
@@ -36,6 +37,7 @@ export function SettingsDialog({
     const [glabPath, setGlabPath] = useState(settings.glabPath);
     const [saving, setSaving] = useState(false);
     const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
+    const [loginHost, setLoginHost] = useState<string | null>(null);
 
     const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
     const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
@@ -168,7 +170,9 @@ export function SettingsDialog({
                                                 deps.notify(t("connect.handedOff"));
                                                 return;
                                             }
-                                            deps.openExternal(`https://${host}/-/profile/personal_access_tokens`);
+                                            // 登录在本插件内完成，目标就是这一行里的 host：
+                                            // 默认站点只在用户真的用 gitlab.com 时才成立。
+                                            setLoginHost(host);
                                         }}
                                         className="shrink-0 rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
                                     >
@@ -238,6 +242,19 @@ export function SettingsDialog({
                     </label>
                 </div>
             </div>
+            {loginHost ? (
+                <LoginDialog
+                    deps={deps}
+                    host={loginHost}
+                    knownHosts={hosts}
+                    onClose={() => setLoginHost(null)}
+                    onSuccess={() => {
+                        deps.client.forgetExecutable();
+                        void deps.store.refresh();
+                        check(loginHost);
+                    }}
+                />
+            ) : null}
         </PluginDialog>
     );
 }

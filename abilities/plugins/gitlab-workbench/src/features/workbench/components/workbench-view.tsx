@@ -424,7 +424,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             {loginHost !== null ? (
                 <LoginDialog
                     deps={deps}
-                    host={loginHost || state.settings.instances[0]}
+                    host={loginHost || project?.host || state.settings.instances[0]}
+                    knownHosts={[...(project ? [project.host] : []), ...state.settings.instances]}
                     onClose={() => setLoginHost(null)}
                     onSuccess={() => {
                         deps.client.forgetExecutable();
