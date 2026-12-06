@@ -19,6 +19,16 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 
 ## Getting connected
 
+### Why the panel probes before it speaks
+
+The connection state the store holds can lag: an earlier attempt may have failed while a command was
+still switched off, and that verdict used to stick. The panel therefore runs its own probe and trusts
+it over the stored state — if `glab --version` answers, the panel shows "glab is ready" and asks the
+host to re-check, instead of claiming the CLI is missing while printing its version underneath.
+
+`refresh()` also drops the cached resolution before every check, so recovering from a settings change
+never needs an app restart.
+
 ### Signing in from the plugin
 
 Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
