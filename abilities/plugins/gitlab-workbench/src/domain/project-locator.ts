@@ -10,8 +10,8 @@ import { DEFAULT_HOST, type RemoteTarget, normalizeHost, parseGitlabRemote } fro
  *  1. `git remote -v` —— 精确，且 git 能跑时覆盖所有情况；
  *  2. 目录自己的 `.git/config` —— git 跑不起来时的唯一出路（macOS 命令行工具 / PATH）。
  *
- * 与 gh-workbench 的差别只在输出：那里是 `owner/name`，这里必须是 `{ host, path }`——同一个路径
- * 在 gitlab.com 与自建实例上完全可能同名，而实例决定了凭据、请求与缓存键。
+ * 输出的标识必须带实例：同一个路径在 gitlab.com 与自建实例上完全可能同名，而实例决定了
+ * 凭据、请求与缓存键。
  * ---------------------------------------------------------------------------------------------- */
 
 export interface RepoFileReader {
@@ -21,7 +21,7 @@ export interface RepoFileReader {
 
 export type DiskProbe =
     | { kind: "project"; target: RemoteTarget }
-    /** `.git` 在，但没有指向 GitLab 的 remote（GitHub / 无远程 / 只有 pushurl）。 */
+    /** `.git` 在，但没有指向 GitLab 的 remote（别的代码托管服务 / 无远程 / 只有 pushurl）。 */
     | { kind: "no-remote" }
     /** 一路上都没找到 `.git`。 */
     | { kind: "not-git" };
@@ -112,7 +112,7 @@ async function remoteUrlsFromDisk(fs: RepoFileReader, startDir: string): Promise
  * 可接受的实例。
  *
  * 传了 `hosts` 就只认它们；什么都没配时只认默认实例（gitlab.com）——「任意 host 都算 GitLab」
- * 会把一个 github.com 的克隆当成 self-hosted 项目，而这正是最不该出错的那个判断。
+ * 会把别的代码托管服务上的克隆当成 self-hosted 项目，而这正是最不该出错的那个判断。
  * 自建实例的克隆在用户把它加进设置之前，本来就无从得知。
  */
 function allowedHosts(hosts: readonly string[]): string[] {

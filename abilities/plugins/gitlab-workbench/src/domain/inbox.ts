@@ -4,9 +4,8 @@ import type { GitlabTodo, GitlabUser } from "./gitlab-types";
 /**
  * 收件箱：GitLab 原生 To-Do 列表 → 一屏能扫的待办行。
  *
- * 与 gh-workbench 的根本差别：那边是一个 GraphQL 查询拼出五组（review / mine / mentions /
- * assigned / board），这边是 GitLab 自己维护的待办——`action_name` 已经说清了「为什么来找你」，
- * 不需要再猜。所以这里的分组是**按动作**，组名直接回答「我该做什么」。
+ * GitLab 自己维护待办，`action_name` 已经说清了「为什么来找你」，不需要从标题去猜。
+ * 所以这里的分组是**按动作**，组名直接回答「我该做什么」。
  */
 
 export type InboxGroup = "review" | "assigned" | "mentions" | "failed" | "other";

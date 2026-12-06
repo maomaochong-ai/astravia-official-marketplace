@@ -1,5 +1,5 @@
 /**
- * 实例与项目路径：GitLab 与 GitHub 最大的差别都在这里。
+ * 实例与项目路径：GitLab 的标识与「一个路径就是仓库」的模型不同，差别都收在这里。
  *
  * - 一份配置里可以同时有 gitlab.com 和自建主机，所有数据按 host 隔离；
  * - 项目路径允许两层以上命名空间（`group/subgroup/project`），不能像 `owner/name` 那样只切一刀；

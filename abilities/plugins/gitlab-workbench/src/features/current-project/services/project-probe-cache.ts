@@ -5,8 +5,8 @@ import { type RepoFileReader, projectAtPath, projectFromGitFiles } from "../../.
 /**
  * What a folder turned out to be.
  *
- * `git-unavailable` 存在的理由与 gh-workbench 相同：macOS 上 `/usr/bin/git` 还是 Xcode shim 时
- * 宿主会拒绝启动它，此时「读不出来」不等于「不是克隆」，面板要说真话。
+ * `git-unavailable` 存在是因为：macOS 上 `/usr/bin/git` 还是 Xcode shim 时宿主会拒绝启动它，
+ * 此时「读不出来」不等于「不是克隆」，面板要说真话。
  */
 export type ProjectProbeResult =
     | { kind: "project"; target: RemoteTarget }
@@ -17,7 +17,7 @@ export type ProjectProbeResult =
  * 结论的有效期。
  *
  * 目录不是既定事实：用户会在会话开着的时候 clone、加 origin、装命令行工具、授权 `fs.read`。
- * 「不是仓库」被永久缓存，正是 gh-workbench 0.0.5 之前那种「修好了也得重启」的来源。
+ * 把「不是仓库」永久缓存下来，用户会以为修好了也得重启。
  */
 export const FRESH_MS: Record<ProjectProbeResult["kind"], number> = {
     project: 5 * 60_000,
@@ -89,6 +89,11 @@ export class ProjectProbeCache {
             return;
         }
         if (Date.now() - entry.at >= FRESH_MS.project) this.refresh(cwd);
+    }
+
+    /** 从头重探一个目录（用户刚授权 `fs.read`、刚装好 git 之后）。 */
+    retry(cwd: string): void {
+        this.refresh(cwd);
     }
 
     /** 忘记一个目录（`git init`、加 remote、换实例之后）。 */

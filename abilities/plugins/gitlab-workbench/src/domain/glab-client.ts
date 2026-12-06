@@ -64,7 +64,7 @@ export interface ApiOptions {
 /**
  * GitLab 客户端：所有网络访问都经用户自己的 `glab`。
  *
- * 与 `gh-workbench` 同一个安全立场——插件不持有 token：登录由 `glab auth login` 完成，
+ * 插件不持有 token：登录由 `glab auth login` 完成，
  * 凭据留在 CLI 自己的配置里。多实例靠每次调用都带上 `--hostname`：不传时 `glab` 会按当前
  * 目录的 `git remote` 猜，猜错就会把 A 实例的数据读到 B 实例上。
  */
@@ -110,6 +110,27 @@ export class GlabClient {
         return all;
     }
 
+    /** 原样返回响应体：`/jobs/:id/trace` 这类端点返回纯文本，不是 JSON。 */
+    async raw(path: string, options: ApiOptions = {}): Promise<string> {
+        return this.invoke(path, options);
+    }
+
+    /**
+     * 同上，但尽量解析成 JSON。
+     *
+     * 写操作的响应有的是对象、有的是空体（写完只给状态码），调用方只关心「没报错」，
+     * 所以解析失败时返回原文而不是抛错。
+     */
+    async apiRaw(path: string, options: ApiOptions = {}): Promise<unknown> {
+        const text = await this.invoke(path, options);
+        try {
+            return JSON.parse(text) as unknown;
+        } catch {
+            return text;
+        }
+    }
+
+
     /** 只取数量：拉一页就停。用于「有多少个打开的 MR」这类计数。 */
     async count(path: string, options: ApiOptions = {}): Promise<number> {
         const page = await this.api<unknown[]>(path, { ...options, fields: { ...options.fields, per_page: PER_PAGE, page: 1 } });
@@ -137,7 +158,8 @@ export class GlabClient {
             return result.exitCode === 0;
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
-            if (isMissingBinary(error)) return false;
+            // 没装 CLI 与没登录是两件事：前者要提示安装，后者要提示登录。
+            if (isMissingBinary(error)) throw new GlabError("not-installed", "GitLab CLI (glab) is not installed");
             return false;
         }
     }
@@ -160,7 +182,7 @@ export class GlabClient {
         }
     }
 
-    /** Whether `path` is an existing directory on every platform (see gh-workbench for the why). */
+    /** Whether `path` is an existing directory, on every platform. */
     async directoryExists(path: string): Promise<boolean> {
         const version = async (cwd?: string) => {
             try {

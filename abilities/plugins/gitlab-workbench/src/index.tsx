@@ -2,34 +2,138 @@ import { definePlugin } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { GlabClient } from "./domain/glab-client";
 import { DEFAULT_HOST } from "./domain/instance";
+import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
+import { ProjectPanel } from "./features/current-project/components/project-panel";
+import { ProjectProbeCache } from "./features/current-project/services/project-probe-cache";
+import { WorkbenchView } from "./features/workbench/components/workbench-view";
+import type { WorkbenchDeps } from "./shared/state/workbench-deps";
+import { gitlabInboxTool } from "./tools/gitlab-inbox";
 // Tailwind pipeline only — business CSS here would leak into the host page.
 import "./style.css";
 
-const log = logger.child("gitlab-workbench");
+const VIEW_ID = "gitlab";
+const log = logger.child("gitlab");
 
-/**
- * GitLab 工作台。
- *
- * 当前状态见 `README.md`「现在的进度」：传输层（`glab`）、实例与项目路径、假 GitLab 已就位并有
- * 测试覆盖；工作台页、活动面板、收件箱、MR 详情与流水线按
- * `docs/adr/gitlab-workbench/adr-0001-port-gh-workbench-on-glab.md` 的顺序接上来。
- *
- * 在那之前 `activate()` 只建立客户端并自检一次，不注册任何贡献点——一个只画骨架、点开是空的
- * 面板比没有面板更糟。所以本插件**没有**登记进能力市场。
- */
+/** Permissions the plugin cannot work without; anything else degrades one feature. */
+const DECLARED = [
+    "ui.slot.workspace-view",
+    "ui.slot.activity-tab",
+    "agent.command.run",
+    "agent.session.write",
+    "agent.tools.register",
+    "agent.toolHandler.execute",
+    "storage.read",
+    "storage.write",
+    "fs.read",
+    "shell.openExternal",
+] as const;
+
+/** Keeps data for this session only, used when storage was not granted. */
+function memoryStorage(): TextStorage {
+    const files = new Map<string, string>();
+    return {
+        readFile: async (path) => files.get(path) ?? null,
+        writeFile: async (path, data) => {
+            files.set(path, data);
+        },
+    };
+}
+
+/** The host's storage takes an explicit encoding; this plugin only ever writes UTF-8 text. */
+function adaptStorage(storage: { readFile(path: string, encoding: "utf8"): Promise<string | null>; writeFile(path: string, data: string, encoding: "utf8"): Promise<unknown> }): TextStorage {
+    return {
+        readFile: (path) => storage.readFile(path, "utf8"),
+        writeFile: (path, data) => storage.writeFile(path, data, "utf8"),
+    };
+}
+
 export default definePlugin({
     activate(ctx) {
-        const glab = new GlabClient((file, args, options) => ctx.command.run(file, args, options), DEFAULT_HOST);
+        const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
+        const client = new GlabClient((file, args, options) => ctx.command.run(file, args, options), DEFAULT_HOST);
 
-        void glab
-            .isAuthenticated(DEFAULT_HOST)
-            .then((ok) => {
-                if (!ok) log.info("glab is not logged in to gitlab.com; the workbench will ask on first use");
+        const missing = DECLARED.filter((permission) => !ctx.permissions.has(permission));
+        if (missing.length) {
+            log.warn("Permissions not granted", { missing });
+            ctx.ui.notify({ variant: "warning", durationMs: 0, message: t("permissions.missing", { list: missing.join(", ") }) });
+        }
+        const canStore = ctx.permissions.has("storage.read") && ctx.permissions.has("storage.write");
+
+        const store = new WorkbenchStore(client, canStore ? adaptStorage(ctx.storage) : memoryStorage(), {
+            onAttentionCount: (count) => ctx.ui.setWorkspaceViewBadge(VIEW_ID, count > 0 ? { kind: "count", count, tone: "accent" } : null),
+            onNewAttention: (items) => {
+                const first = items[0];
+                if (!first) return;
+                ctx.ui.notify({
+                    variant: "info",
+                    durationMs: 8000,
+                    message: items.length === 1 ? t("notify.newOne", { ref: `${first.project}!${first.iid ?? ""}`, title: first.title }) : t("notify.newMany", { count: items.length }),
+                });
+            },
+            onError: (message, error) => log.warn("GitLab refresh failed", { message, error }),
+        });
+
+        // Folders seen in conversations teach the plugin where each project is cloned.
+        const probes = new ProjectProbeCache(
+            client,
+            () => store.getSettings().instances.length ? store.getSettings().instances : [DEFAULT_HOST],
+            (target, cwd) => {
+                if (!store.projectPath(target.host, target.path)) {
+                    void store.setProjectPath(target.host, target.path, cwd).catch((error: unknown) => log.warn("Could not save project path", { error }));
+                }
+            },
+            ctx.permissions.has("fs.read") ? ctx.fs : undefined,
+        );
+
+        const deps: WorkbenchDeps = {
+            store,
+            probes,
+            client,
+            notify: (message, error) => ctx.ui.notify(error ? { message, error } : { message }),
+            openExternal: (url) => {
+                void ctx.ui.openExternal(url).catch((error: unknown) => ctx.ui.notify({ message: t("error.openLink"), error }));
+            },
+            setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
+            openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
+            insertPrompt: (text) => ctx.conversation.insertText(text),
+            openProject: (target) => {
+                store.openProject(`${target.host}:${target.path}`);
+                ctx.ui.openWorkspaceView(VIEW_ID);
+            },
+        };
+
+        const disposables = [
+            ctx.ui.registerWorkspaceView({
+                id: VIEW_ID,
+                label: "%view.label%",
+                description: "%view.description%",
+                component: () => <WorkbenchView deps={deps} />,
+            }),
+            ctx.ui.registerActivityTab({
+                id: "project",
+                label: "%tab.project.label%",
+                component: () => <ProjectPanel deps={deps} />,
+                scope_use: ["project", "conversation"],
+                // Registration only adds the tab to the pool; it appears in a cloned project.
+                initiallyVisible: false,
+            }),
+            ctx.agent.registerTool(gitlabInboxTool(store)),
+        ];
+
+        if (!ctx.permissions.has("agent.command.run")) store.block(t("permissions.command"));
+
+        void store
+            .load()
+            .then(() => {
+                store.startPolling();
+                return store.refresh();
             })
-            .catch((error: unknown) => log.warn("Could not probe glab", { error }));
+            .catch((error: unknown) => ctx.ui.notify({ message: t("error.load"), error }));
 
         return () => {
-            // 定时器与订阅会在面板、收件箱接上来之后在这里释放。
+            store.stopPolling();
+            probes.dispose();
+            for (const disposable of disposables) disposable.dispose();
         };
     },
 });

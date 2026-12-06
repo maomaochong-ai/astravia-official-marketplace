@@ -1,42 +1,53 @@
 # GitLab Workbench
 
-Astravia 桌面插件工程（插件 id：`gitlab-workbench`），由 `gh-workbench` 派生。
+Astravia 桌面插件工程（插件 id：`gitlab-workbench`）。
 
-**本文件不讲规则，只告诉你去哪读。** 规则在手册里，手册随 SDK 升级。
+**本文件不讲规则，只告诉你去哪读。** 规则在手册里，手册随 SDK 升级；写在这里的任何一条都会
+停在这个工程创建那天。两者冲突时一律以手册为准。
 
-## 先读这两份
+## 第一步：装依赖，找到手册
 
-1. `README.md` —— 现在的进度与「为什么这么设计」；没有进度表的改动等于没做完。
-2. `../../..//docs/adr/gitlab-workbench/adr-0001-port-gh-workbench-on-glab.md` ——
-   派生依据、接口映射表（GitHub → GitLab）、三个硬差异、落地顺序。
+```bash
+npm install
+npx astravia-plugin-cli docs --check-latest
+```
 
-再按顺序读 SDK 手册（`npx astravia-plugin-cli docs` 给出绝对路径）：
+`npm install` 必须先跑：`astravia-plugin-cli` 是 `@astravia-org/plugin-cli` 的命令名，装完才在
+`node_modules/.bin` 里。还没装就想跑，用全名 `npx @astravia-org/plugin-cli docs`。
+
+它打印手册目录的**绝对路径**、手册对应的 SDK 版本，以及本工程与所属 hub 的位置。
+**不要硬编码这个路径**：工作区可能把依赖提升到仓库根，一仓多插件时各插件还可能钉不同版本。
+
+输出里出现 `Manual is behind` 或 `This brief is stale` 就按它给的命令升级，再重跑一次。
+
+## 第二步：按顺序读手册
 
 | 顺序 | 文件 | 何时读 |
 | --- | --- | --- |
-| 1 | `README.md` | 总是先读：能力矩阵、信任模型、红线 |
+| 1 | `README.md` | **总是先读**：能力矩阵、信任模型、**不可违反的红线**、导航 |
 | 2 | `getting-started.md` | 首次写代码、构建、安装调试 |
-| 3 | `manifest.md` | 写/改 `plugin.json` |
+| 3 | `manifest.md` | 写/改 `plugin.json`、贡献智能体与团队 |
 | 4 | `permissions.md` | 选定权限列表之前 |
 | 5 | 按扩展点选读 | `ui-slots.md` / `conversation-and-agent.md` / `styling-and-pitfalls.md` |
+
+实现任一扩展点**之前**再读对应那章，不要凭记忆写 SDK API——这套合同变化很快。
 
 ## 常用命令
 
 ```bash
-npm run check     # tsc --noEmit
-npm run test      # vitest
-npm run build     # vite build
+npm run check      # tsc --noEmit
+npm run test       # vitest
+npm run build      # 产出 dist/ 与 release/*.astraviapkg
 ```
 
-本目录的 `node_modules` 是指向 `../gh-workbench/node_modules` 的 junction（同一套依赖）。
+本目录的 `node_modules` 指向同一仓库内相邻插件的依赖（同一套版本），正式构建由 CI 的
+`npm ci` 完成。
 
 ## 改接口层之前
 
-`domain/` 是唯一对 GitLab 方言负责的地方。改端点之前先用 `test/fake-glab.ts` 把真实的响应形状
-写进测试——没有它，分页与 `scope` 过滤这类错误会一路静默到用户面前。
+`domain/` 是唯一对 GitLab 方言负责的地方。改端点之前先在 `src/test/fake-glab.ts` 把真实的响应
+形状写成测试：分页、`scope` 过滤、实例隔离这些错误不会报错，只会安静地返回错的数据。
 
-## 不做什么
+## 信息不足时
 
-- 不把 GitHub 与 GitLab 塞进同一个插件。
-- 不在插件存储里落 token。
-- 不在未完成面板之前登记到能力市场。
+插件 id、展示名、要用哪些权限、功能边界、是否立刻安装——**问用户**，不要自己假定。

@@ -4,8 +4,8 @@ import type { GitlabTodo } from "./gitlab-types";
 /**
  * 收件箱的取数层。
  *
- * GitLab 的 To-Do 是跨项目的原生列表，一个 `GET /todos?state=pending` 就是「等我处理的事」，
- * 不需要像 GitHub 那样拼五个搜索。代价是它按**实例**划分：`glab` 的凭据是每个 host 各一份，
+ * GitLab 的 To-Do 是跨项目的原生列表：一个 `GET /todos?state=pending` 就是「等我处理的事」，
+ * 不需要自己拼多个搜索。代价是它按**实例**划分：`glab` 的凭据是每个 host 各一份，
  * 所以几个实例要各拉一次再合并——合并时 `host` 必须跟着每一条走，否则同一路径会串台。
  */
 

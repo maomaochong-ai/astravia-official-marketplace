@@ -1,0 +1,80 @@
+import type { GlabClient } from "./glab-client";
+import { projectId } from "./instance";
+
+/**
+ * Write actions, one API call each.
+ *
+ * Every action returns the exact command it will run, so the dialog can show it before the user
+ * confirms: a merge or a pipeline retry changes state other people depend on, and "trust me" is not
+ * a preview.
+ */
+
+export type WriteAction =
+    | { kind: "comment"; body: string }
+    | { kind: "approve" }
+    | { kind: "unapprove" }
+    | { kind: "merge"; squash?: boolean; removeSourceBranch?: boolean }
+    | { kind: "close" }
+    | { kind: "reopen" }
+    | { kind: "retry-pipeline"; pipelineId: number }
+    | { kind: "cancel-pipeline"; pipelineId: number }
+    | { kind: "retry-job"; jobId: number }
+    | { kind: "cancel-job"; jobId: number };
+
+export interface WriteRequest {
+    host: string;
+    project: string;
+    /** Required for merge-request actions. */
+    iid?: number;
+}
+
+export interface PlannedWrite {
+    method: "POST" | "PUT";
+    path: string;
+    fields: Record<string, string>;
+    /** Human-readable summary shown in the confirm dialog. */
+    title: string;
+}
+
+/**
+ * Turns an action into the request it will send.
+ *
+ * Pure on purpose: the dialog, the tests and the client all read the same plan, so a preview can
+ * never drift from what actually runs.
+ */
+export function planWrite(action: WriteAction, request: WriteRequest): PlannedWrite {
+    const project = `projects/${projectId(request.project)}`;
+    const mr = `${project}/merge_requests/${request.iid ?? 0}`;
+    switch (action.kind) {
+        case "comment":
+            return { method: "POST", path: `${mr}/notes`, fields: { body: action.body }, title: "Comment" };
+        case "approve":
+            return { method: "POST", path: `${mr}/approve`, fields: {}, title: "Approve" };
+        case "unapprove":
+            return { method: "POST", path: `${mr}/unapprove`, fields: {}, title: "Revoke approval" };
+        case "merge": {
+            const fields: Record<string, string> = {};
+            if (action.squash) fields.squash = "true";
+            if (action.removeSourceBranch) fields.should_remove_source_branch = "true";
+            return { method: "PUT", path: `${mr}/merge`, fields, title: "Merge" };
+        }
+        case "close":
+            return { method: "PUT", path: mr, fields: { state_event: "close" }, title: "Close" };
+        case "reopen":
+            return { method: "PUT", path: mr, fields: { state_event: "reopen" }, title: "Reopen" };
+        case "retry-pipeline":
+            return { method: "POST", path: `${project}/pipelines/${action.pipelineId}/retry`, fields: {}, title: "Retry pipeline" };
+        case "cancel-pipeline":
+            return { method: "POST", path: `${project}/pipelines/${action.pipelineId}/cancel`, fields: {}, title: "Cancel pipeline" };
+        case "retry-job":
+            return { method: "POST", path: `${project}/jobs/${action.jobId}/retry`, fields: {}, title: "Retry job" };
+        case "cancel-job":
+            return { method: "POST", path: `${project}/jobs/${action.jobId}/cancel`, fields: {}, title: "Cancel job" };
+    }
+}
+
+/** Runs a planned write. Returns the parsed body when GitLab sends JSON, raw text otherwise. */
+export async function runWrite(client: GlabClient, plan: PlannedWrite, request: WriteRequest): Promise<unknown> {
+    const body = await client.apiRaw(plan.path, { host: request.host, method: plan.method, fields: plan.fields });
+    return body;
+}

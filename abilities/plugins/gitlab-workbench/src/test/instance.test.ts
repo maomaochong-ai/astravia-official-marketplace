@@ -76,7 +76,7 @@ describe("parseGitlabRemote", () => {
     });
 
     it("refuses a remote from another instance when one is expected", () => {
-        expect(parseGitlabRemote("git@github.com:group/proj.git", DEFAULT_HOST)).toBeNull();
+        expect(parseGitlabRemote("git@code.example.net:group/proj.git", DEFAULT_HOST)).toBeNull();
         expect(parseGitlabRemote("git@gitlab.com:a/b.git", "gitlab.example.com")).toBeNull();
     });
 

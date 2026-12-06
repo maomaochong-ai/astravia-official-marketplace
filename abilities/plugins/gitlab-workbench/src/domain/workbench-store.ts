@@ -1,0 +1,245 @@
+import { GlabClient, GlabError, type GlabErrorCode } from "./glab-client";
+import { buildInbox, type InboxItem } from "./inbox";
+import { fetchInboxSources } from "./inbox-queries";
+import { projectKey } from "./instance";
+import type { GitlabTodo } from "./gitlab-types";
+import { DEFAULT_SETTINGS, configuredHosts, parseSettings, type WorkbenchSettings } from "./settings";
+
+/** Reads and writes one text file in plugin storage. */
+export interface TextStorage {
+    readFile(path: string): Promise<string | null>;
+    writeFile(path: string, data: string): Promise<unknown>;
+}
+
+export type ConnectionState =
+    | { kind: "unknown" }
+    | { kind: "ready"; hosts: string[] }
+    | { kind: "not-installed" }
+    | { kind: "not-authenticated"; hosts: string[] }
+    | { kind: "command-disabled" }
+    | { kind: "error"; message: string; code?: GlabErrorCode };
+
+export interface InboxSnapshot {
+    items: InboxItem[];
+    fetchedAt: number;
+    /** Per-instance failures: one instance being down must not blank the others. */
+    failures: Array<{ host: string; message: string; code?: GlabErrorCode }>;
+}
+
+export interface WorkbenchState {
+    loaded: boolean;
+    refreshing: boolean;
+    settings: WorkbenchSettings;
+    connection: ConnectionState;
+    snapshot: InboxSnapshot | null;
+    /** An item the user asked to open from elsewhere (activity tab, Agent tool). */
+    focusItem: InboxItem | null;
+    /** A project to open in the workbench. */
+    focusProject: string | null;
+}
+
+const SETTINGS_FILE = "settings.json";
+const SNAPSHOT_FILE = "inbox.json";
+
+function messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+function codeOf(error: unknown): GlabErrorCode | undefined {
+    return error instanceof GlabError ? error.code : undefined;
+}
+
+/**
+ * The workbench's single source of truth: settings, connection state, inbox snapshot.
+ *
+ * Components subscribe; nothing reads storage or runs commands during render. Polling is owned
+ * here so every surface (page, activity tab, Agent tool) agrees on when the data was last read.
+ */
+export class WorkbenchStore {
+    readonly gh: GlabClient;
+    private state: WorkbenchState = {
+        loaded: false,
+        refreshing: false,
+        settings: DEFAULT_SETTINGS,
+        connection: { kind: "unknown" },
+        snapshot: null,
+        focusItem: null,
+        focusProject: null,
+    };
+
+    private readonly listeners = new Set<() => void>();
+    private timer: ReturnType<typeof setInterval> | null = null;
+    private blocked: string | null = null;
+
+    constructor(
+        client: GlabClient,
+        private readonly storage: TextStorage,
+        private readonly options: {
+            onAttentionCount?: (count: number) => void;
+            onNewAttention?: (items: InboxItem[]) => void;
+            onError?: (message: string, error: unknown) => void;
+        } = {},
+    ) {
+        this.gh = client;
+    }
+
+    subscribe = (listener: () => void): (() => void) => {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    };
+
+    getState = (): WorkbenchState => this.state;
+
+    getSettings(): WorkbenchSettings {
+        return this.state.settings;
+    }
+
+    /** Stops every network call once a required permission is missing. */
+    block(reason: string): void {
+        this.blocked = reason;
+        this.setState({ connection: { kind: "error", message: reason } });
+    }
+
+    async load(): Promise<void> {
+        const [settingsText, snapshotText] = await Promise.all([
+            this.storage.readFile(SETTINGS_FILE).catch(() => null),
+            this.storage.readFile(SNAPSHOT_FILE).catch(() => null),
+        ]);
+        const settings = parseSettings(settingsText ? safeJson(settingsText) : null);
+        const snapshot = snapshotText ? parseSnapshot(snapshotText) : null;
+        this.setState({ loaded: true, settings, snapshot });
+    }
+
+    async saveSettings(next: WorkbenchSettings): Promise<void> {
+        this.setState({ settings: next });
+        await this.storage.writeFile(SETTINGS_FILE, JSON.stringify(next)).catch((error: unknown) => this.options.onError?.("Could not save settings", error));
+        this.restartPolling();
+        await this.refresh();
+    }
+
+    /** Reads every configured instance and rebuilds the inbox. */
+    async refresh(): Promise<void> {
+        if (this.blocked) return;
+        const hosts = configuredHosts(this.state.settings);
+        this.setState({ refreshing: true });
+        try {
+            const reachable: string[] = [];
+            const unauthenticated: string[] = [];
+            for (const host of hosts) {
+                if (await this.gh.isAuthenticated(host)) reachable.push(host);
+                else unauthenticated.push(host);
+            }
+            if (!reachable.length) {
+                this.setState({
+                    refreshing: false,
+                    connection: unauthenticated.length ? { kind: "not-authenticated", hosts: unauthenticated } : { kind: "not-installed" },
+                });
+                return;
+            }
+            const { sources, failures } = await fetchInboxSources(this.gh, reachable);
+            const todos: Array<{ item: GitlabTodo; host: string }> = sources.flatMap((source) => source.todos.map((item) => ({ item, host: source.host })));
+            const items = mergeAcrossHosts(todos);
+            const snapshot: InboxSnapshot = {
+                items,
+                fetchedAt: Date.now(),
+                failures: failures.map((failure) => ({ host: failure.host, message: messageOf(failure.error), code: codeOf(failure.error) })),
+            };
+            const previous = this.state.snapshot;
+            this.setState({ refreshing: false, connection: { kind: "ready", hosts }, snapshot });
+            this.options.onAttentionCount?.(snapshot.items.length);
+            if (previous) {
+                const seen = new Set(previous.items.map((item) => item.key));
+                const fresh = snapshot.items.filter((item) => !seen.has(item.key));
+                if (fresh.length && this.state.settings.notifyNew) this.options.onNewAttention?.(fresh);
+            }
+            await this.storage.writeFile(SNAPSHOT_FILE, JSON.stringify(snapshot)).catch(() => {});
+        } catch (error) {
+            const code = codeOf(error);
+            const connection: ConnectionState =
+                code === "not-installed"
+                    ? { kind: "not-installed" }
+                    : code === "command-disabled"
+                        ? { kind: "command-disabled" }
+                        : code === "not-authenticated"
+                            ? { kind: "not-authenticated", hosts }
+                            : { kind: "error", message: messageOf(error), code };
+            this.setState({ refreshing: false, connection });
+            this.options.onError?.(messageOf(error), error);
+        }
+    }
+
+    startPolling(): void {
+        this.restartPolling();
+    }
+
+    stopPolling(): void {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = null;
+    }
+
+    focus(item: InboxItem | null): void {
+        this.setState({ focusItem: item });
+    }
+
+    openProject(key: string | null): void {
+        this.setState({ focusProject: key });
+        if (!key) return;
+        const recent = [key, ...this.state.settings.recentProjects.filter((entry) => entry !== key)].slice(0, 8);
+        void this.saveSettings({ ...this.state.settings, recentProjects: recent });
+    }
+
+    /** Remembers where a project is cloned so hand-offs do not ask twice. */
+    async setProjectPath(host: string, path: string, folder: string | null): Promise<void> {
+        const key = projectKey(host, path);
+        const next = { ...this.state.settings.projectPaths };
+        if (folder) next[key] = folder;
+        else delete next[key];
+        await this.saveSettings({ ...this.state.settings, projectPaths: next });
+    }
+
+    projectPath(host: string, path: string): string | null {
+        return this.state.settings.projectPaths[projectKey(host, path)] ?? null;
+    }
+
+    private restartPolling(): void {
+        this.stopPolling();
+        const minutes = this.state.settings.pollMinutes;
+        if (!minutes) return;
+        this.timer = setInterval(() => void this.refresh(), minutes * 60_000);
+        (this.timer as { unref?: () => void }).unref?.();
+    }
+
+    private setState(patch: Partial<WorkbenchState>): void {
+        this.state = { ...this.state, ...patch };
+        for (const listener of this.listeners) listener();
+    }
+}
+
+/** The same item on two instances is two items; only the same host can be merged. */
+function mergeAcrossHosts(entries: Array<{ item: GitlabTodo; host: string }>): InboxItem[] {
+    const byHost = new Map<string, GitlabTodo[]>();
+    for (const entry of entries) {
+        const list = byHost.get(entry.host) ?? [];
+        list.push(entry.item);
+        byHost.set(entry.host, list);
+    }
+    return [...byHost.entries()].flatMap(([host, todos]) => buildInbox(todos, host));
+}
+
+function safeJson(text: string): unknown {
+    try {
+        return JSON.parse(text) as unknown;
+    } catch {
+        return null;
+    }
+}
+
+function parseSnapshot(text: string): InboxSnapshot | null {
+    const parsed = safeJson(text) as Partial<InboxSnapshot> | null;
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    return {
+        items: parsed.items,
+        fetchedAt: typeof parsed.fetchedAt === "number" ? parsed.fetchedAt : 0,
+        failures: Array.isArray(parsed.failures) ? parsed.failures : [],
+    };
+}

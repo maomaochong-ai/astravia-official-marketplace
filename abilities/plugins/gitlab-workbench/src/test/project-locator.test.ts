@@ -66,7 +66,7 @@ describe("path helpers", () => {
 
 describe("pickFromRemoteOutput", () => {
     it("finds the GitLab project in git remote -v output", () => {
-        const output = ["github\tgit@github.com:acme/proj.git (fetch)", "origin\tgit@gitlab.example.com:group/sub/proj.git (fetch)"].join("\n");
+        const output = ["mirror\tgit@code.example.net:acme/proj.git (fetch)", "origin\tgit@gitlab.example.com:group/sub/proj.git (fetch)"].join("\n");
         expect(pickFromRemoteOutput(output, ["gitlab.example.com"])).toEqual({ host: "gitlab.example.com", path: "group/sub/proj" });
     });
 
@@ -78,7 +78,7 @@ describe("pickFromRemoteOutput", () => {
     });
 
     it("ignores push urls and non-GitLab hosts", () => {
-        expect(pickFromRemoteOutput("origin\tgit@github.com:a/b.git (push)")).toBeNull();
+        expect(pickFromRemoteOutput("origin\tgit@code.example.net:a/b.git (push)")).toBeNull();
         // 什么实例都没配时只认默认实例，不把任意 host 当成 self-hosted GitLab。
         expect(pickFromRemoteOutput("origin\tgit@gitlab.com:g/p.git (fetch)")).toEqual({ host: "gitlab.com", path: "g/p" });
     });
@@ -122,8 +122,8 @@ describe("projectFromGitFiles", () => {
     });
 
     it("separates a non-GitLab repo from a folder with no git", async () => {
-        const github = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@github.com:acme/proj.git\n' });
-        await expect(projectFromGitFiles(github, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
+        const other = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@code.example.net:acme/proj.git\n' });
+        await expect(projectFromGitFiles(other, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
         await expect(projectFromGitFiles(fakeFiles({}), "/code/plain")).resolves.toEqual({ kind: "not-git" });
     });
 

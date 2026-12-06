@@ -1,51 +1,111 @@
 # GitLab Workbench
 
-GitLab 侧的「待办 + 一件交给 AI」，由 `gh-workbench` 派生。设计与取舍见
-[ADR 0001](../../../docs/adr/gitlab-workbench/adr-0001-port-gh-workbench-on-glab.md)。
+An Astravia plugin that turns GitLab into a to-do list and hands any item to the AI with its context.
 
-**没有登记进能力市场**，也没有发布。下面的「现在的进度」决定什么时候才该登记。
+## Requirements
 
-## 现在的进度
+- Astravia Desktop 0.5.59 or later
+- [GitLab CLI](https://gitlab.com/gitlab-org/cli) installed and signed in (`glab auth login --hostname <host>`). The plugin runs `glab` with your login; it never reads or stores a token.
 
-| 层 | 状态 |
+## Surfaces
+
+| Surface | What it does |
 | --- | --- |
-| 传输层 `domain/glab-client.ts` | ✅ `glab api`（REST + GraphQL）、`--hostname` 多实例、翻页、错误分类、`glab auth status`、`repo clone`、git 辅助 |
-| 实例与路径 `domain/instance.ts` | ✅ host 归一化（含端口语义）、多段命名空间、远端解析、缓存键、`/projects/:id` 编码 |
-| 项目定位 `domain/project-locator.ts` | ✅ `git remote -v` → `.git/config` 回退（向上查找 / worktree / 子模块）；未配实例时只认默认实例 |
-| 探测缓存 `features/current-project/services/project-probe-cache.ts` | ✅ 结论过期（项目 5min / 非项目 20s / git 不可用 10s）+ 原地重探 + `recheck` |
-| 收件箱 `domain/inbox.ts` / `inbox-queries.ts` | ✅ `/todos` 多实例并行、按动作分组、同一 MR 合并为一行 |
-| 流水线类型与状态 `domain/gitlab-types.ts` | ✅ MR / pipeline / job 形状；`manual`/`skipped` 不画成绿色 |
-| 假 GitLab `test/fake-glab.ts` | ✅ 分页、`state`/`scope`/`source_branch` 过滤、按实例失败、404、可注入失败 |
-| 实例设置页、工作台页、活动面板、MR 详情、流水线界面 | ⬜ |
-| 写操作、交接、`gitlab_inbox` 工具 | ⬜ |
+| **GitLab** page (sidebar) | *Inbox*: every pending to-do across your instances — review requests, assignments, mentions and failed pipelines — merged into one row per merge request, ordered by what unblocks other people. *Merge requests*: one project's open merge requests with a detail pane holding the pipeline, approvals, changed files and comments. Sidebar badge = number of pending to-dos. |
+| **Project** activity tab | Shown in conversations whose folder is a clone of a GitLab project: project counters and the open merge requests, each with its latest pipeline status. The workbench button opens the same project with room for the diff. |
+| `gitlab_inbox` Agent tool | Returns the same to-do list to the AI, e.g. for "what needs me on GitLab?" or a scheduled morning digest. |
 
-`activate()` 现在只建立客户端、探测一次默认实例的登录状态，不注册任何贡献点：一个点开是空的面板比
-没有面板更糟。所以本插件**仍未**登记进能力市场；`detail.json` / `detail.zh.json` / `ability.json`
-是登记时用的草案，现在不参与发布。
+## Instances
 
-## 为什么走 `glab` 而不是存 token
+One plugin, many deployments. `gitlab.com` and any self-hosted host can be configured side by side in Settings → *Instances* (one host per line, port included when the web UI uses one).
 
-`gh-workbench` 的安全立场是「插件不持有凭据」：登录由 CLI 自己完成。GitLab 沿用这条——
-`glab auth login --hostname <host>` 之后，插件只拼命令行。代价是用户要装 `glab`，收益是
-插件存储里没有明文密钥，自建实例也能按 host 各自登录。
+- Every request carries `--hostname`, because `glab` otherwise guesses from the current directory's remote and can answer with another instance's data.
+- Cache keys, remembered clone paths and to-do deduplication all include the host: `group/project` on two instances are two projects.
+- HTTPS port belongs to the instance (`https://gitlab.example.com:8443`); an SSH port does not (`ssh://git@host:2222` still serves its web UI on `https://host`).
 
-## 多实例
+## Pipelines
 
-`glab` 不传 `--hostname` 时会按当前目录的 `git remote` 猜实例；猜错就会把 A 实例的响应读成
-B 实例的数据。所以**每一次调用都显式带 `--hostname`**，缓存键也一律带 host 前缀
-（`projectKey(host, path)`）。
+The pane answers "which stage stopped it, and what did the job say" rather than "red or green":
 
-端口的语义单独处理：`https://host:8443/…` 的 8443 是网站端口，属于实例标识；
-`ssh://git@host:2222/…` 的 2222 是 SSH 端口，网站仍在 `https://host`——当标识会把一台服务器
-裂成两个实例。
+- stages with their jobs, durations and the worst outcome of each stage;
+- the tail of a failed job's log, read from `jobs/:id/trace` (plain text, not JSON);
+- retry or cancel a pipeline, retry or cancel a job — each confirmed first, with the exact request shown;
+- polling only while the pipeline can still change.
 
-## 开发
+`manual` and `skipped` are shown as neutral, never as passing: a pipeline nobody ran has verified nothing.
+
+## Hand-offs
+
+*Review with AI*, *Fix the pipeline* and *Triage* put a brief into the current conversation's input (not sent) and start from the item's own clone: project, merge request, source and target branch, pipeline state and the failing jobs. Every brief tells the AI to draft and wait for confirmation before committing, pushing, merging, approving or commenting.
+
+The folder is looked up in this order: the remembered clone (verified against the project's remote) → a clone found through Settings → *Code folders* → the guide dialog, which can point at an existing clone or run `glab repo clone` into a chosen parent.
+
+## Finding the clone
+
+The activity tab needs one fact: which GitLab project the conversation's folder belongs to. It asks twice, because the first way is not always available:
+
+1. `git remote -v` in that folder;
+2. the folder's own `.git/config`, read with the plugin's file permission — walked upwards like git does, so a conversation started in `repo/packages/app` still finds the clone. Linked worktrees (`gitdir:` pointer plus `commondir`) and submodules are followed.
+
+The second exists because on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn, and an app-launched Astravia may not have Homebrew's git on its `PATH`. When neither route works the panel says *"Cannot read this folder's git"* instead of blaming the folder.
+
+Answers expire and are re-checked in place: a project 5 min, "no project here" 20 s, "git cannot run" 10 s. The panel also re-checks when it becomes visible or the window regains focus, so cloning a repository, installing the tools or granting file access takes effect without a restart.
+
+## Data and refresh
+
+- One inbox refresh is one `GET /todos?state=pending` per instance, paged until a short page arrives (100 per page, at most 20 pages).
+- A failing instance is reported next to the list, not instead of it: the other instances still show their items.
+- Background refresh defaults to every 5 minutes (Settings → *Background refresh*, 0 turns it off); new to-dos raise a toast.
+- Settings and the last snapshot are kept in the plugin's private storage (`~/.astravia/plugin-data/gitlab-workbench/`).
+
+## Approvals and tiers
+
+Free instances expose approve, unapprove, reset and the approval state; approval *rules* are Premium. When the rules are unavailable the pane says how many people approved and that the instance does not report a required count, instead of inventing one.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitLab page and the project tab |
+| `agent.command.run` (`glab`, `git`) | Read GitLab through `glab`, detect clones with `git` |
+| `agent.session.write` | Put a hand-off brief into the conversation input |
+| `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
+| `storage.read`, `storage.write` | Settings, clone map, last snapshot |
+| `fs.read` | Read `.git/config` when git cannot run |
+| `shell.openExternal` | Open merge requests, pipelines and jobs in the browser |
+
+## Files
+
+```text
+src/
+  index.tsx                          activation: workspace view, project tab, Agent tool
+  domain/
+    glab-client.ts                   glab api wrapper: hosts, paging, error classification, raw text
+    instance.ts                      host and project-path identity
+    project-locator.ts               git remote and .git/config → project
+    gitlab-types.ts                  merge request, pipeline and job shapes
+    inbox.ts                         to-dos → grouped, de-duplicated rows
+    inbox-queries.ts                 one to-do list per instance, merged
+    merge-requests.ts                lists, detail, pipelines, job logs
+    write-actions.ts                 one API call per action, with the request it will send
+    handoff-prompts.ts               the briefs handed to the AI
+    settings.ts                      instances, scopes, polling
+    workbench-store.ts               settings, connection state, snapshot
+  features/
+    workbench/                       the page: inbox, merge requests, detail, write dialog, settings
+    current-project/                 the activity tab and its probe cache
+  shared/                            status pill, dialog shell, formatters, store subscription
+  tools/gitlab-inbox.ts              the Agent tool
+  test/                              domain and component tests, plus the fake glab server
+```
+
+## Development
 
 ```bash
 npm install
-npm run check    # tsc --noEmit
-npm run test     # vitest
-npm run build    # vite build（本阶段还没有可发布的面板，仅验证构建链）
+npm run check     # tsc --noEmit
+npm run test      # vitest
+npm run build     # vite build
 ```
 
-依赖以 junction 指向 `gh-workbench/node_modules`（同一套依赖），正式构建由 CI 的 `npm ci` 完成。
+`src/test/fake-glab.ts` answers the endpoints this plugin uses with the real shapes — paging, `state` / `scope` / `source_branch` filters, per-instance failures. Add a case there before changing a request.

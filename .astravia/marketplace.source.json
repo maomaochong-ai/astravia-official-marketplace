@@ -2292,6 +2292,47 @@
     },
     {
       "type": "plugin",
+      "slug": "gitlab-workbench",
+      "name": "GitLab Workbench",
+      "description": "See the merge requests waiting on you across your GitLab instances, then hand one to the AI in its own clone with the pipeline, review and branch context already filled in.",
+      "version": "0.0.1",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Developer Tools",
+      "categoryI18n": {
+        "zh": "开发工具",
+        "en": "Developer Tools"
+      },
+      "tags": [
+        "gitlab",
+        "merge request",
+        "pipeline",
+        "code review",
+        "ci"
+      ],
+      "source": {
+        "path": "abilities/plugins/gitlab-workbench"
+      },
+      "minAppVersion": "0.5.59",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "GitLab 工作台",
+            "description": "一个收件箱看清所有 GitLab 实例里等你处理的合并请求与流水线，点一条就在它自己的克隆里交给 AI。",
+            "tags": [
+              "GitLab",
+              "合并请求",
+              "流水线",
+              "代码审查",
+              "CI"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "plugin",
       "slug": "astravia-memory",
       "name": "Memory",
       "description": "Long-term memory for the AI: preferences, facts and decisions that persist across conversations, plus a daily log and a follow-up checklist, all managed on one page.",

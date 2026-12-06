@@ -1,0 +1,21 @@
+import type { GlabClient } from "../../domain/glab-client";
+import type { WorkbenchStore } from "../../domain/workbench-store";
+import type { RemoteTarget } from "../../domain/instance";
+import type { ProjectProbeCache } from "../../features/current-project/services/project-probe-cache";
+
+/** Everything the UI needs from the host, injected so components stay testable without `ctx`. */
+export interface WorkbenchDeps {
+    store: WorkbenchStore;
+    /** Remembers which folders belong to which project (activity tab). */
+    probes: ProjectProbeCache;
+    /** Raw client, for reads that do not go through the store (detail, pipelines). */
+    client: GlabClient;
+    notify: (message: string, error?: unknown) => void;
+    openExternal: (url: string) => void;
+    setHeader: (header: { right?: React.ReactNode } | null) => void;
+    openWorkbench: () => void;
+    /** Puts text into the current conversation's input without sending it. */
+    insertPrompt: (text: string) => void;
+    /** Opens the workbench with one project selected. */
+    openProject: (target: RemoteTarget) => void;
+}

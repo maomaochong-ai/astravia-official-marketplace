@@ -1,0 +1,47 @@
+import { useTranslation } from "@astravia-org/plugin-sdk";
+import type { ReactNode } from "react";
+import { useEffect } from "react";
+
+/**
+ * A dialog that lives inside the plugin's own subtree.
+ *
+ * Panel tabs cannot open window-level dialogs, and a native `dialog` element keeps focus and the
+ * Escape key for free without pulling in the host's portal layer.
+ */
+export function PluginDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+    const { t } = useTranslation();
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="presentation" onMouseDown={onClose}>
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                onMouseDown={(event) => event.stopPropagation()}
+                className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl"
+            >
+                <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
+                    <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label={t("common.close")}
+                        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                        <span aria-hidden="true" className="icon-[solar--close-circle-linear] size-4" />
+                    </button>
+                </header>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[13px] leading-relaxed">{children}</div>
+                {footer ? <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/50 px-4 py-3">{footer}</footer> : null}
+            </div>
+        </div>
+    );
+}
