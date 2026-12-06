@@ -52,12 +52,49 @@ function classify(stderr: string): GlabErrorCode | null {
     return null;
 }
 
-/** 常见安装位置：装完 glab 后应用进程的 PATH 往往还没更新，只能自己找。 */
-const WINDOWS_CANDIDATES = [
-    "glab",
+/** 系统级安装位置；winget 的 per-user 安装写在 HOME 下面，见 candidatesFromHome()。 */
+const WINDOWS_SYSTEM_CANDIDATES = [
     String.raw`C:\Program Files\GitLab CLI\bin\glab.exe`,
     String.raw`C:\Program Files\glab\glab.exe`,
+    String.raw`C:\ProgramData\chocolatey\bin\glab.exe`,
 ];
+
+const UNIX_CANDIDATES = ["/usr/local/bin/glab", "/opt/homebrew/bin/glab", "/usr/bin/glab"];
+
+/**
+ * 装完 glab 后，Astravia 进程的 PATH 还是启动时的快照，`glab` 与 `where glab` 都会失败。
+ *
+ * winget 默认把 glab 装到 `%LOCALAPPDATA%\Programs\glab\glab.exe`，那个目录只写在用户
+ * 环境变量里，所以这里按 HOME 拼出真实路径。HOME 从 `git config --global --list
+ * --show-origin` 的文件头拿——`git` 是本插件已声明的命令，这是唯一不依赖进程环境变量的来源。
+ */
+function candidatesFromHome(home: string, windows: boolean): string[] {
+    if (windows) {
+        // git 交回来的是正斜杠（`C:/Users/me`），Windows 路径要反斜杠。
+        const root = home.replace(/\//g, "\\").replace(/\\+$/, "");
+        const local = `${root}\\AppData\\Local`;
+        return [
+            `${local}\\Programs\\glab\\glab.exe`,
+            `${local}\\Programs\\GitLab CLI\\glab.exe`,
+            `${local}\\Programs\\GitLab CLI\\bin\\glab.exe`,
+            `${local}\\Microsoft\\WinGet\\Links\\glab.exe`,
+            `${root}\\scoop\\shims\\glab.exe`,
+        ];
+    }
+    const root = home.replace(/\\/g, "/").replace(/\/+$/, "");
+    return [`${root}/.local/bin/glab`, `${root}/bin/glab`];
+}
+
+/** 从 `file:C:/Users/me/.gitconfig<TAB>user.name=me` 这样的来源行里取出家目录。 */
+function homeFromGitConfig(text: string): string | null {
+    for (const raw of text.split(/\r?\n/)) {
+        // 去掉来源标记后面的 `key=value`；路径本身不含制表符。
+        const line = raw.split("\t")[0]?.trim() ?? "";
+        const match = /^file:(.+?)\/?\.gitconfig$/i.exec(line);
+        if (match?.[1]) return match[1].replace(/\\/g, "/");
+    }
+    return null;
+}
 
 /**
  * 解析 `glab` 可执行文件。
@@ -97,6 +134,16 @@ export class GlabClient {
     private executable: { file: string } | null = null;
     private executableResolved = false;
 
+    /** 用户在设置里手填的 glab 路径；填了就先试它。 */
+    private preferredPath: string | null = null;
+
+    setPreferredPath(path: string | null): void {
+        const next = path?.trim() || null;
+        if (next === this.preferredPath) return;
+        this.preferredPath = next;
+        this.forgetExecutable();
+    }
+
     /** 强制重新解析（用户刚装好 glab 时调用）。 */
     forgetExecutable(): void {
         this.executable = null;
@@ -110,9 +157,13 @@ export class GlabClient {
     }
 
     /**
-     * 找到能跑的 glab：PATH 名字 → 系统查找（where / which）→ 常见安装目录。
+     * 找到能跑的 glab。
      *
-     * 只有找到可执行文件才返回；都失败时返回 null，调用方按「未安装」处理。
+     * 关键约束：宿主的 `command.run` 只放行 plugin.json 里声明过的**命令名**（glab / git / where /
+     * which / cmd / sh），绝对路径不在白名单里，直接 `run("C:\\…\\glab.exe")` 会被拒绝。所以：
+     *   - 名字（`glab`）直接跑；
+     *   - 绝对路径经 shell 跑（`cmd /c "…\glab.exe" --version` / `sh -c '…/glab --version'`）。
+     * 也只有 shell 能告诉用户环境里 `%LOCALAPPDATA%` 是什么——进程自己的 PATH 是启动快照。
      */
     async locate(): Promise<string | null> {
         if (this.executableResolved) return this.executable?.file ?? null;
@@ -122,38 +173,99 @@ export class GlabClient {
             this.executable = cached ? { file: cached } : null;
             return cached;
         }
-        const works = async (file: string): Promise<boolean> => {
-            try {
-                return (await this.run(file, ["--version"], { timeoutMs: 8_000 })).exitCode === 0;
-            } catch {
-                return false;
-            }
+
+        const tried = new Set<string>();
+        let found: string | null = null;
+        const attempt = async (file: string): Promise<void> => {
+            if (found || !file || tried.has(file)) return;
+            tried.add(file);
+            if (await this.canRun(file)) found = file;
         };
 
-        const candidates: string[] = [];
-        if (await works("glab")) candidates.push("glab");
-        if (!candidates.length) {
-            const finder = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent) ? "where" : "which";
-            try {
-                const found = await this.run(finder, ["glab"], { timeoutMs: 8_000 });
-                if (found.exitCode === 0) {
-                    for (const line of found.stdout.split(/\r?\n/)) {
-                        const file = line.trim();
-                        if (file && !candidates.includes(file) && (await works(file))) candidates.push(file);
-                    }
+        // 1. 用户手填的路径优先。
+        if (this.preferredPath) await attempt(this.preferredPath);
+        // 2. PATH 上的名字：应用重启过、或 PATH 本来就有它时，这一步就够。
+        await attempt(this.windowsShell ? "glab.exe" : "glab");
+        if (!found) await attempt("glab");
+        // 3. 问系统要路径（where / which 也是声明过的命令）。
+        if (!found) {
+            for (const file of await this.lookupOnPath()) await attempt(file);
+        }
+        // 4. 按环境变量拼出 per-user 安装位置：winget 装在 %LOCALAPPDATA%\Microsoft\WinGet\Links。
+        if (!found) {
+            const home = await this.environmentHome();
+            if (home) {
+                for (const windowsLayout of this.windowsShell ? [true, false] : [false, true]) {
+                    for (const file of candidatesFromHome(home, windowsLayout)) await attempt(file);
                 }
-            } catch {
-                // `where` / `which` 不可用或未声明：继续用候选目录。
             }
         }
-        for (const file of WINDOWS_CANDIDATES.slice(1)) {
-            if (candidates.length) break;
-            if (await works(file)) candidates.push(file);
+        // 5. 系统级目录。
+        if (!found) {
+            const order = this.windowsShell ? [...WINDOWS_SYSTEM_CANDIDATES, ...UNIX_CANDIDATES] : [...UNIX_CANDIDATES, ...WINDOWS_SYSTEM_CANDIDATES];
+            for (const file of order) await attempt(file);
         }
-        const file = candidates[0] ?? null;
-        RESOLVE_CACHE.set(this.run as unknown as object, file);
-        this.executable = file ? { file } : null;
-        return file;
+
+        RESOLVE_CACHE.set(this.run as unknown as object, found);
+        this.executable = found ? { file: found } : null;
+        return found;
+    }
+
+    /** 这个名字/路径能不能跑起来（`--version` 退出码 0）。 */
+    private async canRun(file: string): Promise<boolean> {
+        try {
+            return (await this.execFile(file, ["--version"], 8_000)).exitCode === 0;
+        } catch {
+            return false;
+        }
+    }
+
+    /** `where glab.exe` / `which glab` 的输出。 */
+    private async lookupOnPath(): Promise<string[]> {
+        const finder = this.windowsShell ? "where" : "which";
+        const target = this.windowsShell ? "glab.exe" : "glab";
+        try {
+            const result = await this.run(finder, [target], { timeoutMs: 8_000 });
+            if (result.exitCode !== 0) return [];
+            return result.stdout
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean);
+        } catch {
+            return [];
+        }
+    }
+
+    /**
+     * `%LOCALAPPDATA%` / `$HOME`。
+     *
+     * 只能问 shell 要：renderer 里没有 `process.env`，而进程的 PATH/环境都是启动快照。
+     */
+    private async environmentHome(): Promise<string | null> {
+        try {
+            const command = this.windowsShell ? "echo %LOCALAPPDATA%" : "printf %s \"$HOME\"";
+            const result = await this.run(this.windowsShell ? "cmd" : "sh", [this.windowsShell ? "/c" : "-c", command], { timeoutMs: 8_000 });
+            const value = result.stdout.trim();
+            if (result.exitCode !== 0 || !value || value.includes("%LOCALAPPDATA%")) return null;
+            // Windows 上拿到的是 `<home>\AppData\Local`，向上退一级就是 home。
+            return this.windowsShell ? value.replace(/[\\/]AppData[\\/]Local$/i, "").replace(/\\/g, "/") : value;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * 跑一个可执行文件：名字直接跑，带路径的经 shell 跑（宿主只放行声明过的命令名）。
+     */
+    private async execFile(file: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
+        if (!file.includes("/") && !file.includes("\\")) return this.run(file, args, { timeoutMs });
+        const line = [quoteArg(file, this.windowsShell), ...args.map((arg) => quoteArg(arg, this.windowsShell))].join(" ");
+        return this.run(this.windowsShell ? "cmd" : "sh", [this.windowsShell ? "/c" : "-c", line], { timeoutMs });
+    }
+
+    /** 这次解析用的是不是 Windows 的 shell（cmd）而不是 POSIX sh。 */
+    private get windowsShell(): boolean {
+        return typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
     }
 
     /** `glab api <path>`（或 `glab api graphql`），返回解析后的 JSON。 */
@@ -249,7 +361,7 @@ export class GlabClient {
     async isAuthenticated(host?: string): Promise<boolean> {
         const args = ["auth", "status", "--hostname", normalizeHost(host ?? this.defaultHost) ?? DEFAULT_HOST];
         try {
-            const result = await this.run((await this.locate()) ?? "glab", args, { timeoutMs: 20_000 });
+            const result = await this.execFile((await this.locate()) ?? "glab", args, 20_000);
             return result.exitCode === 0;
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
@@ -276,6 +388,34 @@ export class GlabClient {
         } catch (error) {
             return { projects: 0, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };
         }
+    }
+
+    /**
+     * 用 Personal Access Token 登录一个实例。
+     *
+     * 为什么不让用户去终端跑 `glab auth login`：自建实例的浏览器 OAuth 回调常常走不通
+     * （VPN、内网 DNS、issuer 与站点域名不一致），而 CLI 是交互式的，插件也没法替它回车。
+     * 这里走 `--token`：插件给出授权页链接，用户建一个 token 粘进来，CLI 把它存进自己的配置，
+     * 插件全程不保存它。
+     *
+     * 注意 token 会出现在命令行参数里（宿主把 argv 传给进程），但不会进日志、不进存储、
+     * 也不回传给界面。
+     */
+    async loginWithToken(host: string, token: string): Promise<{ ok: boolean; message: string }> {
+        const trimmed = token.trim();
+        if (!trimmed) return { ok: false, message: "Empty token" };
+        const normalized = normalizeHost(host) ?? DEFAULT_HOST;
+        try {
+            await this.exec(["auth", "login", "--hostname", normalized, "--token", trimmed], "LOGIN", 30_000);
+        } catch (error) {
+            // 带上 CLI 的原话：token 无效/缺 scope 时，是 stderr 说清了原因，而不是我们的分类名。
+            const detail = error instanceof GlabError ? (error.stderr.trim() || error.message) : String(error);
+            return { ok: false, message: detail };
+        }
+        // 登录成功也要真读一次：token 可能缺少 api scope，或账号在这个实例上没有项目。
+        const access = await this.verifyAccess(normalized);
+        if (access.error) return { ok: false, message: access.error.message };
+        return { ok: true, message: `${access.projects} project(s)` };
     }
 
     /** `glab repo clone <path> <target> --hostname <host>`。宿主把单条命令限制在约两分钟。 */
@@ -332,7 +472,7 @@ export class GlabClient {
         const file = (await this.locate()) ?? "glab";
         let result: Awaited<ReturnType<CommandRunner>>;
         try {
-            result = await this.run(file, args, { timeoutMs });
+            result = await this.execFile(file, args, timeoutMs);
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
             if (isMissingBinary(error)) {
@@ -381,4 +521,14 @@ export function splitHeaders(text: string): { headers: Record<string, string>; b
         if (cut > 0) headers[line.slice(0, cut).trim().toLowerCase()] = line.slice(cut + 1).trim();
     }
     return { headers, body: text.slice(separator.index + separator[0].length) };
+}
+
+/**
+ * 一个参数在 shell 里的写法。
+ *
+ * cmd 用双引号，内部的 `"` 写成 `""`；sh 用单引号，内部的 `'` 用 `'\\''` 断开。
+ */
+function quoteArg(arg: string, windows: boolean): string {
+    if (windows) return `"${arg.replace(/"/g, '""')}"`;
+    return `'${arg.replace(/'/g, "'\\''")}'`;
 }

@@ -113,6 +113,10 @@ export default definePlugin({
             setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
             openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
             insertPrompt: (text) => ctx.conversation.insertText(text),
+            login: (host) => {
+                store.requestLogin(host);
+                ctx.ui.openWorkspaceView(VIEW_ID);
+            },
             openProject: (target) => {
                 store.openProject(`${target.host}:${target.path}`);
                 ctx.ui.openWorkspaceView(VIEW_ID);

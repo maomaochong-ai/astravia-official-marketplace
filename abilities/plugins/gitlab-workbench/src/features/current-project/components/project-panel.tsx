@@ -119,12 +119,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     if (!cwd) {
         return (
             <div className="p-3">
-                <EmptyState
-                    title={t("project.noFolder.title")}
-                    actions={<button type="button" onClick={() => deps.store.requestSettings()} className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent">{t("connect.openSettings")}</button>}
-                >
-                    {t("project.noFolder.body")}
-                </EmptyState>
+                <EmptyState title={t("project.noFolder.title")}>{t("project.noFolder.body")}</EmptyState>
             </div>
         );
     }
@@ -174,9 +169,6 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                             >
                                 {t("project.askAi")}
                             </button>
-                            <button type="button" onClick={() => deps.store.requestSettings()} className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent">
-                                {t("connect.openSettings")}
-                            </button>
                         </>
                     }
                 >
@@ -195,7 +187,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     need={need}
                     host={target.host}
                     deps={deps}
-                    onOpenSettings={() => deps.store.requestSettings()}
+                    onLogin={() => deps.login(target.host)}
                     onRetry={() => {
                         // 用户刚让 AI 装好 glab：应用进程的 PATH 是启动时的快照，先丢掉旧结论再重探。
                         deps.client.forgetExecutable();

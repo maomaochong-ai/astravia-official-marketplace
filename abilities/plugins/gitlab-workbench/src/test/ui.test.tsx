@@ -93,6 +93,7 @@ describe("project activity tab", () => {
             openWorkbench: vi.fn(),
             insertPrompt: vi.fn(),
             openProject: vi.fn(),
+            login: vi.fn(),
         };
         render(<ProjectPanel deps={deps} />);
         return { deps, fake };
@@ -132,6 +133,7 @@ describe("project activity tab", () => {
             openWorkbench: vi.fn(),
             insertPrompt: vi.fn(),
             openProject: vi.fn(),
+            login: vi.fn(),
         };
         render(<ProjectPanel deps={deps} />);
         const status = await screen.findByRole("status");

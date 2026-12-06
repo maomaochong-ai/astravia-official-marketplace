@@ -20,7 +20,7 @@ export function platformOf(userAgent: string): PlatformKey {
 /** 每个平台的官方安装方式，用于提示词与「复制命令」。 */
 export const INSTALL_COMMANDS: Record<PlatformKey, string> = {
     darwin: "brew install glab",
-    win32: "winget install --id GitLab.GLab -e",
+    win32: "winget install --id GLab.GLab -e",
     linux: "sudo apt install glab   # 或：sudo dnf install glab",
     other: "https://gitlab.com/gitlab-org/cli#installation",
 };

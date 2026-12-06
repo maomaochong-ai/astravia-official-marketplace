@@ -6,11 +6,13 @@ import { type RemoteTarget, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { TabBar, type TabItem } from "../../../shared/components/tab-bar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
 import { ConnectPanel } from "./connect-panel";
+import { LoginDialog } from "./login-dialog";
 import { InboxList } from "./inbox-list";
 import { IssuesPanel } from "./issues-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
@@ -47,6 +49,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [listError, setListError] = useState<unknown>(null);
     const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [loginHost, setLoginHost] = useState<string | null>(null);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -79,6 +82,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         deps.store.clearSettingsRequest();
         setSettingsOpen(true);
     }, [state.settingsRequested, deps.store]);
+
+    useEffect(() => {
+        if (state.loginHost === null) return;
+        const host = state.loginHost;
+        deps.store.clearLoginRequest();
+        setLoginHost(host);
+    }, [state.loginHost, deps.store]);
 
     const loadProject = useCallback(
         async (page = 1) => {
@@ -179,7 +189,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     host={state.settings.instances[0]}
                     message={kind === "error" ? state.connection.message : undefined}
                     deps={deps}
-                    onOpenSettings={() => setSettingsOpen(true)}
+                    onLogin={() => setLoginHost(state.settings.instances[0] ?? "")}
                     onRetry={() => {
                         // 用户刚让 AI 装好 glab：先丢掉「找不到可执行文件」的缓存，否则重试也没用。
                         deps.client.forgetExecutable();
@@ -222,9 +232,35 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         }
         if (!project) {
             return (
-                <EmptyState title={t("project.pick.title")} actions={<Button variant="secondary" size="sm" onClick={() => setTab("inbox")}>{t("tab.inbox")}</Button>}>
-                    {t("project.pick.body")}
-                </EmptyState>
+                <div className="flex flex-col gap-2">
+                    <div className="flex items-center gap-2 px-1">
+                        <p className="m-0 min-w-0 flex-1 text-[12px] text-muted-foreground">{t("project.pick.body")}</p>
+                        <Button variant="secondary" size="sm" onClick={() => setTab("inbox")}>
+                            {t("tab.inbox")}
+                        </Button>
+                    </div>
+                    {recent.length ? (
+                        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                            {recent.map((key) => {
+                                const [host, ...rest] = key.split(":");
+                                const path = rest.join(":");
+                                return (
+                                    <li key={key}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setProject({ host, path })}
+                                            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/45"
+                                        >
+                                            <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-4 shrink-0 text-muted-foreground" />
+                                            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{path}</span>
+                                            <span className="shrink-0 text-[10px] text-muted-foreground">{host}</span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    ) : null}
+                </div>
             );
         }
         if (tab === "issues") return <IssuesPanel deps={deps} host={project.host} project={project.path} />;
@@ -313,80 +349,85 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         recent,
     ]);
 
-    return (
-        <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-            <div className="mx-auto w-full max-w-3xl shrink-0 px-6 pt-7">
-                <div className="flex min-w-0 items-baseline gap-2">
-                    <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
-                    {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
-                    <span className="flex-1" />
-                    {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
-                </div>
-                <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
-            </div>
+    const tabs: TabItem<TabId>[] = TABS.map((id) => ({
+        id,
+        label: t(`tab.${id}`),
+        count: id === "inbox" && attention.length ? attention.length : undefined,
+    }));
+    // 没有项目时标签仍可点：点进去给「选一个项目」，而不是整排灰按钮让人以为坏了。
+    const lockedTabs: TabId[] = [];
 
-            {project ? (
-                <div className="mx-auto mt-3 flex w-full max-w-3xl shrink-0 items-center gap-1.5 px-6 text-[11px] text-muted-foreground">
-                    <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-3.5 shrink-0" />
-                    <span className="min-w-0 truncate font-medium text-foreground" title={`${project.host}/${project.path}`}>
-                        {project.path}
-                    </span>
-                    <span className="shrink-0">· {project.host}</span>
-                    <span className="flex-1" />
-                    {recent.length ? (
-                        <label className="flex shrink-0 items-center gap-1">
-                            <span className="sr-only">{t("project.switch")}</span>
-                            <select
-                                value={`${project.host}:${project.path}`}
-                                onChange={(event) => {
-                                    const [host, ...rest] = event.target.value.split(":");
-                                    setProject({ host, path: rest.join(":") });
-                                    setSelected(null);
-                                }}
-                                className="h-6 max-w-[14rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                                <option value={`${project.host}:${project.path}`}>{project.path}</option>
-                                {recent
-                                    .filter((key) => key !== `${project.host}:${project.path}`)
-                                    .map((key) => {
-                                        const [host, ...rest] = key.split(":");
-                                        return (
-                                            <option key={key} value={key}>
-                                                {rest.join(":")} · {host}
-                                            </option>
-                                        );
-                                    })}
-                            </select>
-                        </label>
+    return (
+        <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+            <div className="mx-auto w-full max-w-3xl shrink-0 px-6 pt-6">
+                <div className="flex min-w-0 items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                        <h1 className="m-0 text-lg font-semibold tracking-tight">{t("view.title")}</h1>
+                        {project ? (
+                            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                                <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-3.5 shrink-0" />
+                                <span className="min-w-0 truncate font-medium text-foreground" title={`${project.host}/${project.path}`}>
+                                    {project.path}
+                                </span>
+                                <span className="shrink-0">· {project.host}</span>
+                                {recent.length ? (
+                                    <label className="ml-auto flex shrink-0 items-center">
+                                        <span className="sr-only">{t("project.switch")}</span>
+                                        <select
+                                            value={`${project.host}:${project.path}`}
+                                            onChange={(event) => {
+                                                const [host, ...rest] = event.target.value.split(":");
+                                                setProject({ host, path: rest.join(":") });
+                                                setSelected(null);
+                                            }}
+                                            className="h-6 max-w-[12rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <option value={`${project.host}:${project.path}`}>{project.path}</option>
+                                            {recent
+                                                .filter((key) => key !== `${project.host}:${project.path}`)
+                                                .map((key) => {
+                                                    const [host, ...rest] = key.split(":");
+                                                    return (
+                                                        <option key={key} value={key}>
+                                                            {rest.join(":")} · {host}
+                                                        </option>
+                                                    );
+                                                })}
+                                        </select>
+                                    </label>
+                                ) : null}
+                            </div>
+                        ) : (
+                            <p className="m-0 mt-1 truncate text-xs text-muted-foreground">{t("view.description")}</p>
+                        )}
+                    </div>
+                    {failures.length ? (
+                        <span className="mt-1 shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">
+                            {t("view.partialFailure", { count: failures.length })}
+                        </span>
                     ) : null}
                 </div>
+
+                <div className="mt-4">
+                    <TabBar tabs={tabs} active={tab} onChange={setTab} label={t("view.title")} disabledIds={lockedTabs} />
+                </div>
+            </div>
+
+            <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto w-full max-w-3xl px-3 pb-10">{content}</div>
+            </div>
+
+            {loginHost !== null ? (
+                <LoginDialog
+                    deps={deps}
+                    host={loginHost || state.settings.instances[0]}
+                    onClose={() => setLoginHost(null)}
+                    onSuccess={() => {
+                        deps.client.forgetExecutable();
+                        void deps.store.refresh();
+                    }}
+                />
             ) : null}
-
-            <div role="tablist" aria-label={t("view.title")} className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap gap-1 px-6 pt-3 pb-2">
-                {TABS.map((id) => (
-                    <Button
-                        key={id}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === id}
-                        variant={tab === id ? "secondary" : "ghost"}
-                        size="sm"
-                        disabled={id !== "inbox" && !project}
-                        className="gap-1.5 rounded-full"
-                        onClick={() => setTab(id)}
-                    >
-                        {t(`tab.${id}`)}
-                        {id === "inbox" && attention.length ? (
-                            <span className="rounded-full bg-background/60 px-1.5 text-[11px] leading-4 tabular-nums text-muted-foreground">{attention.length}</span>
-                        ) : null}
-                    </Button>
-                ))}
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full max-w-3xl px-4 pb-10">{content}</div>
-            </div>
-
             {settingsOpen ? (
                 <SettingsDialog
                     settings={state.settings}

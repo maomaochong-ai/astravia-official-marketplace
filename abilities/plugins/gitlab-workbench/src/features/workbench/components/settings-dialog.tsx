@@ -33,12 +33,12 @@ export function SettingsDialog({
     const [codeRoots, setCodeRoots] = useState(settings.codeRoots.join("\n"));
     const [poll, setPoll] = useState(String(settings.pollMinutes));
     const [notify, setNotify] = useState(settings.notifyNew);
+    const [glabPath, setGlabPath] = useState(settings.glabPath);
     const [saving, setSaving] = useState(false);
     const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
 
     const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
     const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
-    const stuck = Object.entries(checks).find(([, check]) => check !== "pending" && check.status !== "ok");
 
     const save = async () => {
         setSaving(true);
@@ -50,6 +50,7 @@ export function SettingsDialog({
                 codeRoots: parsePathList(codeRoots),
                 pollMinutes: Math.max(0, Math.min(120, Number(poll) || 0)),
                 notifyNew: notify,
+                glabPath: glabPath.trim(),
             });
             onClose();
         } finally {
@@ -116,7 +117,7 @@ export function SettingsDialog({
                     />
                 </label>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/20 p-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {hosts.map((host) => {
                             const check_ = checks[host];
@@ -133,38 +134,61 @@ export function SettingsDialog({
                                     key={host}
                                     type="button"
                                     onClick={() => check(host)}
-                                    className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-foreground transition-colors hover:bg-accent"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2.5 py-1 text-[11px] text-foreground transition-colors hover:bg-accent"
                                 >
                                     <span aria-hidden="true" className={`size-1.5 rounded-full ${tone}`} />
                                     {host}
                                 </button>
                             );
                         })}
-                        <span className="text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
+                        <span className="ml-auto text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
                     </div>
                     {Object.entries(checks).map(([host, status]) => {
                         const ok = status !== "pending" && status.status === "ok";
+                        const tone = status === "pending" ? "text-muted-foreground" : ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400";
+                        const missingCli = status !== "pending" && status.status === "not-installed";
                         return (
-                            <span key={host} className={`text-[11px] ${status === "pending" ? "text-muted-foreground" : ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-                                {host}: {detailOf(host, status)}
-                            </span>
+                            <div key={host} className="flex min-w-0 items-start gap-2 text-[11px] leading-5">
+                                <span className={`min-w-0 flex-1 truncate ${tone}`} title={`${host}: ${detailOf(host, status)}`}>
+                                    <span className="font-medium text-foreground">{host}</span>
+                                    <span className="mx-1 text-muted-foreground/60">·</span>
+                                    {detailOf(host, status)}
+                                </span>
+                                {status !== "pending" && !ok ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (missingCli) {
+                                                deps.insertPrompt(installAndLoginPrompt({ host }, platform));
+                                                deps.notify(t("connect.handedOff"));
+                                                return;
+                                            }
+                                            deps.openExternal(`https://${host}/-/profile/personal_access_tokens`);
+                                        }}
+                                        className="shrink-0 rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
+                                    >
+                                        {missingCli ? t("connect.askAiInstall") : t("connect.openLogin")}
+                                    </button>
+                                ) : null}
+                            </div>
                         );
                     })}
-                    {/* 检查失败时给出下一步，而不是只留一个红点。 */}
-                    {stuck ? (
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const missingCli = stuck[1] !== "pending" && stuck[1].status === "not-installed";
-                                deps.insertPrompt(missingCli ? installAndLoginPrompt({ host: stuck[0] }, platform) : loginPrompt({ host: stuck[0] }));
-                                deps.notify(t("connect.handedOff"));
-                            }}
-                            className="self-start rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
-                        >
-                            {stuck[1] !== "pending" && stuck[1].status === "not-installed" ? t("connect.askAiInstall") : t("connect.askAiLogin")}
-                        </button>
+                    {!Object.keys(checks).length ? (
+                        <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">{t("settings.checkHint")}</p>
                     ) : null}
                 </div>
+
+                <label className="flex flex-col gap-1">
+                    <span className="text-[12px] font-medium text-foreground">{t("settings.glabPath")}</span>
+                    <span className="text-[11px] text-muted-foreground">{t("settings.glabPathHint")}</span>
+                    <input
+                        type="text"
+                        value={glabPath}
+                        onChange={(event) => setGlabPath(event.target.value)}
+                        placeholder="C:\\Users\\me\\AppData\\Local\\Programs\\glab\\glab.exe"
+                        className="w-full rounded-lg bg-muted/60 p-2 font-mono text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                </label>
 
                 <label className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-foreground">{t("settings.scopes")}</span>

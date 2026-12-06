@@ -18,4 +18,6 @@ export interface WorkbenchDeps {
     insertPrompt: (text: string) => void;
     /** Opens the workbench with one project selected. */
     openProject: (target: RemoteTarget) => void;
+    /** Asks the workbench to open the login dialog for an instance. */
+    login: (host: string) => void;
 }

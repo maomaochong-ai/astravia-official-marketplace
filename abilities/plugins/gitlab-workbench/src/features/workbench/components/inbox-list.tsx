@@ -31,7 +31,7 @@ export function InboxRow({
             type="button"
             onClick={() => onSelect(item)}
             aria-current={selected ? "true" : undefined}
-            className={`group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+            className={`group flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
                 selected ? "bg-accent" : "hover:bg-accent/45"
             }`}
         >
@@ -109,7 +109,7 @@ export function InboxList({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder={t("inbox.search")}
                     aria-label={t("inbox.search")}
-                    className="mx-3 h-8 rounded-md bg-muted/60 px-2.5 text-[12px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-8 rounded-md bg-muted/60 px-3 text-[12px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
             ) : null}
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">

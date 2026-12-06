@@ -81,7 +81,7 @@ describe("connect guide", () => {
 });
 
 describe("connect panel", () => {
-    const props = { deps, onOpenSettings: vi.fn(), onRetry: vi.fn() };
+    const props = { deps, onLogin: vi.fn(), onRetry: vi.fn() };
 
     it("hands the install to the conversation instead of telling the user to do it", async () => {
         render(<ConnectPanel need="not-installed" host="gitlab.example.com" {...props} />);
@@ -91,14 +91,14 @@ describe("connect panel", () => {
         expect(prompt).toContain("glab auth login --hostname gitlab.example.com");
     });
 
-    it("offers login, copy, retry and settings when the CLI is installed but signed out", async () => {
+    it("offers sign-in and retry when the CLI is installed but signed out", async () => {
         render(<ConnectPanel need="not-authenticated" host="gitlab.example.com" {...props} />);
-        expect(screen.getByRole("button", { name: en["connect.askAiLogin"] })).toBeTruthy();
-        expect(screen.getByRole("button", { name: en["connect.copyCommand"] })).toBeTruthy();
+        // 登录走插件内弹窗，不再让人自己去终端跑 glab auth login。
+        expect(screen.getByRole("button", { name: en["login.open"] })).toBeTruthy();
         await userEvent.click(screen.getByRole("button", { name: en["connect.retry"] }));
         expect(props.onRetry).toHaveBeenCalled();
-        await userEvent.click(screen.getByRole("button", { name: en["connect.openSettings"] }));
-        expect(props.onOpenSettings).toHaveBeenCalled();
+        await userEvent.click(screen.getByRole("button", { name: en["login.open"] }));
+        expect(props.onLogin).toHaveBeenCalled();
     });
 
     it("shows the real error for an unreachable instance", () => {

@@ -2,9 +2,9 @@
 
 export function InboxSkeleton({ rows = 5 }: { rows?: number }) {
     return (
-        <div className="flex flex-col gap-0.5 px-1" aria-hidden="true">
+        <div className="flex flex-col gap-0.5" aria-hidden="true">
             {Array.from({ length: rows }, (_, index) => (
-                <div key={index} className="flex items-start gap-2.5 rounded-lg px-2.5 py-2">
+                <div key={index} className="flex items-start gap-2.5 rounded-lg px-3 py-2">
                     <span className="mt-1 h-2 w-10 shrink-0 animate-pulse rounded-full bg-muted" />
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                         <span className="h-3 w-3/4 animate-pulse rounded bg-muted" />

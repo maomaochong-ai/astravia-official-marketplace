@@ -25,6 +25,12 @@ export const SettingsSchema = z.object({
     recentProjects: z.array(z.string()).max(RECENT_PROJECT_LIMIT).catch([]),
     /** Parent folders scanned for local clones. */
     codeRoots: z.array(z.string()).catch([]),
+    /**
+     * 手填的 glab 可执行文件路径。
+     *
+     * 装完 glab 后应用进程的 PATH 不会更新，自动查找又只能靠已知目录猜；留空表示自动。
+     */
+    glabPath: z.string().catch(""),
 });
 
 export type WorkbenchSettings = z.infer<typeof SettingsSchema>;
@@ -38,6 +44,7 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     notifyNew: true,
     recentProjects: [],
     codeRoots: [],
+    glabPath: "",
 };
 
 export function parseSettings(raw: unknown): WorkbenchSettings {

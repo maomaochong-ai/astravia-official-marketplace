@@ -47,6 +47,8 @@ export interface WorkbenchState {
     focusProject: string | null;
     /** 某个界面请求打开设置（活动栏无法直接弹窗）。 */
     settingsRequested: boolean;
+    /** 某个界面请求登录某个实例（活动栏无法直接弹窗）。 */
+    loginHost: string | null;
     /** 要在浮层里预览的合并请求（活动栏 / 收件箱点开时用）。 */
     preview: { host: string; project: string; iid: number } | null;
 }
@@ -79,6 +81,7 @@ export class WorkbenchStore {
         focusItem: null,
         focusProject: null,
         settingsRequested: false,
+        loginHost: null,
         preview: null,
     };
 
@@ -122,11 +125,13 @@ export class WorkbenchStore {
         ]);
         const settings = parseSettings(settingsText ? safeJson(settingsText) : null);
         const snapshot = snapshotText ? parseSnapshot(snapshotText) : null;
+        this.gh.setPreferredPath(settings.glabPath);
         this.setState({ loaded: true, settings, snapshot });
     }
 
     async saveSettings(next: WorkbenchSettings): Promise<void> {
         this.setState({ settings: next });
+        this.gh.setPreferredPath(next.glabPath);
         await this.storage.writeFile(SETTINGS_FILE, JSON.stringify(next)).catch((error: unknown) => this.options.onError?.("Could not save settings", error));
         this.restartPolling();
         await this.refresh();
@@ -245,6 +250,15 @@ export class WorkbenchStore {
     /** 打开 / 关闭合并请求预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */
     openPreview(target: { host: string; project: string; iid: number } | null): void {
         this.setState({ preview: target });
+    }
+
+    /** 活动栏请求登录：工作台页接住后打开登录弹窗。 */
+    requestLogin(host: string): void {
+        this.setState({ loginHost: host });
+    }
+
+    clearLoginRequest(): void {
+        if (this.state.loginHost !== null) this.setState({ loginHost: null });
     }
 
     clearSettingsRequest(): void {
