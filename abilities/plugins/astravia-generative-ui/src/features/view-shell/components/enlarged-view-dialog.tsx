@@ -1,5 +1,9 @@
+import { __PluginI18nContext } from "@astravia-org/plugin-sdk";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@astravia-org/ui";
 import type { ReactNode } from "react";
+import en from "../../../../locales/en.json";
+import zh from "../../../../locales/zh.json";
+import { PLUGIN_ID } from "./plugin-scope";
 
 /**
  * 放大查看的容器。
@@ -8,6 +12,13 @@ import type { ReactNode } from "react";
  * 排版时会被挤成换行或裁切。这里给内容一个接近桌面设计宽度的画布，高度占满可视区，内容自己滚。
  */
 export const ENLARGED_WIDTH = 1180;
+
+/**
+ * 宿主把弹层 portal 到 `document.body`，那是插件 CSS `@scope` 与 i18n 目录之外：
+ * 不重新建这两层，弹层里的界面会掉样式、文案会退化成裸 key。
+ * 所以弹层内容自己带一份目录与 `data-astravia-plugin-root` 包装。
+ */
+const CATALOGS = { locales: { en, zh }, defaultLocale: "en" };
 
 export function EnlargedViewDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     return (
@@ -19,7 +30,7 @@ export function EnlargedViewDialog({ title, onClose, children }: { title: string
         >
             <DialogContent
                 aria-describedby={undefined}
-                // maxWidth 必须显式覆盖：宿主 DialogContent 自带 24rem 上限，twMerge 之后仍会被它压住。
+                // maxWidth 必须显式覆盖：宿主 DialogContent 自带 24rem 上限，twMerge 后仍会被它压住。
                 style={{
                     width: `min(${ENLARGED_WIDTH}px, calc(100vw - 3rem))`,
                     maxWidth: "none",
@@ -31,7 +42,13 @@ export function EnlargedViewDialog({ title, onClose, children }: { title: string
                 <DialogHeader>
                     <DialogTitle className="truncate pr-8">{title}</DialogTitle>
                 </DialogHeader>
-                <div className="min-h-0 overflow-hidden">{children}</div>
+                <div style={{ minHeight: 0, display: "flex", overflow: "hidden" }}>
+                    <__PluginI18nContext.Provider value={CATALOGS}>
+                        <div style={{ display: "contents" }} data-astravia-plugin-root={PLUGIN_ID}>
+                            {children}
+                        </div>
+                    </__PluginI18nContext.Provider>
+                </div>
             </DialogContent>
         </Dialog>
     );

@@ -9,16 +9,21 @@ import { RenderUiSlot } from "../features/tool-call-slots/components/render-ui-s
 import type { GenerativeUiDeps } from "../shared/state/generative-ui-deps";
 import { FakeStorage } from "./fake-storage";
 
-vi.mock("@astravia-org/plugin-sdk", () => ({
-    useTranslation: () => ({
-        locale: "en",
-        t: (key: string, params?: Record<string, string | number>) => {
-            const text = (en as Record<string, string>)[key];
-            if (text === undefined) throw new Error(`Missing locale key: ${key}`);
-            return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ""));
-        },
-    }),
-}));
+vi.mock("@astravia-org/plugin-sdk", async () => {
+    const React = await import("react");
+    return {
+        // 弹层里的子树会自带目录（portal 脱离了宿主的 i18n 边界），给一个同形的真上下文。
+        __PluginI18nContext: React.createContext({ locales: {}, defaultLocale: "en" }),
+        useTranslation: () => ({
+            locale: "en",
+            t: (key: string, params?: Record<string, string | number>) => {
+                const text = (en as Record<string, string>)[key];
+                if (text === undefined) throw new Error(`Missing locale key: ${key}`);
+                return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params?.[name] ?? ""));
+            },
+        }),
+    };
+});
 vi.mock("chart.js/auto", () => ({ default: class { destroy() {} } }));
 
 /**
@@ -262,6 +267,8 @@ describe("enlarged view", () => {
         const dialog = await screen.findByRole("dialog");
         expect(dialog.textContent).toContain("Quarterly dashboard");
         expect(screen.getAllByText("42")).toHaveLength(2);
+        // portal 出了插件 CSS @scope，弹层内容必须自己带根属性，否则掉样式。
+        expect(dialog.querySelector('[data-astravia-plugin-root="astravia-generative-ui"]')).toBeTruthy();
     });
 
     it("opens custom HTML at full width instead of scaling the inline frame", async () => {
