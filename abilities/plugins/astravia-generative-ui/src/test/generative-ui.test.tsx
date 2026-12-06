@@ -271,6 +271,31 @@ describe("enlarged view", () => {
         expect(dialog.querySelector('[data-astravia-plugin-root="astravia-generative-ui"]')).toBeTruthy();
     });
 
+    it("keeps the title outside the scrolling area so the last card is not clipped", async () => {
+        const { deps, user } = setup();
+        const view = {
+            title: "Quarterly dashboard",
+            description: "Every region",
+            blocks: [
+                { type: "stats", items: [{ label: "Users", value: "42" }] },
+                { type: "card", title: "Last card", blocks: [{ type: "text", text: "bottom" }] },
+            ],
+        };
+        render(<RenderUiSlot toolCall={call("render_ui", view)} deps={deps} />);
+        await user.click(screen.getByRole("button", { name: "Open enlarged" }));
+
+        const dialog = await screen.findByRole("dialog");
+        // 标题 + 100% 高的滚动区会超出弹层，被 overflow:hidden 裁掉最后一张卡；
+        // 滚动区必须是标题的兄弟节点，并且包着全部块。
+        const header = Array.from(dialog.querySelectorAll("header")).find((node) => node.textContent?.includes("Quarterly dashboard"));
+        const scroller = dialog.querySelector("[data-enlarged-scroll]");
+        expect(header).toBeTruthy();
+        expect(scroller).toBeTruthy();
+        expect(scroller?.contains(header as Node)).toBe(false);
+        expect(scroller?.textContent).toContain("Last card");
+        expect(scroller?.textContent).toContain("bottom");
+    });
+
     it("opens custom HTML at full width instead of scaling the inline frame", async () => {
         const { deps, user } = setup();
         render(<RenderHtmlSlot toolCall={call("render_html", { title: "Calculator", html: "<div>wide</div>" })} deps={deps} />);

@@ -42,7 +42,11 @@ export function EnlargedViewDialog({ title, onClose, children }: { title: string
                 <DialogHeader>
                     <DialogTitle className="truncate pr-8">{title}</DialogTitle>
                 </DialogHeader>
-                <div style={{ minHeight: 0, display: "flex", overflow: "hidden" }}>
+                {/*
+                 * `overflow:hidden` 只是把内容关在弹层里，真正滚的是子组件自己。
+                 * 留 2px 内边距：卡片圆角、焦点环贴着裁剪边界时看起来就是「被切了一块」。
+                 */}
+                <div style={{ minHeight: 0, display: "flex", overflow: "hidden", padding: 2 }}>
                     <__PluginI18nContext.Provider value={CATALOGS}>
                         <div style={{ display: "contents" }} data-astravia-plugin-root={PLUGIN_ID}>
                             {children}

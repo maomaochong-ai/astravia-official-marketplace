@@ -35,7 +35,7 @@ export function UiView({
             className={
                 inline
                     ? `relative my-2 w-full min-w-0 @container ${document.width === "wide" ? "max-w-5xl" : "max-w-3xl"}`
-                    : "w-full min-w-0 @container"
+                    : "flex h-full min-h-0 w-full min-w-0 flex-col @container"
             }
         >
             {document.title || document.description ? (
@@ -49,7 +49,21 @@ export function UiView({
                     <EnlargeButton onExpand={() => setEnlarged(true)} label={t("view.expand")} />
                 </div>
             ) : null}
-            <div className={inline ? "flex flex-col gap-5" : "flex h-full flex-col gap-5 overflow-y-auto overscroll-contain pr-1"}>
+            {/*
+             * 放大模式下滚动区是 `flex-1 min-h-0`，不是 `h-full`：标题在滚动区外面，
+             * `h-full` 会让「标题 + 100% 高的滚动区」超出容器，超出那一段被弹层的
+             * `overflow:hidden` 裁掉——最后一张卡看起来就是被圆角容器切了一半。
+             * 左右下留出一点内边距：卡片自己的圆角边与焦点环不该贴着裁剪边界。
+             */}
+            <div
+                // 放大模式的回归钩子：测试据此确认标题在滚动区外面，而不是被挤进裁剪边界。
+                {...(inline ? {} : { "data-enlarged-scroll": "" })}
+                className={
+                    inline
+                        ? "flex flex-col gap-5"
+                        : "flex min-h-0 flex-1 flex-col gap-5 overflow-auto overscroll-contain px-0.5 pt-0.5 pb-2"
+                }
+            >
                 {document.blocks.map((block, index) => (
                     <BlockView key={index} block={block} path={String(index)} env={env} />
                 ))}
