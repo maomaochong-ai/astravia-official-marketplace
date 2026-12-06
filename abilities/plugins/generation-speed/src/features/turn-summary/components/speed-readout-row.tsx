@@ -1,6 +1,7 @@
 import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
-import { isSnapshotStale, toSpeedReadout } from "../../../domain/speed-readout";
+import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
+import { useSnapshotStaleness } from "../hooks/use-snapshot-staleness";
 import { SpeedIcon } from "./speed-icon";
 
 /**
@@ -10,11 +11,11 @@ import { SpeedIcon } from "./speed-icon";
 export function SpeedReadoutRow({ snapshot, onOpen }: { snapshot: GenerationMetricsSnapshot; onOpen: () => void }) {
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
+	// 停更判定必须带上宿主自己的 streaming 信号：会话已经结束却还标着 `running` 时，
+	// 这一行会永远停在「正在执行工具」。
+	const stale = useSnapshotStaleness(snapshot);
 	const { call, turn } = snapshot;
 	if (!readout || !call || readout.state === "empty") return null;
-
-	// 宿主停更时不再声称「生成中」：宁可显示结算值或「—」，也不把「等待首字」永远钉在屏幕上。
-	const stale = isSnapshotStale(snapshot);
 	const live = readout.state === "live" && !stale;
 	const running = turn?.status === "running" && !stale;
 	// 轮次结束后用整轮平均（不含工具执行时间），进行中用当前读数。

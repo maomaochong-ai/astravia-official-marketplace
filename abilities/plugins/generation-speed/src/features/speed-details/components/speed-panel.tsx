@@ -1,5 +1,5 @@
 import { useTranslation, type GenerationMetricsSnapshot } from "@astravia-org/plugin-sdk";
-import { isSnapshotStale, toSpeedReadout } from "../../../domain/speed-readout";
+import { toSpeedReadout } from "../../../domain/speed-readout";
 import { formatDuration, formatSpeed, formatTokens } from "../../../shared/formatters/metric-format";
 import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
 import { SpeedSparkline } from "./speed-sparkline";
@@ -17,14 +17,15 @@ const SPARKLINE_HEIGHT = 120;
 export function SpeedPanel({
 	snapshot,
 	history,
+	stale,
 }: {
 	snapshot: GenerationMetricsSnapshot;
 	history: readonly SpeedSample[];
+	stale: boolean;
 }) {
 	const { t } = useTranslation();
 	const readout = toSpeedReadout(snapshot);
 	const { call, turn } = snapshot;
-	const stale = isSnapshotStale(snapshot);
 	if (!readout || !call) {
 		return (
 			<div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -42,7 +43,15 @@ export function SpeedPanel({
 			? { value: turn.tokensPerSecond, approximate: turn.estimated, caption: t("details.turnAverage") }
 			: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
 	const heroText = formatSpeed(hero.value, hero.approximate).replace(/ tok\/s$/, "");
-	const status = stale ? t("readout.stale") : running ? t(`phase.${snapshot.phase}`) : t(`turnStatus.${turn?.status ?? "completed"}`);
+	// 轮次已有终态就是终态，哪怕这次调用漏了结束事件；只有「还在跑」才需要停更文案。
+	const status =
+		turn && turn.status !== "running"
+			? t(`turnStatus.${turn.status}`)
+			: stale
+				? t("readout.stale")
+				: running
+					? t(`phase.${snapshot.phase}`)
+					: t("turnStatus.completed");
 	const showEstimateNote = hero.approximate || call.estimated;
 
 	return (
@@ -98,6 +107,8 @@ export function SpeedPanel({
 					<span className="text-xs font-semibold text-foreground">{t("details.usage")}</span>
 					<TokenUsageBar
 						usage={call.usage}
+						// provider 不报 usage 时（估算模式）至少显示估算的输出 token，而不是四行全是「—」。
+						fallbackOutput={call.outputTokens > 0 ? { tokens: call.outputTokens, estimated: call.estimated } : undefined}
 						labels={{
 							input: t("metric.inputTokens"),
 							cacheRead: t("metric.cacheRead"),

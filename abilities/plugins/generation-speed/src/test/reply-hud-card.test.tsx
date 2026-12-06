@@ -7,11 +7,14 @@ import { makeCall, makeSnapshot, makeTurn } from "./metrics-fixtures";
 
 let snapshot: GenerationMetricsSnapshot = makeSnapshot();
 let messages: ConversationMessage[] = [];
+/** 宿主会话是否还在跑；停更判定拿它做权威信号。 */
+let hostStreaming = false;
 
 // 读数由宿主算好（`useGenerationMetrics`），插件只展示，所以 mock 的是宿主 hook。
 vi.mock("@astravia-org/plugin-sdk", () => ({
 	useGenerationMetrics: () => snapshot,
 	useConversationMessages: () => messages,
+	useActiveConversation: () => ({ id: "s1", cwd: null, sessionPath: null, model: null, isStreaming: hostStreaming }),
 	useTranslation: () => ({
 		locale: "en",
 		t: (key: string, params?: Record<string, string | number>) =>
@@ -58,6 +61,7 @@ const { ReplyHudCard: TurnSpeedCard } = await import("../features/turn-summary/c
 const { fetchedPagesStore } = await import("../features/turn-sources/services/fetched-pages-store");
 const { setPluginContext } = await import("../plugin-context");
 const { clearFaviconCache } = await import("../features/turn-sources/services/favicon-resolver");
+const { clearSpeedHistory } = await import("../features/turn-summary/hooks/use-speed-history");
 
 const openExternal = vi.fn(async (_url: string) => {});
 /** 只有 react.dev 声明了图标；其余站点的请求都失败。 */
@@ -75,6 +79,8 @@ setPluginContext({ ui: { openExternal }, network: { request: networkRequest } } 
 afterEach(() => {
 	cleanup();
 	messages = [];
+	hostStreaming = false;
+	clearSpeedHistory();
 	openExternal.mockClear();
 	clearFaviconCache();
 	fetchedPagesStore.handle({ type: "message-added", message: { id: "reset", role: "user", text: "" } });
@@ -84,6 +90,7 @@ fetchedPagesStore.handle({ type: "conversation-changed", conversation: { id: "s1
 
 describe("reply HUD card: speed row", () => {
 	it("shows the live speed and phase while the turn is generating", () => {
+		hostStreaming = true;
 		snapshot = makeSnapshot({
 			sampledAt: Date.now(),
 			phase: "text",
@@ -108,6 +115,69 @@ describe("reply HUD card: speed row", () => {
 		render(<TurnSpeedCard />);
 		expect(screen.queryByText("Waiting for first token")).toBeNull();
 		expect(screen.getByText("No live reading")).toBeTruthy();
+	});
+
+	it("stops saying it is running tools once the host reports nothing is running", () => {
+		// 宿主漏了 turn.completed：turn.status 仍是 running、phase 是 between-calls，
+		// 但会话早就结束了。这一行不能继续说「正在执行工具」。
+		hostStreaming = false;
+		snapshot = makeSnapshot({
+			sampledAt: Date.now(),
+			phase: "between-calls",
+			call: makeCall({ status: "done", endedAt: 5_000 }),
+			turn: makeTurn({ status: "running", endedAt: null }),
+		});
+		render(<TurnSpeedCard />);
+		expect(screen.queryByText("Running tools")).toBeNull();
+		expect(screen.getByText("113 tok/s")).toBeTruthy();
+	});
+
+	it("keeps this turn's trend after the turn ends", async () => {
+		const base = Date.now();
+		hostStreaming = true;
+		const streamingAt = (at: number, value: number) =>
+			makeSnapshot({
+				sampledAt: at,
+				phase: "text",
+				call: makeCall({ status: "streaming", recentTokensPerSecond: value, estimated: true, endedAt: null, usage: null }),
+				turn: makeTurn({ status: "running", endedAt: null }),
+			});
+		snapshot = streamingAt(base, 80);
+		const { rerender } = render(<TurnSpeedCard />);
+		for (const [at, value] of [
+			[base + 250, 95],
+			[base + 500, 120],
+		] as const) {
+			snapshot = streamingAt(at, value);
+			act(() => rerender(<TurnSpeedCard />));
+		}
+
+		// 轮次结束：宿主不再推快照，卡片也会重挂。走势图必须还能画出这一轮的曲线。
+		hostStreaming = false;
+		snapshot = makeSnapshot({
+			sampledAt: base + 750,
+			phase: "idle",
+			call: makeCall({ status: "done", endedAt: base + 700 }),
+			turn: makeTurn({ endedAt: base + 700 }),
+		});
+		act(() => rerender(<TurnSpeedCard />));
+		await userEvent.click(screen.getByRole("button", { name: /113 tok\/s/ }));
+
+		const dialog = await screen.findByRole("dialog");
+		expect(
+			screen.getByRole("img", { name: "Live speed during this turn" }).querySelector("polyline")?.getAttribute("points")?.split(" "),
+		).toHaveLength(3);
+		expect(dialog.textContent).toContain("Turn completed");
+	});
+
+	it("falls back to the estimated output when the provider reported no usage", async () => {
+		snapshot = makeSnapshot({ call: makeCall({ usage: null, estimated: true, outputTokens: 480 }), turn: makeTurn() });
+		render(<TurnSpeedCard />);
+		await userEvent.click(screen.getByRole("button", { name: /113 tok\/s/ }));
+		const dialog = await screen.findByRole("dialog");
+		// 输入 / 缓存仍然未知（—），但输出 token 不能也是空的。
+		expect(dialog.textContent).toContain("Cache read—");
+		expect(dialog.textContent).toContain("≈480");
 	});
 
 	it("settles on the turn average with real tokens after the turn completes", () => {
@@ -154,6 +224,7 @@ describe("reply HUD card: speed row", () => {
 	});
 
 	it("draws the live speed trend in the dialog while generating", async () => {
+		hostStreaming = true;
 		// 采样时刻必须是「刚刚」，否则会被当成停更快照（宿主停推）。
 		const base = Date.now();
 		const streaming = (sampledAt: number, value: number) =>

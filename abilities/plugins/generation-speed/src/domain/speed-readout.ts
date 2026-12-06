@@ -36,13 +36,26 @@ export const STALE_STREAMING_MS = 4_000;
 export const STALE_BEFORE_FIRST_TOKEN_MS = 60_000;
 
 /**
- * 这份快照是不是「停更」了：仍标着生成中，但采样时刻已经太久远。
+ * 这份快照是不是「停更」了：仍标着进行中，但实际上已经没人在生成。
  *
- * 只对 `status === "streaming"` 生效——已结束的调用是静态结算值，放多久都还是对的。
+ * 三种信号，优先级从高到低：
+ * 1. 轮次已有终态（completed / cancelled / failed）：快照是静态结果，永不算停更；
+ * 2. 宿主自己说当前会话不在 streaming（`ConversationState.isStreaming`）：轮次记录还写着
+ *    `running` 就是漏了 `conversation.turn.completed`，这一行不能继续声称「正在执行工具」；
+ * 3. 调用仍在 streaming：宿主生成中每 250ms 推一次，4 秒（首字前 60 秒）没新样本就是断链。
+ *
+ * `isStreaming` 缺省时（旧宿主、测试）退化为时间判定，行为与之前一致。
  */
-export function isSnapshotStale(snapshot: GenerationMetricsSnapshot, now: number = Date.now()): boolean {
-	const call = snapshot.call;
-	if (!snapshot.supported || call?.status !== "streaming") return false;
+export function isSnapshotStale(
+	snapshot: GenerationMetricsSnapshot,
+	now: number = Date.now(),
+	isStreaming?: boolean,
+): boolean {
+	if (!snapshot.supported) return false;
+	const { call, turn } = snapshot;
+	if (turn && turn.status !== "running") return false;
+	if (isStreaming === false && turn?.status === "running") return true;
+	if (call?.status !== "streaming") return false;
 	const limit = call.firstTokenAt === null ? STALE_BEFORE_FIRST_TOKEN_MS : STALE_STREAMING_MS;
 	return now - snapshot.sampledAt > limit;
 }

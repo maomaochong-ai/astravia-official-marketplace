@@ -27,6 +27,7 @@ export function HudDetailsDialog({
 	onOpenChange,
 	snapshot,
 	history,
+	stale,
 	sources,
 }: {
 	tab: HudTab;
@@ -34,6 +35,7 @@ export function HudDetailsDialog({
 	onOpenChange: (open: boolean) => void;
 	snapshot: GenerationMetricsSnapshot;
 	history: readonly SpeedSample[];
+	stale: boolean;
 	sources: readonly TurnSource[];
 }) {
 	const { t } = useTranslation();
@@ -70,7 +72,7 @@ export function HudDetailsDialog({
 				</DialogHeader>
 
 				<div role="tabpanel" className="min-h-0 overflow-hidden">
-					{tab === "speed" ? <SpeedPanel snapshot={snapshot} history={history} /> : <SourceListPanel sources={sources} />}
+					{tab === "speed" ? <SpeedPanel snapshot={snapshot} history={history} stale={stale} /> : <SourceListPanel sources={sources} />}
 				</div>
 			</DialogContent>
 		</Dialog>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { HudDetailsDialog, type HudTab } from "../../hud-details/components/hud-details-dialog";
 import { SourceChipsRow } from "../../turn-sources/components/source-chips-row";
 import { useTurnSources } from "../../turn-sources/hooks/use-turn-sources";
+import { useSnapshotStaleness } from "../hooks/use-snapshot-staleness";
 import { useSpeedHistory } from "../hooks/use-speed-history";
 import { SpeedReadoutRow } from "./speed-readout-row";
 
@@ -13,6 +14,7 @@ import { SpeedReadoutRow } from "./speed-readout-row";
 export function ReplyHudCard() {
 	const snapshot = useGenerationMetrics();
 	const history = useSpeedHistory(snapshot);
+	const stale = useSnapshotStaleness(snapshot);
 	const sources = useTurnSources();
 	const [openTab, setOpenTab] = useState<HudTab | null>(null);
 
@@ -29,6 +31,7 @@ export function ReplyHudCard() {
 					}}
 					snapshot={snapshot}
 					history={history}
+					stale={stale}
 					sources={sources}
 				/>
 			) : null}

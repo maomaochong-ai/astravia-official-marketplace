@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatDuration, formatSpeed, formatTokens } from "../shared/formatters/metric-format";
 import { isSnapshotStale, STALE_BEFORE_FIRST_TOKEN_MS, STALE_STREAMING_MS, toSpeedReadout } from "../domain/speed-readout";
-import { makeCall, makeSnapshot } from "./metrics-fixtures";
+import { makeCall, makeSnapshot, makeTurn } from "./metrics-fixtures";
 
 describe("toSpeedReadout", () => {
 	it("hides the readout when there is no active conversation", () => {
@@ -79,6 +79,24 @@ describe("isSnapshotStale", () => {
 
 	it("never flags a finished call, however old the snapshot is", () => {
 		expect(isSnapshotStale(makeSnapshot(), Date.now() + 24 * 3600_000)).toBe(false);
+	});
+
+	it("trusts the host's streaming flag over a turn that still says it is running", () => {
+		// 会话已经结束但漏了 turn.completed：宿主说不在 streaming，快照不能继续说「正在跑」。
+		const leaked = makeSnapshot({
+			sampledAt: 10_000,
+			phase: "between-calls",
+			call: makeCall({ status: "done", endedAt: 9_000 }),
+			turn: makeTurn({ status: "running", endedAt: null }),
+		});
+		expect(isSnapshotStale(leaked, 10_000, false)).toBe(true);
+		// 还在跑就是不准的：长时间工具执行期间本来就不会有新快照。
+		expect(isSnapshotStale(leaked, 10_000, true)).toBe(false);
+	});
+
+	it("keeps a turn with a terminal status settled no matter what the flag says", () => {
+		const done = makeSnapshot({ phase: "idle", call: makeCall({ status: "streaming" }), turn: makeTurn() });
+		expect(isSnapshotStale(done, 24 * 3600_000, false)).toBe(false);
 	});
 });
 
