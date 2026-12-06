@@ -18,6 +18,18 @@ Why the second one exists: on macOS a `/usr/bin/git` that is still the Xcode com
 
 When neither route works, the tab now says so instead: *“Cannot read this folder's git”*, with a *Try again* button. Two ways out: allow the plugin to read files (Settings → Abilities → Plugins → GitHub Workbench), or install the command-line tools (`xcode-select --install`) and retry.
 
+### The answer expires
+
+A folder is not a fixed fact — `git clone`, `git remote add origin`, installing the command-line tools or granting `fs.read` all happen while the conversation stays open. So no verdict is cached for the plugin's lifetime any more:
+
+| Answer | Kept for |
+| --- | --- |
+| a clone was found | 5 min (the remote can change) |
+| no clone in this folder | 20 s |
+| git cannot run | 10 s |
+
+A timer re-checks each folder in place, the panel also re-checks whenever it becomes visible (or the window regains focus) if the last answer was not a clone, and the side-panel tab is promoted on the bar as soon as a folder turns out to be a clone. Nothing needs a restart. Only 32 folders are remembered; the coldest one is dropped.
+
 ## Surfaces
 
 | Surface | What it does |
