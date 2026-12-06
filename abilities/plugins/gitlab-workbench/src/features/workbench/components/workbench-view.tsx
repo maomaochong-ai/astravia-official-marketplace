@@ -254,6 +254,31 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps]);
 
     /**
+     * 选中的地址读不到就换一个已配置的实例。
+     *
+     * 克隆里的 remote 常是内网 IP:端口，而登录的是域名——点进去只看到 404。这里实际解析一次
+     * 项目 id，失败就按已配置实例依次尝试，能读到的那台才是应该用的地址。
+     */
+    useEffect(() => {
+        if (!project) return;
+        let live = true;
+        const candidates = [project.host, ...state.settings.instances.map((entry) => entry.trim().toLowerCase()).filter(Boolean)];
+        void (async () => {
+            for (const host of new Set(candidates)) {
+                const resolved = await deps.client.projectRef(host, project.path).catch(() => null);
+                if (!live) return;
+                if (resolved && /^\d+$/.test(resolved)) {
+                    if (host !== project.host) setProject({ host, path: project.path });
+                    return;
+                }
+            }
+        })();
+        return () => {
+            live = false;
+        };
+    }, [project, state.settings.instances, deps.client]);
+
+    /**
      * Pick a project without the user having to.
      *
      * The workbench used to start empty unless a folder had been opened before, which reads as

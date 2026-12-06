@@ -182,16 +182,22 @@ export class ProjectProbeCache {
      * 后续请求都走已配置实例（也才有凭据可用）。
      */
     private async settle(target: RemoteTarget, matched: boolean, hosts: readonly string[]): Promise<ProjectProbeResult> {
-        if (matched) return { kind: "project", target, matched: true };
+        // 先看 remote 自己的地址：host 匹配但账号没登录过这台服务器时，请求会以匿名身份发出去，
+        // 私有项目一律 404——所以「host 相等」不足以说明这条地址可用，要真解析出项目 id。
+        if (await this.resolves(target.host, target.path)) return { kind: "project", target, matched };
         const configured = hosts
             .map((host) => host.trim().toLowerCase())
             .filter(Boolean)
             .filter((host) => host !== target.host);
         for (const host of configured) {
-            const resolved = await this.glab.projectRef(host, target.path).catch(() => null);
-            // projectRef 失败时会退回编码路径，那不是「找到」；只有纯数字 id 才算命中。
-            if (resolved && /^\d+$/.test(resolved)) return { kind: "project", target: { host, path: target.path }, matched: true };
+            if (await this.resolves(host, target.path)) return { kind: "project", target: { host, path: target.path }, matched: true };
         }
         return { kind: "project", target, matched: false };
+    }
+
+    /** 这台服务器上能不能真的读到这个项目（`projectRef` 退回编码路径不算命中）。 */
+    private async resolves(host: string, path: string): Promise<boolean> {
+        const resolved = await this.glab.projectRef(host, path).catch(() => null);
+        return typeof resolved === "string" && /^\d+$/.test(resolved);
     }
 }

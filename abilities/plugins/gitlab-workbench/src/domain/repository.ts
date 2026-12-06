@@ -12,7 +12,7 @@ export interface TreeEntry {
 export async function listTree(client: GlabClient, host: string, path: string, options: { path?: string; ref?: string; perPage?: number } = {}): Promise<TreeEntry[]> {
     const entries = await client.api<Array<Record<string, unknown>>>(
         `projects/${await client.projectRef(host, path)}/repository/tree`,
-        { host, fields: { path: options.path || "", ref: options.ref || "", per_page: options.perPage ?? 100 } },
+        { host, fields: { path: options.path || undefined, ref: options.ref || undefined, per_page: options.perPage ?? 100 } },
     );
     if (!Array.isArray(entries)) return [];
     return entries
@@ -35,7 +35,8 @@ export async function listBranches(client: GlabClient, host: string, path: strin
     const body = await client
         .api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/repository/branches`, {
             host,
-            fields: { search: search?.trim() || undefined, per_page: 100, order_by: "updated", sort: "desc" },
+            // 不要传 `order_by=updated`：实测本实例对它返回 500，整条请求被 catch 吞掉后会变成「没有分支」。
+            fields: { search: search?.trim() || undefined, per_page: 100 },
         })
         .catch(() => []);
     return (Array.isArray(body) ? body : [])

@@ -76,13 +76,23 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
         setLoading(true);
         setError(null);
         try {
-            const [project, open, assigned, issues, branch] = await Promise.all([
+            // 分开等：一条读失败（老版本实例少某个端点）不该把整张卡的六个数一起清空。
+            const [facts, openResult, assignedResult, issueCounts, branchResult] = await Promise.allSettled([
                 fetchProject(deps.client, host, path),
                 listMergeRequests(deps.client, host, path, { state: "opened", perPage: 10 }),
                 listMergeRequests(deps.client, host, path, { scope: "assigned_to_me", state: "opened", perPage: 1 }),
                 fetchIssueCounts(deps.client, host, path),
                 fetchBranchStatus(deps.client, cwd),
             ]);
+            if (facts.status === "rejected") {
+                throw facts.reason instanceof Error ? facts.reason : new Error(String(facts.reason));
+            }
+            const project = facts.value;
+            const open = openResult.status === "fulfilled" ? openResult.value : null;
+            const assigned = assignedResult.status === "fulfilled" ? assignedResult.value : null;
+            const issues = issueCounts.status === "fulfilled" ? issueCounts.value : null;
+            const branch = branchResult.status === "fulfilled" ? branchResult.value : null;
+            const partialFailure = [openResult, assignedResult, issueCounts].find((entry) => entry.status === "rejected");
             // 目前所在分支：它的合并请求与最新流水线，比默认分支更能说明「现在在干什么」。
             const ref = branch?.name ?? project.default_branch ?? "main";
             const [branchMrs, pipelines] = await Promise.all([
@@ -93,14 +103,22 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
             const detail = latest ? await fetchPipeline(deps.client, host, path, latest.id).catch(() => null) : null;
             setOverview({
                 project,
-                openMergeRequests: open.total ?? open.items.length,
-                assignedToMe: assigned.total ?? assigned.items.length,
-                openIssues: issues.opened,
+                openMergeRequests: open ? (open.total ?? open.items.length) : null,
+                assignedToMe: assigned ? (assigned.total ?? assigned.items.length) : null,
+                openIssues: issues ? issues.opened : null,
                 branch,
                 branchMr: branchMrs?.items[0] ?? null,
                 pipeline: latest ? { id: latest.id, status: latest.status, ref: latest.ref ?? ref, web_url: latest.web_url } : (detail?.pipeline ?? null),
-                items: open.items,
+                items: open?.items ?? [],
             });
+            // 只有部分读失败时说清楚是哪一类，而不是让六个数字一起变成“→”。
+            setError(
+                partialFailure && partialFailure.status === "rejected"
+                    ? partialFailure.reason instanceof Error
+                        ? partialFailure.reason
+                        : new Error(String(partialFailure.reason))
+                    : null,
+            );
         } catch (reason) {
             setError(reason);
         } finally {

@@ -826,7 +826,8 @@ export class GlabClient {
     }
 
     private async invoke(path: string, options: ApiOptions): Promise<string> {
-        return this.exec(this.argsFor(path, options), options.method ?? "GET", options.timeoutMs);
+        const method = options.method ?? "GET";
+        return this.exec(this.argsFor(path, options), `${method} ${path}`, options.timeoutMs);
     }
 
     /**
@@ -841,7 +842,8 @@ export class GlabClient {
         const method = options.method ?? "GET";
         args.push("--method", method);
         for (const [key, value] of Object.entries(options.fields ?? {})) {
-            if (value === undefined) continue;
+            // 空的 `-f key=` 不是「不加过滤」，这个实例会直接 404（实测 `ref=` 打不开 /tree）。
+            if (value === undefined || value === "") continue;
             // GET / DELETE 的字段是查询串；其余方法进请求体。两者都用 `-f`：`-F` 会把
             // 形如 `true` / `1` 的字面量转成 JSON 类型，而 GitLab 的多数参数要的是字符串。
             args.push("-f", `${key}=${String(value)}`);

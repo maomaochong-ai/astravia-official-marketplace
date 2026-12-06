@@ -235,3 +235,16 @@ describe("project ids", () => {
         await expect(client.projectRef("gitlab.com", "group/missing")).resolves.toBe("group%2Fmissing");
     });
 });
+
+describe("query fields", () => {
+    it("never sends an empty field, which this instance answers with 404", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = { todos: [], mergeRequests: [] };
+        const client = new GlabClient(fake.run);
+        await client.api("projects/1/repository/tree", { fields: { path: undefined, ref: "", per_page: 100 } }).catch(() => null);
+        const args = fake.calls.at(-1)!.args.join(" ");
+        expect(args).not.toContain("ref=");
+        expect(args).not.toContain("path=");
+        expect(args).toContain("per_page=100");
+    });
+});
