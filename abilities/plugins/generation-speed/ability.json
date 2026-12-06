@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "generation-speed",
-  "version": "0.3.20",
+  "version": "0.3.21",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
