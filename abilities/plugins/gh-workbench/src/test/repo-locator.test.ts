@@ -8,7 +8,7 @@ import {
     repoFromGitFiles,
     resolvePathRef,
 } from "../domain/repo-locator";
-import { RepoProbeCache } from "../features/current-repo/services/repo-probe-cache";
+import { FRESH_MS, RepoProbeCache } from "../features/current-repo/services/repo-probe-cache";
 import { createFakeGithub } from "./fake-github";
 
 /** In-memory `ctx.fs`: path → file content. Directories are implicit (a prefix of some file). */
@@ -151,5 +151,78 @@ describe("RepoProbeCache", () => {
         probes.subscribe(() => seen.push(String(probes.peek("/code/app")?.kind)));
         probes.retry("/code/app");
         await vi.waitFor(() => expect(seen).toContain("git-unavailable"));
+    });
+
+    it("expires a \"not a clone\" answer and picks the clone up on its own", async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = createFakeGithub();
+            fake.directories.add("/code/app");
+            const probes = new RepoProbeCache(new GhClient(fake.run));
+            probes.probe("/code/app");
+            await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "none" }));
+
+            // The user clones into that folder while the conversation stays open.
+            fake.clones["/code/app"] = "acme/app";
+            await vi.advanceTimersByTimeAsync(FRESH_MS.none + 1);
+
+            await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "repo", repo: "acme/app" }));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("expires a \"git cannot run\" verdict once git works again", async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = createFakeGithub();
+            fake.clones["/code/app"] = "acme/app";
+            let gitWorks = false;
+            const gh = new GhClient(async (file, args, options) => {
+                if (!gitWorks) throw Object.assign(new Error("Command failed to start: git (ENOENT)"), { code: "ENOENT" });
+                return fake.run(file, args, options);
+            });
+            const probes = new RepoProbeCache(gh);
+            probes.probe("/code/app");
+            await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "git-unavailable" }));
+
+            // Command line tools finished installing.
+            gitWorks = true;
+            await vi.advanceTimersByTimeAsync(FRESH_MS["git-unavailable"] + 1);
+
+            await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "repo", repo: "acme/app" }));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("recheck re-asks right away when the answer was not a clone", async () => {
+        const fake = createFakeGithub();
+        fake.directories.add("/code/app");
+        const probes = new RepoProbeCache(new GhClient(fake.run));
+        probes.probe("/code/app");
+        await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "none" }));
+
+        fake.clones["/code/app"] = "acme/app";
+        // No waiting for the TTL: coming back to the panel is an explicit "check again".
+        probes.recheck("/code/app");
+        await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "repo", repo: "acme/app" }));
+    });
+
+    it("stops re-checking once it is disposed", async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = createFakeGithub();
+            fake.directories.add("/code/app");
+            const probes = new RepoProbeCache(new GhClient(fake.run));
+            probes.probe("/code/app");
+            await vi.waitFor(() => expect(probes.peek("/code/app")).toEqual({ kind: "none" }));
+            probes.dispose();
+            fake.clones["/code/app"] = "acme/app";
+            await vi.advanceTimersByTimeAsync(FRESH_MS.none * 4);
+            expect(probes.peek("/code/app")).toBeUndefined();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

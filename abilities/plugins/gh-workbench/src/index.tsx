@@ -149,6 +149,7 @@ export default definePlugin({
 
         return () => {
             store.stopPolling();
+            probes.dispose();
             for (const disposable of disposables) disposable.dispose();
         };
     },

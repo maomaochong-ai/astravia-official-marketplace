@@ -1,6 +1,6 @@
 import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useCallback, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import type { WorkItem } from "../../../domain/github-types";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { FailureMessage } from "../../../shared/components/failure-message";
@@ -28,6 +28,20 @@ export function CurrentRepoPanel({ deps }: { deps: WorkbenchDeps }): ReactElemen
     const { overview, branch, loading, error, reload } = useRepoOverview(deps.store.gh, deps.repoCache, repo, cwd, { active, pollMs: POLL_MS });
     const [refreshKey, setRefreshKey] = useState(0);
     const open = useCallback((item: WorkItem) => deps.store.openPreview({ item, inClone: true }), [deps.store]);
+
+    // Every time the panel comes into view, re-check a stale verdict: the user may have cloned the
+    // repository, added an `origin`, or installed git while the conversation stayed open.
+    useEffect(() => {
+        if (active && cwd) deps.probes.recheck(cwd);
+    }, [active, cwd, deps.probes]);
+
+    // Coming back to the window is the moment a fix outside Astravia has just happened.
+    useEffect(() => {
+        if (!cwd) return;
+        const onFocus = () => deps.probes.recheck(cwd);
+        window.addEventListener("focus", onFocus);
+        return () => window.removeEventListener("focus", onFocus);
+    }, [cwd, deps.probes]);
 
     // Still probing: skeletons, not a verdict.
     if (probe === undefined && cwd) {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import en from "../../locales/en.json";
@@ -111,8 +111,7 @@ describe("side panel", () => {
 
 describe("when the folder cannot be read as a clone", () => {
     /** Renders the panel with a probe cache that answers however the test wants. */
-    function renderWith(probes: RepoProbeCache) {
-        const fake = createFakeGithub();
+    function renderWith(probes: RepoProbeCache, fake = createFakeGithub()) {
         const gh = new GhClient(fake.run);
         const store = new WorkbenchStore(gh, new FakeStorage());
         const deps: WorkbenchDeps = {
@@ -127,7 +126,7 @@ describe("when the folder cannot be read as a clone", () => {
             insertPrompt: vi.fn(),
         };
         render(<CurrentRepoPanel deps={deps} />);
-        return { deps, user: userEvent.setup() };
+        return { deps, fake, user: userEvent.setup() };
     }
 
     it("blames git, not the folder, and offers a retry", async () => {
@@ -147,9 +146,27 @@ describe("when the folder cannot be read as a clone", () => {
     it("still says the folder is not a clone when git works", async () => {
         const fake = createFakeGithub();
         fake.directories.add("/code/app");
-        renderWith(new RepoProbeCache(new GhClient(fake.run)));
+        renderWith(new RepoProbeCache(new GhClient(fake.run)), fake);
         expect(await screen.findByText(en["repo.notRepo.title"])).toBeTruthy();
         expect(screen.queryByText(en["repo.noGit.title"])).toBeNull();
+    });
+
+    it("picks up a clone made while the conversation stayed open", async () => {
+        // 0.0.5 之前：同一个 cwd 的结论在插件生命周期内不刷新，用户修好了目录也只能重启。
+        const fake = createFakeGithub();
+        fake.directories.add("/code/app");
+        const probes = new RepoProbeCache(new GhClient(fake.run));
+        renderWith(probes, fake);
+        expect(await screen.findByText(en["repo.notRepo.title"])).toBeTruthy();
+
+        // 用户在外部把仓库克隆到这个目录，然后回到 Astravia 窗口。
+        fake.clones["/code/app"] = "acme/app";
+        act(() => {
+            window.dispatchEvent(new Event("focus"));
+        });
+
+        expect(await screen.findByText("acme/app")).toBeTruthy();
+        expect(screen.queryByText(en["repo.notRepo.title"])).toBeNull();
     });
 });
 
