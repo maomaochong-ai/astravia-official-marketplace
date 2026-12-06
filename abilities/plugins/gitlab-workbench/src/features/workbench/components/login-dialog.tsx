@@ -33,6 +33,7 @@ export function LoginDialog({
     const [target, setTarget] = useState(initial);
     const [custom, setCustom] = useState("");
     const [useCustom, setUseCustom] = useState(false);
+    const [method, setMethod] = useState<"token" | "web" | "device">("token");
     const [token, setToken] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -44,14 +45,15 @@ export function LoginDialog({
 
     const effective = useCustom ? normalizeHost(custom) ?? "" : target;
     const tokenUrl = `https://${effective || DEFAULT_HOST}/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api`;
-    const canSubmit = Boolean(effective) && token.trim().length > 0 && !busy;
+    // 浏览器方式不需要粘贴令牌；设备码方式由用户在自己的终端里完成，弹窗不代跑。
+    const canSubmit = Boolean(effective) && !busy && (method === "web" || token.trim().length > 0);
 
     const submit = async () => {
         if (!canSubmit) return;
         setBusy(true);
         setError(null);
         try {
-            const result = await deps.client.loginWithToken(effective, token);
+            const result = method === "web" ? await deps.client.loginWithWeb(effective) : await deps.client.loginWithToken(effective, token);
             if (!result.ok) {
                 setError(result.message);
                 return;
@@ -125,21 +127,77 @@ export function LoginDialog({
                 ) : null}
             </label>
 
+            <div role="radiogroup" aria-label={t("login.method")} className="mt-3 flex flex-col gap-1">
+                <span className="text-[12px] font-medium text-foreground">{t("login.method")}</span>
+                <div className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
+                    {(["token", "web", "device"] as const).map((value) => (
+                        <button
+                            key={value}
+                            type="button"
+                            role="radio"
+                            aria-checked={method === value}
+                            onClick={() => {
+                                setMethod(value);
+                                setError(null);
+                            }}
+                            className={`h-7 flex-1 rounded-md px-2 text-[12px] transition-colors ${
+                                method === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            {t(`login.method.${value}`)}
+                        </button>
+                    ))}
+                </div>
+                <span className="text-[11px] leading-relaxed text-muted-foreground">{t(`login.methodHint.${method}`)}</span>
+            </div>
+
             <ol className="m-0 mt-3 flex list-decimal flex-col gap-2 pl-4 text-[12px] leading-relaxed text-foreground">
-                <li>
-                    {t("login.step1", { host: effective || DEFAULT_HOST })}
-                    <button
-                        type="button"
-                        onClick={() => deps.openExternal(tokenUrl)}
-                        className="ml-1 rounded px-1.5 py-0.5 text-[12px] font-medium text-primary hover:underline"
-                    >
-                        {t("login.openPage")}
-                    </button>
-                </li>
-                <li>{t("login.step2")}</li>
-                <li>{t("login.step3")}</li>
+                {method === "token" ? (
+                    <>
+                        <li>
+                            {t("login.step1", { host: effective || DEFAULT_HOST })}
+                            <button
+                                type="button"
+                                onClick={() => deps.openExternal(tokenUrl)}
+                                className="ml-1 rounded px-1.5 py-0.5 text-[12px] font-medium text-primary hover:underline"
+                            >
+                                {t("login.openPage")}
+                            </button>
+                        </li>
+                        <li>{t("login.step2")}</li>
+                        <li>{t("login.step3")}</li>
+                    </>
+                ) : method === "web" ? (
+                    <>
+                        <li>{t("login.webStep1", { host: effective || DEFAULT_HOST })}</li>
+                        <li>{t("login.webStep2")}</li>
+                        <li>{t("login.webStep3")}</li>
+                    </>
+                ) : (
+                    <>
+                        <li>{t("login.deviceStep1")}</li>
+                        <li>{t("login.deviceStep2", { command: deps.client.loginDeviceCommand(effective || DEFAULT_HOST) })}</li>
+                        <li>{t("login.deviceStep3")}</li>
+                    </>
+                )}
             </ol>
 
+            {method === "device" ? (
+                <div className="mt-2 flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded-lg bg-background/70 px-2 py-1 font-mono text-[11px] text-foreground">
+                        {deps.client.loginDeviceCommand(effective || DEFAULT_HOST)}
+                    </code>
+                    <button
+                        type="button"
+                        onClick={() => deps.insertPrompt(`请在这台机器上执行：${deps.client.loginDeviceCommand(effective || DEFAULT_HOST)}，并把设备码与授权链接贴给我。`)}
+                        className="shrink-0 rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent"
+                    >
+                        {t("login.letAiRun")}
+                    </button>
+                </div>
+            ) : null}
+
+            {method === "token" ? (
             <label className="mt-3 flex flex-col gap-1">
                 <span className="text-[12px] font-medium text-foreground">{t("login.tokenLabel")}</span>
                 <input
@@ -157,6 +215,7 @@ export function LoginDialog({
                 />
                 <span className="text-[11px] text-muted-foreground">{t("login.tokenHint")}</span>
             </label>
+            ) : null}
 
             {error ? <p className="m-0 mt-2 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">{error}</p> : null}
         </PluginDialog>

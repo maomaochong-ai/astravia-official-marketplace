@@ -572,6 +572,33 @@ export class GlabClient {
         return { ok: true, message: `${access.projects} project(s)` };
     }
 
+    /**
+     * 用浏览器完成登录（`glab auth login --web`）。
+     *
+     * glab 会在本机起一个回调端口并打开浏览器；回调一回来就退出。插件这里等它退出，
+     * 再用真实请求验证。宿主的命令有超时上限，所以给足 120 秒并在超时时明确告知改用令牌。
+     */
+    async loginWithWeb(host: string): Promise<{ ok: boolean; message: string }> {
+        const normalized = normalizeHost(host) ?? DEFAULT_HOST;
+        try {
+            await this.exec(["auth", "login", "--hostname", normalized, "--web"], "LOGIN-WEB", 120_000);
+        } catch (error) {
+            const detail = error instanceof GlabError ? error.stderr.trim() || error.message : String(error);
+            return { ok: false, message: detail };
+        }
+        const access = await this.verifyAccess(normalized);
+        if (access.error) return { ok: false, message: access.error.stderr.trim() || access.error.message };
+        return { ok: true, message: `${access.projects} project(s)` };
+    }
+
+    /**
+     * 设备码登录需要在终端里看实时输出（码是运行中间打印的），插件拿到的是一次性缓冲输出，
+     * 所以只给出「要执行的命令」，不代跑。
+     */
+    loginDeviceCommand(host: string): string {
+        return `glab auth login --hostname ${normalizeHost(host) ?? DEFAULT_HOST} --device`;
+    }
+
     /** `glab repo clone <path> <target> --hostname <host>`。宿主把单条命令限制在约两分钟。 */
     async cloneRepo(projectPath: string, target: string, host?: string): Promise<void> {
         const args = ["repo", "clone", projectPath, target, "--hostname", normalizeHost(host ?? this.defaultHost) ?? DEFAULT_HOST];

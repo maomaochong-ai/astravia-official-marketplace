@@ -24,10 +24,16 @@ afterEach(() => {
 function setup(login: (host: string, token: string) => Promise<{ ok: boolean; message: string }>) {
     const addInstance = vi.fn(async () => {});
     const deps = {
-        client: { loginWithToken: login, forgetExecutable: vi.fn() },
+        client: {
+            loginWithToken: login,
+            loginWithWeb: vi.fn(async () => ({ ok: true, message: "1 project(s)" })),
+            loginDeviceCommand: (host: string) => `glab auth login --hostname ${host} --device`,
+            forgetExecutable: vi.fn(),
+        },
         store: { refresh: vi.fn(async () => {}), addInstance },
         notify: vi.fn(),
         openExternal: vi.fn(),
+        insertPrompt: vi.fn(),
     } as unknown as WorkbenchDeps;
     const onClose = vi.fn();
     const onSuccess = vi.fn();
@@ -76,5 +82,35 @@ describe("login dialog", () => {
     it("keeps the button disabled until something is pasted", () => {
         setup(async () => ({ ok: true, message: "" }));
         expect(screen.getByRole("button", { name: en["login.submit"] }).hasAttribute("disabled")).toBe(true);
+    });
+});
+
+describe("login methods", () => {
+    it("offers Token, Web and Device like glab itself", () => {
+        setup(async () => ({ ok: true, message: "" }));
+        for (const name of [en["login.method.token"], en["login.method.web"], en["login.method.device"]]) {
+            expect(screen.getByRole("radio", { name })).toBeTruthy();
+        }
+    });
+
+    it("runs the browser flow without asking for a token", async () => {
+        const { deps, onSuccess } = setup(async () => ({ ok: true, message: "" }));
+        await userEvent.click(screen.getByRole("radio", { name: en["login.method.web"] }));
+        // 没有粘贴任何令牌，按钮也该可用
+        const submit = screen.getByRole("button", { name: en["login.submit"] });
+        expect(submit.hasAttribute("disabled")).toBe(false);
+        await userEvent.click(submit);
+        expect(deps.client.loginWithWeb).toHaveBeenCalledWith("gitlab.example.com");
+        expect(onSuccess).toHaveBeenCalled();
+    });
+
+    it("hands the device-code command over instead of pretending to run it", async () => {
+        const { deps } = setup(async () => ({ ok: true, message: "" }));
+        await userEvent.click(screen.getByRole("radio", { name: en["login.method.device"] }));
+        expect(screen.getAllByText(/--device/).length).toBeGreaterThan(0);
+        await userEvent.click(screen.getByRole("button", { name: en["login.letAiRun"] }));
+        expect(deps.insertPrompt).toHaveBeenCalledWith(expect.stringContaining("--device"));
+        // 设备码方式不会自己执行登录
+        expect(deps.client.loginWithWeb).not.toHaveBeenCalled();
     });
 });
