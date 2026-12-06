@@ -36,6 +36,8 @@
   "common.sending": "发送中…",
   "connect.askAiInstall": "让 AI 帮我装",
   "connect.askAiLogin": "让 AI 帮我登录",
+  "connect.blocked.body": "glab 已经装好，但 Astravia 不允许本插件执行它——插件的命令列表里 `glab` 没有打开。请到 设置 → 能力 → 插件 → GitLab 工作台 → 命令 里打开 glab，然后点重试。",
+  "connect.blocked.title": "插件的 glab 命令被关掉了",
   "connect.command-disabled.body": "在插件设置里允许运行 glab，否则完全无法读取 GitLab。",
   "connect.command-disabled.title": "运行 glab 已被关闭",
   "connect.copyCommand": "复制命令",
