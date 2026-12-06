@@ -27,7 +27,7 @@ export type ConnectionState =
     | { kind: "not-installed"; message?: string }
     | { kind: "not-authenticated"; hosts: string[] }
     | { kind: "token-invalid"; hosts: string[]; message?: string }
-    | { kind: "command-disabled" }
+    | { kind: "command-disabled"; message?: string }
     | { kind: "error"; message: string; code?: GlabErrorCode };
 
 export interface InboxSnapshot {
@@ -177,7 +177,7 @@ export class WorkbenchStore {
                     connection: missingCli
                         ? { kind: "not-installed", message: this.gh.describeLastFailure() ?? undefined }
                         : disabled
-                            ? { kind: "command-disabled" }
+                            ? { kind: "command-disabled", message: this.gh.describeLastFailure() ?? undefined }
                             : invalidToken
                                 ? { kind: "token-invalid", hosts: [invalidToken], message: invalidMessage }
                                 : unauthenticated.length

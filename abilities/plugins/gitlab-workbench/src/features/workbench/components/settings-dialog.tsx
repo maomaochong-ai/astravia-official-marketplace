@@ -38,6 +38,7 @@ export function SettingsDialog({
     const [saving, setSaving] = useState(false);
     const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
     const [loginHost, setLoginHost] = useState<string | null>(null);
+    const [diagnosis, setDiagnosis] = useState<string | null>(null);
 
     const hosts = configuredHosts({ ...settings, instances: parsePathList(instances) });
     const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
@@ -109,6 +110,9 @@ export function SettingsDialog({
             }
         >
             <div className="flex flex-col gap-4">
+                {diagnosis ? (
+                    <p className="m-0 rounded-lg bg-muted/40 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-muted-foreground">{diagnosis}</p>
+                ) : null}
                 <label className="flex flex-col gap-1">
                     <span className="text-[12px] font-medium text-foreground">{t("settings.instances")}</span>
                     <span className="text-[11px] text-muted-foreground">{t("settings.instancesHint")}</span>

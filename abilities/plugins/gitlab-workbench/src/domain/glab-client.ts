@@ -191,9 +191,33 @@ export class GlabClient {
     /** 上一次定位失败的原因（未声明 / 命令被关 / 到处都没有）。 */
     private lastFailure: string | null = null;
 
+    /**
+     * 宿主的门禁状态。
+     *
+     * `command-disabled` = 插件设置里把 `glab` 关了；`undeclared` = 清单没声明。两者都会让
+     * **所有**候选（名字、where、env-PATH）同时失败，症状和「没装」一模一样，必须单独说出来。
+     */
+    private blocked: "command-disabled" | "undeclared" | null = null;
+
     /** 上一次探测失败的原因，用于把「未找到」讲清楚。 */
     describeLastFailure(): string | null {
         return this.lastFailure;
+    }
+
+    /** 宿主是否拦住了 `glab`（被关 / 未声明）。 */
+    describeBlocked(): "command-disabled" | "undeclared" | null {
+        return this.blocked;
+    }
+
+    /** 一次可用于排错的原始探测：`glab --version` 的输出或错误原文。 */
+    async diagnose(): Promise<{ ok: boolean; detail: string }> {
+        try {
+            const result = await this.run("glab", ["--version"], { timeoutMs: 8_000 });
+            if (result.exitCode === 0) return { ok: true, detail: result.stdout.trim().split(/\r?\n/)[0] ?? "glab" };
+            return { ok: false, detail: result.stderr.trim() || `glab exited with ${String(result.exitCode)}` };
+        } catch (error) {
+            return { ok: false, detail: error instanceof Error ? error.message : String(error) };
+        }
     }
 
     setPreferredPath(path: string | null): void {
@@ -232,6 +256,7 @@ export class GlabClient {
         if (this.resolved) return this.mode ? describeMode(this.mode) : null;
         this.resolved = true;
         this.lastFailure = null;
+        this.blocked = null;
         const cached = RESOLVE_CACHE.get(this.run as unknown as object);
         if (cached !== undefined) {
             this.mode = cached ? (JSON.parse(cached) as ExecMode) : null;
@@ -340,6 +365,8 @@ export class GlabClient {
             return false;
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
+            if (/command disabled by user/i.test(message)) this.blocked = "command-disabled";
+            else if (/command not declared/i.test(message)) this.blocked = "undeclared";
             this.lastFailure = this.lastFailure ?? message;
             return false;
         }

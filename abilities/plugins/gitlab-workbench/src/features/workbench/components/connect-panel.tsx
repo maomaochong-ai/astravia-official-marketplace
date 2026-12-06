@@ -33,6 +33,7 @@ export function ConnectPanel({
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
     const [found, setFound] = useState<{ file: string; version: string } | null>(null);
+    const [diagnosis, setDiagnosis] = useState<string | null>(null);
 
     // 定位结果直接展示：找到了就写出版本与路径，没找到也不让人猜。
     useEffect(() => {
@@ -41,6 +42,14 @@ export function ConnectPanel({
             .describeExecutable()
             .then((result) => {
                 if (live) setFound(result);
+            })
+            .catch(() => undefined);
+        // 没找到时把 `glab --version` 的原始输出贴出来：宿主的门禁错误（"Command disabled by user"）
+        // 与真的没装（ENOENT）长得很像，只有原文能区分。
+        void deps.client
+            .diagnose()
+            .then((result) => {
+                if (live && !result.ok) setDiagnosis(result.detail);
             })
             .catch(() => undefined);
         return () => {
@@ -70,10 +79,13 @@ export function ConnectPanel({
     const secondary = "rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent";
     const quiet = "rounded-md px-2.5 py-1 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50";
 
+    // 宿主的门禁错误与「真的没装」长得一样，只有原文能区分：据此换标题与说明。
+    const blocked = need === "not-installed" && diagnosis !== null && /disabled by user|not declared/i.test(diagnosis);
+
     return (
         <EmptyState
             tone={need === "error" ? "warning" : "neutral"}
-            title={t(`connect.${need}.title`)}
+            title={blocked ? t("connect.blocked.title") : t(`connect.${need}.title`)}
             actions={[
                 need === "not-installed" ? (
                     <button key="ai" type="button" onClick={() => handToAi(installAndLoginPrompt(target, platform))} className={primary}>
@@ -92,11 +104,19 @@ export function ConnectPanel({
                 <button key="retry" type="button" onClick={onRetry} className={quiet}>
                     {need === "not-installed" ? t("connect.retryInstalled") : t("connect.retry")}
                 </button>,
+                deps.store.requestSettings ? (
+                    <button key="settings" type="button" onClick={() => deps.store.requestSettings()} className={quiet}>
+                        {t("connect.openSettings")}
+                    </button>
+                ) : null,
             ]}
         >
-            {t(`connect.${need}.body`, { host: target.host, command: INSTALL_COMMANDS[platform], message: message ?? "" })}
+            {blocked ? t("connect.blocked.body") : t(`connect.${need}.body`, { host: target.host, command: INSTALL_COMMANDS[platform], message: message ?? "" })}
             {found && need === "not-installed" ? (
                 <span className="mt-1 block max-w-sm text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">{t("connect.foundButBlocked")}</span>
+            ) : null}
+            {!found && diagnosis ? (
+                <span className="mt-1 block max-w-sm font-mono text-[10px] leading-relaxed break-all text-muted-foreground/80">{diagnosis}</span>
             ) : null}
             <span className="mt-1 block font-mono text-[10px] break-all text-muted-foreground/70">
                 {found ? `glab ${found.version || "?"} · ${found.file}` : `plugin ${deps.version}`}

@@ -36,6 +36,8 @@
   "common.sending": "Sending…",
   "connect.askAiInstall": "Let the AI install it",
   "connect.askAiLogin": "Let the AI sign in",
+  "connect.blocked.body": "glab is installed, but Astravia is blocking the plugin from running it — the plugin's command list does not have `glab` enabled. Open Settings → Abilities → Plugins → GitLab Workbench → Commands and enable glab, then press Retry.",
+  "connect.blocked.title": "The plugin's glab command is switched off",
   "connect.command-disabled.body": "Allow this plugin to run glab in its settings, otherwise GitLab cannot be read at all.",
   "connect.command-disabled.title": "Running glab is turned off",
   "connect.copyCommand": "Copy the command",

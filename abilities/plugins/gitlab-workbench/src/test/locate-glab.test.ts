@@ -177,3 +177,26 @@ describe("logging in from the plugin", () => {
         expect(result.message).toMatch(/401|Unauthorized|token/i);
     });
 });
+
+describe("host gating", () => {
+    it("reports a switched-off command instead of 'not installed'", async () => {
+        const run = vi.fn(async () => {
+            throw new Error("Command disabled by user: glab");
+        });
+        const client = new GlabClient(run as never);
+        expect(await client.locate()).toBeNull();
+        expect(client.describeBlocked()).toBe("command-disabled");
+        const diagnosis = await client.diagnose();
+        expect(diagnosis.ok).toBe(false);
+        expect(diagnosis.detail).toMatch(/disabled by user/i);
+    });
+
+    it("reports an undeclared command the same way", async () => {
+        const runner = async () => {
+            throw new Error("Command not declared: glab");
+        };
+        const client = new GlabClient(runner as never);
+        await client.locate();
+        expect(client.describeBlocked()).toBe("undeclared");
+    });
+});

@@ -203,7 +203,11 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                                   : "error"
                     }
                     host={state.settings.instances[0]}
-                    message={kind === "error" || kind === "token-invalid" || kind === "not-installed" ? state.connection.message : undefined}
+                    message={
+                        kind === "error" || kind === "token-invalid" || kind === "not-installed" || kind === "command-disabled"
+                            ? state.connection.message
+                            : undefined
+                    }
                     deps={deps}
                     onLogin={() => setLoginHost(state.settings.instances[0] ?? "")}
                     onRetry={() => {

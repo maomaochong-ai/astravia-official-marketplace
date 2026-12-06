@@ -39,7 +39,7 @@ const deps = {
     openProject: vi.fn(),
     store: { requestSettings: vi.fn() },
     version: "0.1.2",
-    client: { describeExecutable: async () => null },
+    client: { describeExecutable: async () => null, diagnose: async () => ({ ok: false, detail: "ENOENT: glab" }) },
 } as unknown as WorkbenchDeps;
 
 const todo = (id: number, iid: number, title: string) => ({
