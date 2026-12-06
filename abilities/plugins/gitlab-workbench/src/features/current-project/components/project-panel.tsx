@@ -7,6 +7,9 @@ import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, l
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
+import { SectionHeading } from "../../../shared/components/section-heading";
+import { ProjectStatsCard } from "./project-stats-card";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
@@ -198,15 +201,9 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
         );
     }
 
-    const stats = [
-        { key: "open", label: t("project.stat.openMrs"), value: overview?.openMergeRequests },
-        { key: "mine", label: t("project.stat.mine"), value: overview?.assignedToMe },
-        { key: "issues", label: t("project.stat.openIssues"), value: overview?.openIssues },
-    ];
-
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <header className="flex items-center gap-1.5 border-b border-border/25 px-3 pt-2.5 pb-2">
+            <header className="flex items-center gap-1 px-3 pt-3 pb-2">
                 <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={target.path}>
                     {target.path}
@@ -218,7 +215,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     disabled={loading}
                     aria-label={t("view.refresh")}
                     title={t("view.refresh")}
-                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
                 >
                     <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-3.5 ${loading ? "animate-spin" : ""}`} />
                 </button>
@@ -227,32 +224,27 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     onClick={() => deps.openProject(target)}
                     aria-label={t("project.openInWorkbench")}
                     title={t("project.openInWorkbench")}
-                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                     <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-3.5" />
                 </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-2.5 py-2">
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
                 {error ? (
                     <p className="m-0 mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
                         {t("project.loadFailed", { message: error instanceof Error ? error.message : String(error) })}
                     </p>
                 ) : null}
 
-                <section aria-label={t("project.stats")} className="flex flex-col gap-2.5 rounded-2xl bg-muted/50 p-3">
-                    {overview?.project?.description ? (
-                        <p className="m-0 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{overview.project.description}</p>
-                    ) : null}
-                    <div className="grid grid-cols-3 gap-1.5">
-                        {stats.map((stat) => (
-                            <div key={stat.key} className="flex flex-col items-start gap-0.5 rounded-xl bg-background/70 px-2.5 py-2">
-                                <span className="text-[10px] text-muted-foreground">{stat.label}</span>
-                                <span className="text-[15px] leading-tight font-semibold tabular-nums">{stat.value ?? (loading ? "…" : "—")}</span>
-                            </div>
-                        ))}
-                    </div>
-                </section>
+                <ProjectStatsCard
+                    project={overview?.project ?? null}
+                    openMergeRequests={overview?.openMergeRequests ?? null}
+                    assignedToMe={overview?.assignedToMe ?? null}
+                    openIssues={overview?.openIssues ?? null}
+                    onOpen={deps.openExternal}
+                    locale={locale}
+                />
 
                 {overview?.branch ? (
                     <div className="mt-2">
@@ -267,39 +259,24 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </div>
                 ) : null}
 
-                <div className="mt-2 flex items-center gap-1.5 px-1 pt-1 pb-1.5">
-                    <h4 className="m-0 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("project.openMergeRequests")}</h4>
-                    <span className="flex-1" />
-                    {overview?.pipeline ? <StatusPill tone={pipelineTone(overview.pipeline.status)} label={t(`pipeline.status.${overview.pipeline.status}`)} /> : null}
-                </div>
+                <SectionHeading
+                    title={t("project.openMergeRequests")}
+                    count={overview?.openMergeRequests ?? undefined}
+                    action={overview?.pipeline ? <StatusPill tone={pipelineTone(overview.pipeline.status)} label={t(`pipeline.status.${overview.pipeline.status}`)} /> : undefined}
+                />
                 {overview?.items.length ? (
-                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                    <div className="flex flex-col gap-0.5">
                         {overview.items.map((mr) => (
-                            <li key={mr.iid}>
-                                <button
-                                    type="button"
-                                    onClick={() => deps.store.openPreview({ host: target.host, project: target.path, iid: mr.iid })}
-                                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/45"
-                                >
-                                    <span aria-hidden="true" className="mt-0.5 icon-[solar--git-pull-request-linear] size-3.5 shrink-0 text-muted-foreground/70" />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-[12px] font-medium text-foreground">
-                                            {mr.draft ? `${t("mr.draft")} ` : ""}
-                                            {mr.title}
-                                        </span>
-                                        <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                            <span className="shrink-0 tabular-nums">!{mr.iid}</span>
-                                            {mr.head_pipeline ? <StatusPill tone={pipelineTone(mr.head_pipeline.status)} label={t(`pipeline.status.${mr.head_pipeline.status}`)} /> : null}
-                                            {mr.author?.username ? <span className="truncate">@{mr.author.username}</span> : null}
-                                            {mr.updated_at ? <span className="shrink-0">· {relativeTime(mr.updated_at, locale)}</span> : null}
-                                        </span>
-                                    </span>
-                                </button>
-                            </li>
+                            <MrRow
+                                key={mr.iid}
+                                mr={mr}
+                                hideProject
+                                onOpen={(row) => deps.store.openPreview({ host: target.host, project: target.path, iid: row.iid })}
+                            />
                         ))}
-                    </ul>
+                    </div>
                 ) : (
-                    <p className="m-0 px-1 text-[12px] text-muted-foreground">{loading ? t("project.loading") : t("project.noOpenMergeRequests")}</p>
+                    <p className="m-0 px-2 py-1 text-[12px] text-muted-foreground">{loading ? t("project.loading") : t("project.noOpenMergeRequests")}</p>
                 )}
             </div>
         </div>

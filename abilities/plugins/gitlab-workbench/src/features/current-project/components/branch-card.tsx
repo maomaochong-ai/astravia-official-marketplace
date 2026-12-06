@@ -31,7 +31,7 @@ function branchState(status: BranchStatus): { tone: Tone; icon: string; key: str
 
 function Counter({ icon, label, value, active }: { icon: string; label: string; value: number | null; active: boolean }) {
     return (
-        <div className={`flex flex-col gap-0.5 rounded-xl px-2.5 py-2 ${active ? "bg-background" : "bg-background/50"}`}>
+        <div className={`flex flex-col items-start gap-0.5 rounded-xl px-2.5 py-2 ${active ? "bg-background" : "bg-background/70"}`}>
             <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                 <span aria-hidden="true" className={`${icon} size-3`} />
                 {label}

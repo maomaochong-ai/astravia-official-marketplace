@@ -14,6 +14,7 @@ import { useStoreState } from "../../../shared/state/use-store-state";
 import { ConnectPanel } from "./connect-panel";
 import { LoginDialog } from "./login-dialog";
 import { InboxList } from "./inbox-list";
+import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { IssuesPanel } from "./issues-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
@@ -295,31 +296,19 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     </div>
                     {listTotal !== null ? <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{listTotal}</span> : null}
                 </div>
-                <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                <div className="flex flex-col gap-0.5">
                     {list.map((mr) => (
-                        <li key={mr.iid}>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setSelected(null);
-                                    deps.store.openPreview({ host: project.host, project: project.path, iid: mr.iid });
-                                }}
-                                className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-accent/45"
-                            >
-                                <span aria-hidden="true" className="mt-0.5 icon-[solar--git-pull-request-linear] size-4 shrink-0 text-muted-foreground/70" />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[13px] font-medium text-foreground">{mr.title}</span>
-                                    <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
-                                        <span className="tabular-nums">!{mr.iid}</span>
-                                        <span className="truncate">{mr.source_branch}</span>
-                                        {mr.updated_at ? <span className="shrink-0">· {relativeTime(mr.updated_at, locale)}</span> : null}
-                                    </span>
-                                </span>
-                                {mr.author?.username ? <span className="mt-0.5 shrink-0 text-[11px] text-muted-foreground">@{mr.author.username}</span> : null}
-                            </button>
-                        </li>
+                        <MrRow
+                            key={mr.iid}
+                            mr={mr}
+                            hideProject
+                            onOpen={(row) => {
+                                setSelected(null);
+                                deps.store.openPreview({ host: project.host, project: project.path, iid: row.iid });
+                            }}
+                        />
                     ))}
-                </ul>
+                </div>
                 {hasMore ? (
                     <Button variant="secondary" size="sm" className="self-start" onClick={() => void loadProject(Math.floor(list.length / PER_PAGE) + 1)} disabled={listLoading}>
                         {t("project.loadMore")}
