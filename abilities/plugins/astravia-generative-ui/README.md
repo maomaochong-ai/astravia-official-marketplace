@@ -33,6 +33,18 @@ The model-facing schema describes nested container blocks by reference to keep i
 - `window.astravia.sendPrompt(text)` posts to the host. The host accepts messages only from that iframe's window and asks the user to confirm before sending.
 - Height follows content (120–1600 px) unless `height` is set. Partial HTML is not mounted while the call is streaming.
 
+## Layout width
+
+The view renders inside the conversation column, which the host caps at about 768px (`max-w-3xl`). Generated views must not depend on a wider budget:
+
+- Blocks lay out against their **own container** (`@container` queries), not the viewport, so the same document reflows in the column and in the enlarged overlay. `columns` only splits side by side from `@2xl` (672px) — below that it stacks.
+- Wide content scrolls inside its own frame instead of being clipped: the table body is a focusable `overflow-auto` box, and stat labels truncate with the full text in `title`.
+- Both tool descriptions and the system-prompt block now carry the width budget (≈700px inline, ~6 table columns, two columns over three or four when a cell holds a sentence), so the model designs for the column in the first place.
+
+### Enlarged view
+
+Every view has an "Open enlarged" button (`src/features/view-shell/`): the declarative view re-renders at ~1180px in a host `Dialog`, and custom HTML gets a second iframe at that width rather than a scaled-down inline frame. The inline copy stays mounted, so form input and scroll position are not lost. The sandbox bridge reports horizontal overflow (`overflowX` on the resize message), so a page wider than the column shows a one-line hint pointing at the button.
+
 ## Development
 
 ```bash

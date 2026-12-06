@@ -10,7 +10,7 @@
         "Matches Astravia",
         "Forms reply to the AI",
         "Chart.js charts",
-        "Sandboxed custom views"
+        "Enlarge for full width"
       ]
     },
     {
@@ -82,6 +82,11 @@
           "description": "Offer a few options as buttons. One click sends your pick as the next message."
         },
         {
+          "icon": "solar:maximize-square-2-linear",
+          "title": "Enlarge any view",
+          "description": "Replies live in a narrow column, so wide dashboards and custom pages get an enlarge button: the same view opens at desktop width in a panel, without losing what you already filled in."
+        },
+        {
           "icon": "solar:chart-2-linear",
           "title": "Data views",
           "description": "KPI tiles, tables, property lists, progress bars and Chart.js charts."
@@ -124,7 +129,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Views appear in regular and project conversations, not in automations or chat gateways. Custom views can load scripts and images from the web but cannot fetch data, so the AI writes the data into the page."
+      "content": "Views appear in regular and project conversations, not in automations or chat gateways. They are laid out for the width of the conversation column, so a dense dashboard is built to reflow rather than overflow; when something is still wider than the column, the view says so and the enlarge button shows it at full size. Custom views can load scripts and images from the web but cannot fetch data, so the AI writes the data into the page."
     },
     {
       "type": "links",
