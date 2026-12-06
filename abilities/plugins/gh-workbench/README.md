@@ -7,6 +7,17 @@ A Astravia plugin that turns GitHub into a to-do list and hands any item to the 
 - Astravia Desktop 0.5.59 or later
 - [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`). The plugin runs `gh` with your login; it never reads or stores a token.
 
+## Finding the clone
+
+The activity tab needs one fact: which GitHub repository the conversation's folder belongs to. It asks in two ways, because the first one is not always available:
+
+1. `git remote -v` in that folder — exact, and covers every setup where git runs.
+2. The folder's own `.git/config`, read through the plugin's file permission — walked upwards like git does, so a conversation started in `repo/packages/app` still finds the clone. Linked worktrees (`gitdir:` pointer plus `commondir`) and submodules are followed.
+
+Why the second one exists: on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn (it would pop the system installer), and an app-launched Astravia may not have Homebrew's git on its `PATH`. Before 0.0.5 that made a perfectly good clone report **“Not a GitHub repository”** — the folder was blamed for a git problem.
+
+When neither route works, the tab now says so instead: *“Cannot read this folder's git”*, with a *Try again* button. Two ways out: allow the plugin to read files (Settings → Abilities → Plugins → GitHub Workbench), or install the command-line tools (`xcode-select --install`) and retry.
+
 ## Surfaces
 
 | Surface | What it does |
@@ -44,6 +55,7 @@ Comment, approve, request changes, mark ready, merge, add labels, close and reop
 | `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitHub page and the side-panel tab |
 | `ui.slot.global` | The item preview dialog opened from the side panel (panel tabs may not open window-level dialogs themselves) |
 | `agent.command.run` (`gh`, `git`, `find`) | Read GitHub through `gh`, detect clones with `git remote` and check folders with `git`, scan code folders with `find` (macOS / Linux only; Windows' `find.exe` is a text search, so scanning is hidden there and clones are learned from conversations or picked once) |
+| `fs.read` | Read `.git/config` when git cannot run (macOS command-line tools / `PATH`), so a working clone is still recognised |
 | `agent.session.write` | Start hand-off conversations and fill the input |
 | `agent.tools.register`, `agent.toolHandler.execute` | The `github_inbox` tool |
 | `storage.read`, `storage.write` | Settings, clone map, last result |
