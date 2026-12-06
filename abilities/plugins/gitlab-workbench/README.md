@@ -12,6 +12,7 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 | Surface | What it does |
 | --- | --- |
 | **GitLab** page (sidebar) | *Inbox*: every pending to-do across your instances — review requests, assignments, mentions and failed pipelines — merged into one row per merge request, ordered by what unblocks other people. *Merge requests*: one project's open merge requests with a detail pane holding the pipeline, approvals, changed files and comments. Sidebar badge = number of pending to-dos. |
+| **In the conversation** | Two surfaces: the `gitlab_inbox` answer renders as a clickable list, and a one-line project summary sits under the latest reply when the folder is a GitLab clone (open merge requests, how many are yours, latest pipeline state) — click it to open the workbench. A merge request opened from a panel renders in a full-size overlay (diffs, pipeline, approvals, comments), because panel rectangles may not portal to the body. |
 | **Project** activity tab | Shown in conversations whose folder is a clone of a GitLab project: project counters and the open merge requests, each with its latest pipeline status. The workbench button opens the same project with room for the diff. |
 | `gitlab_inbox` Agent tool | Returns the same to-do list to the AI, e.g. for "what needs me on GitLab?" or a scheduled morning digest. |
 | **In the conversation** | The tool call renders as a card instead of JSON: each item with its project, number, why it is waiting and a reminder count; a row opens the project, the arrow opens GitLab. Pending, failed and empty states each say what happened. |
@@ -37,6 +38,18 @@ One plugin, many deployments. `gitlab.com` and any self-hosted host can be confi
 ## Diffs
 
 A merge request opens with its changed files as real unified diffs: two gutters, added and removed lines colored, hunk headers kept, each file collapsible. The text comes from `merge_requests/:iid/diffs`; when GitLab omits it because the diff is too large, the file says so instead of showing an empty box.
+
+## Sidebar sections
+
+The page has five tabs, all scoped to one project once one is open:
+
+- **Inbox** — GitLab to-dos, grouped by what you have to do, one row per merge request, mark-as-handled in place.
+- **Merge requests** — open / merged / closed, with a detail pane and a full-screen preview.
+- **Issues** — assigned to me by default, switch to everyone; click one to hand it to the AI.
+- **Pipelines** — every pipeline of the project with a status filter, expanded into stages and jobs on click (retry / cancel from the same row).
+- **Files** — walk the repository tree and read files without leaving the app; binary and oversized files say so.
+
+The page is not full-bleed: title, a one-line description and the tabs share one column, and refresh plus settings live in the host's page header.
 
 ## Issues
 
@@ -76,6 +89,7 @@ Answers expire and are re-checked in place: a project 5 min, "no project here" 2
 - Merge request lists read `X-Total` and `X-Next-Page` from `glab api -i`: the count is exact and "load more" appears only when GitLab says there is another page.
 - A failing instance is reported next to the list, not instead of it: the other instances still show their items.
 - Background refresh defaults to every 5 minutes (Settings → *Background refresh*, 0 turns it off); new to-dos raise a toast.
+- A merge request opened from the activity tab or the inbox shows in an overlay hosted by a global slot; approve, comment and merge stay in the workbench where the confirm dialog lives.
 - **Mark as handled** on an inbox row calls `POST /todos/:id/mark_as_done` for every reminder behind that row, then drops it locally. Failures are counted and the list is reloaded so it never claims more than GitLab agrees with.
 - Settings and the last snapshot are kept in the plugin's private storage (`~/.astravia/plugin-data/gitlab-workbench/`).
 
@@ -93,6 +107,8 @@ Free instances expose approve, unapprove, reset and the approval state; approval
 | `agent.session.write` | Put a hand-off brief into the conversation input |
 | `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
 | `storage.read`, `storage.write` | Settings, clone map, last snapshot |
+| `ui.slot.global` | Optional: the full-size merge request overlay. Without it, panels keep the inline detail pane. |
+| `ui.slot.turn-card` | Optional: the one-line project summary under the latest reply. |
 | `fs.read` | Read `.git/config` when git cannot run |
 | `shell.openExternal` | Open merge requests, pipelines and jobs in the browser |
 

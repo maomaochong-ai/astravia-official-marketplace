@@ -28,17 +28,17 @@
         {
           "icon": "solar:chat-square-code-linear",
           "title": "Answers, not JSON",
-          "description": "Ask what needs you and the reply carries a list you can read: project!number, title, why it is waiting. Click a row to open the project."
+          "description": "Ask what needs you and the reply carries a list you can read: project!number, title, why it is waiting."
+        },
+        {
+          "icon": "solar:layers-minimalistic-linear",
+          "title": "A project summary under the reply",
+          "description": "In a cloned project, one line says how many merge requests are open, how many are yours, and the latest pipeline state."
         },
         {
           "icon": "solar:document-add-linear",
-          "title": "Diffs where you review",
-          "description": "A merge request opens with its changed files and the real line diff — two gutters, added and removed lines colored — not a list of filenames."
-        },
-        {
-          "icon": "solar:checklist-minimalistic-linear",
-          "title": "One click to act",
-          "description": "Approve, merge, retry a job from the same card. Each action shows the request first, so nothing leaves without you seeing it."
+          "title": "Full-screen preview",
+          "description": "A merge request opens with its real diff, pipeline and comments — the width a review actually needs."
         }
       ]
     },
