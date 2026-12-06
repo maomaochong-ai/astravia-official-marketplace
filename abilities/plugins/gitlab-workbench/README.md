@@ -24,7 +24,7 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
 
 - **Missing CLI** → *Let the AI install it* (a prompt with the platform's install command), or *Copy the command*.
-- **Installed, not signed in** → a **login dialog inside the plugin**: it opens the instance's token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, takes the token, runs `glab auth login --hostname <host> --token …`, then verifies with a real request and refreshes the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
+- **Installed, not signed in** → a **login dialog inside the plugin**: pick the target instance (the one from the current clone, any configured host, or type a new one — `glab`'s own prompt does the same), open its token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, paste the token, and the plugin runs `glab auth login --hostname <host> --token …`. It then verifies with a real request, records the host in the settings (otherwise a refresh would only ask gitlab.com again) and reloads the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
 
 Self-hosted instances usually cannot finish the browser OAuth callback (VPN, internal DNS, an `issuer` that points at an internal address), which is why the token path is the primary one rather than a fallback.
 
