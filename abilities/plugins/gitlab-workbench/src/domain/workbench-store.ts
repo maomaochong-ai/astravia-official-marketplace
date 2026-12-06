@@ -14,7 +14,7 @@ export interface TextStorage {
 
 /** 一个实例的真实可用性：登录、token、网络三者分开。 */
 export type HostCheck =
-    | { status: "ok"; projects: number; exact: boolean }
+    | { status: "ok"; projects: number; exact: boolean; user?: string }
     | { status: "not-authenticated" }
     | { status: "token-invalid"; message?: string }
     | { status: "not-installed" }
@@ -247,7 +247,7 @@ export class WorkbenchStore {
      */
     async checkHost(host: string): Promise<HostCheck> {
         const access = await this.gh.verifyAccess(host);
-        if (!access.error) return { status: "ok", projects: access.projects, exact: access.exact };
+        if (!access.error) return { status: "ok", projects: access.projects, exact: access.exact, user: access.user };
         switch (access.error.code) {
             case "token-invalid":
                 return { status: "token-invalid", message: access.error.stderr.trim() || access.error.message };

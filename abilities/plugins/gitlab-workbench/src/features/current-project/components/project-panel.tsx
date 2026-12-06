@@ -67,6 +67,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     }, [cwd, deps.probes]);
 
     const target = probe?.kind === "project" ? probe.target : null;
+    const unmatched = probe?.kind === "project" && !probe.matched;
     const host = target?.host ?? null;
     const path = target?.path ?? null;
 
@@ -232,6 +233,26 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+                {unmatched ? (
+                    <div className="mb-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                        <p className="m-0">{t("project.unmatched.body", { host: target.host })}</p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const settings = deps.store.getSettings();
+                                const bare = (value: string) => value.toLowerCase().replace(/^https?:\/\//, "");
+                                const next = settings.instances.some((entry) => bare(entry) === target.host) ? settings.instances : [target.host, ...settings.instances];
+                                void deps.store.saveSettings({ ...settings, instances: next }).then(() => {
+                                    if (cwd) deps.probes.retry(cwd);
+                                    deps.login(target.host);
+                                });
+                            }}
+                            className="mt-1.5 rounded-md bg-amber-500/20 px-2 py-0.5 font-medium text-amber-800 hover:bg-amber-500/30 dark:text-amber-300"
+                        >
+                            {t("project.unmatched.add", { host: target.host })}
+                        </button>
+                    </div>
+                ) : null}
                 {error ? (
                     <p className="m-0 mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
                         {t("project.loadFailed", { message: error instanceof Error ? error.message : String(error) })}

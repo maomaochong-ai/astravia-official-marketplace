@@ -1,6 +1,5 @@
 import type { GlabClient } from "./glab-client";
 import { headerNumber } from "./glab-client";
-import { projectId } from "./instance";
 
 /** Commits of a ref. */
 export interface CommitRow {
@@ -21,7 +20,7 @@ export async function listCommits(
 ): Promise<{ items: CommitRow[]; total: number | null; hasMore: boolean; page: number }> {
     const perPage = options.perPage ?? 30;
     const page = options.page ?? 1;
-    const { body, headers } = await client.apiWithHeaders<Array<Record<string, unknown>>>(`projects/${projectId(path)}/repository/commits`, {
+    const { body, headers } = await client.apiWithHeaders<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/repository/commits`, {
         host,
         fields: { ref_name: options.ref || undefined, per_page: perPage, page },
     });
@@ -53,7 +52,7 @@ export interface CommitDetail {
 }
 
 export async function fetchCommit(client: GlabClient, host: string, path: string, sha: string): Promise<CommitDetail> {
-    const raw = await client.api<Record<string, unknown>>(`projects/${projectId(path)}/repository/commits/${sha}`, { host });
+    const raw = await client.api<Record<string, unknown>>(`projects/${await client.projectRef(host, path)}/repository/commits/${sha}`, { host });
     const files = Array.isArray(raw.files) ? (raw.files as Array<Record<string, unknown>>) : [];
     const parents = Array.isArray(raw.parent_ids) ? (raw.parent_ids as string[]) : [];
     return {
@@ -107,7 +106,7 @@ export async function listMembers(
 ): Promise<{ items: MemberRow[]; hasMore: boolean; page: number }> {
     const perPage = options.perPage ?? 50;
     const page = options.page ?? 1;
-    const { body, headers } = await client.apiWithHeaders<Array<Record<string, unknown>>>(`projects/${projectId(path)}/members/all`, {
+    const { body, headers } = await client.apiWithHeaders<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/members/all`, {
         host,
         fields: { per_page: perPage, page, query: options.query || undefined },
     });
@@ -143,7 +142,7 @@ export async function listMilestones(
     options: { state?: "active" | "closed" | "all"; page?: number } = {},
 ): Promise<{ items: MilestoneRow[]; page: number }> {
     const page = options.page ?? 1;
-    const body = await client.api<Array<Record<string, unknown>>>(`projects/${projectId(path)}/milestones`, {
+    const body = await client.api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/milestones`, {
         host,
         fields: { state: options.state ?? "active", per_page: 30, page },
     });

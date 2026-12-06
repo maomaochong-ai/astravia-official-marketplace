@@ -1,6 +1,6 @@
 import type { GlabClient } from "../../../domain/glab-client";
 import type { RemoteTarget } from "../../../domain/instance";
-import { type RepoFileReader, projectAtPath, projectFromGitFiles } from "../../../domain/project-locator";
+import { type RepoFileReader, projectAtPathDetailed, projectFromGitFiles } from "../../../domain/project-locator";
 
 /**
  * What a folder turned out to be.
@@ -9,7 +9,8 @@ import { type RepoFileReader, projectAtPath, projectFromGitFiles } from "../../.
  * 此时「读不出来」不等于「不是克隆」，面板要说真话。
  */
 export type ProjectProbeResult =
-    | { kind: "project"; target: RemoteTarget }
+    /** `matched=false`：remote 指向的地址不在已配置实例里（同一台服务器的内网地址是常见情形）。 */
+    | { kind: "project"; target: RemoteTarget; matched: boolean }
     | { kind: "none" }
     | { kind: "git-unavailable" };
 
@@ -162,13 +163,35 @@ export class ProjectProbeCache {
 
     private async resolve(cwd: string): Promise<ProjectProbeResult> {
         const hosts = this.hosts();
-        const fromGit = await projectAtPath(this.glab, cwd, hosts);
-        if (fromGit) return { kind: "project", target: fromGit };
+        const fromGit = await projectAtPathDetailed(this.glab, cwd, hosts);
+        if (fromGit) return this.settle(fromGit.target, fromGit.matched, hosts);
 
         const gitStarted = this.glab.didGitStart(cwd);
         const fromDisk = this.files ? await projectFromGitFiles(this.files, cwd, hosts).catch(() => null) : null;
-        if (fromDisk?.kind === "project") return { kind: "project", target: fromDisk.target };
+        if (fromDisk?.kind === "project") return this.settle(fromDisk.target, fromDisk.matched, hosts);
         if (gitStarted) return { kind: "none" };
         return { kind: "git-unavailable" };
+    }
+
+    /**
+     * 把「remote 地址」对齐到「已配置实例」。
+     *
+     * 同一个 GitLab 常有两个地址：内网 IP:端口 与对外域名。克隆用的往往是前者，而用户登录的是
+     * 后者——只按 host 字符串比较就会把好好的克隆判成「不是 GitLab 项目」。
+     * 这里在 host 不一致时，拿同一个项目路径去已配置实例上找一次；找得到就认为它们是同一处，
+     * 后续请求都走已配置实例（也才有凭据可用）。
+     */
+    private async settle(target: RemoteTarget, matched: boolean, hosts: readonly string[]): Promise<ProjectProbeResult> {
+        if (matched) return { kind: "project", target, matched: true };
+        const configured = hosts
+            .map((host) => host.trim().toLowerCase())
+            .filter(Boolean)
+            .filter((host) => host !== target.host);
+        for (const host of configured) {
+            const resolved = await this.glab.projectRef(host, target.path).catch(() => null);
+            // projectRef 失败时会退回编码路径，那不是「找到」；只有纯数字 id 才算命中。
+            if (resolved && /^\d+$/.test(resolved)) return { kind: "project", target: { host, path: target.path }, matched: true };
+        }
+        return { kind: "project", target, matched: false };
     }
 }

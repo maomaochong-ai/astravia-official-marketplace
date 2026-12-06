@@ -88,9 +88,12 @@ export function SettingsDialog({
     const detailOf = (host: string, status: HostCheck | "pending"): string => {
         if (status === "pending") return t("settings.checking");
         switch (status.status) {
-            case "ok":
+            case "ok": {
                 // 实例不返回总数时只说「至少 N 个」，不要把它显示成 0。
-                return status.exact ? t("settings.checkProjects", { count: status.projects }) : t("settings.checkProjectsAtLeast", { count: status.projects });
+                const text = status.exact ? t("settings.checkProjects", { count: status.projects }) : t("settings.checkProjectsAtLeast", { count: status.projects });
+                // 0 个项目最容易让人以为「没登录」：把账号名摆出来。
+                return status.user && status.projects === 0 ? `${status.user} · ${text}` : text;
+            }
             case "token-invalid":
                 return t("settings.checkTokenInvalid");
             case "not-authenticated":

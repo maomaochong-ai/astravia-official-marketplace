@@ -1,6 +1,5 @@
 import type { GlabClient } from "./glab-client";
 import { headerNumber } from "./glab-client";
-import { projectId } from "./instance";
 
 /** Project-level pipeline list: what ran, on which ref, and how it ended. */
 export interface ProjectPipeline {
@@ -42,7 +41,7 @@ export async function listProjectPipelines(
 ): Promise<PipelinePage> {
     const perPage = options.perPage ?? 25;
     const page = options.page ?? 1;
-    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${projectId(path)}/pipelines`, {
+    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${await client.projectRef(host, path)}/pipelines`, {
         host,
         fields: { ref: options.ref || undefined, status: options.status || undefined, per_page: perPage, page, order_by: "id", sort: "desc" },
     });

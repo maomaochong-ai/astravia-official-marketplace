@@ -1,5 +1,4 @@
 import type { GlabClient } from "./glab-client";
-import { projectId } from "./instance";
 
 /** Repository browsing: the tree of one project at a ref, and a file's text. */
 export interface TreeEntry {
@@ -12,7 +11,7 @@ export interface TreeEntry {
 
 export async function listTree(client: GlabClient, host: string, path: string, options: { path?: string; ref?: string; perPage?: number } = {}): Promise<TreeEntry[]> {
     const entries = await client.api<Array<Record<string, unknown>>>(
-        `projects/${projectId(path)}/repository/tree`,
+        `projects/${await client.projectRef(host, path)}/repository/tree`,
         { host, fields: { path: options.path || "", ref: options.ref || "", per_page: options.perPage ?? 100 } },
     );
     if (!Array.isArray(entries)) return [];
@@ -40,7 +39,7 @@ export interface FileText {
 export async function readRepositoryFile(client: GlabClient, host: string, path: string, filePath: string, ref?: string): Promise<FileText> {
     // `raw` returns the bytes as text; encode every segment so subfolders survive.
     const encoded = filePath.split("/").map(encodeURIComponent).join("%2F");
-    const text = await client.raw(`projects/${projectId(path)}/repository/files/${encoded}/raw`, { host, fields: { ref: ref || "" } });
+    const text = await client.raw(`projects/${await client.projectRef(host, path)}/repository/files/${encoded}/raw`, { host, fields: { ref: ref || "" } });
     const binary = /\u0000/.test(text.slice(0, 2000));
     if (binary) return { content: "", truncated: false, binary: true };
     if (text.length > MAX_FILE_BYTES) return { content: text.slice(0, MAX_FILE_BYTES), truncated: true, binary: false };

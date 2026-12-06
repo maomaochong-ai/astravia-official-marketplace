@@ -137,6 +137,9 @@ export function decodeGitPath(raw: string): string {
 /** 解析结果按 runner 身份缓存：测试与运行期各自独立，不会互相污染。 */
 const RESOLVE_CACHE = new WeakMap<object, string | null>();
 
+/** `host:path` → API 项目 id。切换项目/刷新时不必重复解析。 */
+const PROJECT_REF_CACHE = new Map<string, string>();
+
 export interface ApiOptions {
     /** 实例主机名；缺省用客户端默认实例。 */
     host?: string;
@@ -253,6 +256,11 @@ export class GlabClient {
         if (next === this.preferredPath) return;
         this.preferredPath = next;
         this.forgetExecutable();
+    }
+
+        /** 忘掉项目 id 缓存（换了实例或项目被迁移时用）。 */
+    forgetProjects(): void {
+        PROJECT_REF_CACHE.clear();
     }
 
     /** 强制重新解析（用户刚装好 glab 时调用）。 */
@@ -471,6 +479,50 @@ export class GlabClient {
         return typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
     }
 
+    /**
+     * 把一个项目路径解析成 API 里的项目 id。
+     *
+     * 为什么不直接用 `projects/<encoded>`：较老的 GitLab（本项目实测的实例）**不认** `%2F`
+     * 编码的路径式 id，`projects/group%2Fproj` 一律 404。所以先试路径式 id（新版本支持），
+     * 失败再按名字搜索并比对 `path_with_namespace`，成功后缓存数字 id。
+     */
+    async projectRef(host: string, path: string): Promise<string> {
+        const key = `${normalizeHost(host) ?? host}:${path.toLowerCase()}`;
+        const cached = PROJECT_REF_CACHE.get(key);
+        if (cached) return cached;
+
+        // 1) 路径式 id（GitLab 15+，多半直接命中）
+        try {
+            const got = await this.api<{ id?: number }>(`projects/${encodeURIComponent(path)}`, { host });
+            if (typeof got?.id === "number") {
+                PROJECT_REF_CACHE.set(key, String(got.id));
+                return String(got.id);
+            }
+        } catch {
+            // 老版本 404：继续按名字搜。
+        }
+
+        // 2) 按名字搜，再精确比对完整路径（大小写不敏感）
+        try {
+            const name = path.split("/").pop() ?? path;
+            const list = await this.api<Array<{ id: number; path_with_namespace?: string }>>("projects", {
+                host,
+                fields: { search: name, per_page: 100, order_by: "id", sort: "asc" },
+            });
+            const hit = Array.isArray(list)
+                ? list.find((entry) => (entry.path_with_namespace ?? "").toLowerCase() === path.toLowerCase() && typeof entry.id === "number")
+                : undefined;
+            if (hit && typeof hit.id === "number") {
+                PROJECT_REF_CACHE.set(key, String(hit.id));
+                return String(hit.id);
+            }
+        } catch {
+            // 搜不到就退回编码路径，让调用方拿到真实的 404。
+        }
+        // 失败不写缓存：第一次跑时可能还没登录 / VPN 没起，缓存下来就会让之后每一版都 404。
+        return encodeURIComponent(path);
+    }
+
     /** `glab api <path>`（或 `glab api graphql`），返回解析后的 JSON。 */
     async api<T>(path: string, options: ApiOptions = {}): Promise<T> {
         const stdout = await this.invoke(path, options);
@@ -590,7 +642,7 @@ export class GlabClient {
      * `glab auth status` 只说明本地存了凭据，不说明凭据还有效、网络能通、账号有项目权限。
      * 自建实例常挂在 VPN 后面，这一步能立刻把「没登录」「token 过期」「网络不通」分开。
      */
-    async verifyAccess(host?: string): Promise<{ projects: number; exact: boolean; error?: GlabError }> {
+    async verifyAccess(host?: string): Promise<{ projects: number; exact: boolean; user?: string; error?: GlabError }> {
         try {
             const { body, headers } = await this.apiWithHeaders<unknown[]>("projects", {
                 host,
@@ -599,9 +651,23 @@ export class GlabClient {
             // gitlab.com 对大的集合不再发 X-Total（实测缺失），这时只有「这一页有几条」可用。
             // 报 0 会让「登录成功但显示 0 个项目」看上去像没登录。
             const total = headerNumber(headers, "x-total");
-            return { projects: total ?? (Array.isArray(body) ? body.length : 0), exact: total !== null };
+            const projects = total ?? (Array.isArray(body) ? body.length : 0);
+            // 真正为 0 时把账号名带出来：界面上「已登录 zhaoyue · 可见 0 个项目」能把
+            // 「登录错了账号 / token 缺 read_api」和「这个账号确实没有项目」分开。
+            const user = projects === 0 ? await this.readUsername(host) : undefined;
+            return { projects, exact: total !== null, user };
         } catch (error) {
             return { projects: 0, exact: false, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };
+        }
+    }
+
+    /** 当前凭据对应的账号名（拿不到就返回 undefined，不影响访问检查的结论）。 */
+    async readUsername(host?: string): Promise<string | undefined> {
+        try {
+            const me = await this.api<{ username?: string }>("user", { host });
+            return typeof me?.username === "string" && me.username ? me.username : undefined;
+        } catch {
+            return undefined;
         }
     }
 

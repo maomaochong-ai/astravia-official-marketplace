@@ -15,6 +15,16 @@ export interface FakeGlab {
     failByHost?: Record<string, string>;
     /** `git remote -v` 的输出，按目录。 */
     remotes: Record<string, string>;
+    /** `host:path` → 数字 id（首次访问时分配）。 */
+    projectIds: Record<string, number>;
+    /** 模拟老版本：不认 `%2F` 编码的路径式 id，只认数字 id。 */
+    rejectPathStyleIds?: boolean;
+}
+
+/** 每个 `host:path` 一个稳定的数字 id，模拟真实实例里「路径→id」的对应关系。 */
+function idFor(fake: FakeGlab, key: string): number {
+    fake.projectIds[key] ??= Object.keys(fake.projectIds).length + 1;
+    return fake.projectIds[key]!;
 }
 
 export interface FakeProject {
@@ -109,6 +119,7 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
         projects: {},
         authenticated: { "gitlab.com": true },
         remotes: {},
+        projectIds: {},
         run: async (file, args, options) => {
             fake.calls.push({ file, args, cwd: options?.cwd });
 
@@ -175,7 +186,7 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             if (segments.length === 1 && segments[0] === "projects") {
                 const visible = Object.entries(fake.projects)
                     .filter(([key]) => key.startsWith(`${host}:`))
-                    .map(([key]) => ({ path_with_namespace: key.slice(host.length + 1) }));
+                    .map(([key]) => ({ id: idFor(fake, key), path_with_namespace: key.slice(host.length + 1) }));
                 const page = paginate(visible, args);
                 const body = JSON.stringify(page);
                 if (!args.includes("-i")) return ok(page);
@@ -201,10 +212,17 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             // `/projects/<id>/...`
             if (segments[0] !== "projects") return { stdout: "", stderr: "404 Not Found", exitCode: 1 };
             const projectPath = (segments[1] ?? "").toLowerCase();
-            const project = fake.projects[`${host}:${projectPath}`];
+            if (fake.rejectPathStyleIds && !/^\d+$/.test(projectPath)) return { stdout: "", stderr: "404 Not Found", exitCode: 1 };
+            // 插件会先用 `encodeURIComponent(path)` 试路径式 id，命中就用数字 id；
+            // 这里两种都认，并把「数字 id」映射回对应项目。
+            const byPath = fake.projects[`${host}:${projectPath}`];
+            const byId = Object.entries(fake.projects).find(([key]) => key.startsWith(`${host}:`) && String(idFor(fake, key)) === projectPath)?.[1];
+            const project = byPath ?? byId;
             if (!project) return { stdout: "", stderr: `404 Not Found`, exitCode: 1 };
 
-            if (segments[2] === undefined) return ok(project.project ?? { path_with_namespace: projectPath, default_branch: "main" });
+            if (segments[2] === undefined) {
+                return ok(project.project ?? { id: idFor(fake, `${host}:${projectPath}`), path_with_namespace: projectPath, default_branch: "main" });
+            }
 
             if (segments[2] === "issues" && segments[3] === undefined) {
                 const all = project.issues ?? [];

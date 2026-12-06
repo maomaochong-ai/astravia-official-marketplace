@@ -75,6 +75,10 @@ export function planWrite(action: WriteAction, request: WriteRequest): PlannedWr
 
 /** Runs a planned write. Returns the parsed body when GitLab sends JSON, raw text otherwise. */
 export async function runWrite(client: GlabClient, plan: PlannedWrite, request: WriteRequest): Promise<unknown> {
-    const body = await client.apiRaw(plan.path, { host: request.host, method: plan.method, fields: plan.fields });
+    // 预览用的是编码路径（planWrite 是纯函数，不能 await）；真正发送前换成实际的项目 id，
+    // 否则老版本实例会把 `projects/group%2Fproj/...` 当成未知项目直接 404。
+    const resolved = await client.projectRef(request.host, request.project);
+    const path = plan.path.replace(/^projects\/[^/?]+/, `projects/${resolved}`);
+    const body = await client.apiRaw(path, { host: request.host, method: plan.method, fields: plan.fields });
     return body;
 }

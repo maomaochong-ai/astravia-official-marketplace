@@ -1,6 +1,5 @@
 import type { GlabClient } from "./glab-client";
 import { headerNumber } from "./glab-client";
-import { projectId } from "./instance";
 import type { GitlabUser } from "./gitlab-types";
 
 /** Issues, and the one scope that matters most on a workbench: what is assigned to me. */
@@ -50,7 +49,7 @@ export async function listIssues(
 ): Promise<IssueList> {
     const perPage = options.perPage ?? 25;
     const page = options.page ?? 1;
-    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${projectId(path)}/issues`, {
+    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${await client.projectRef(host, path)}/issues`, {
         host,
         fields: {
             state: options.state ?? "opened",
@@ -68,7 +67,7 @@ export async function listIssues(
 
 /** How many issues are open in the project, and how many of those are assigned to me. */
 export async function fetchIssueCounts(client: GlabClient, host: string, path: string): Promise<{ opened: number; assignedToMe: number }> {
-    const base = `projects/${projectId(path)}/issues`;
+    const base = `projects/${await client.projectRef(host, path)}/issues`;
     const count = async (fields: Record<string, string>): Promise<number> => {
         const { body, headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { ...fields, per_page: 1 } });
         return headerNumber(headers, "x-total") ?? (Array.isArray(body) ? body.length : 0);
@@ -80,7 +79,7 @@ export async function fetchIssueCounts(client: GlabClient, host: string, path: s
 /** Notes on an issue, oldest first — the order they were written in. */
 export async function fetchIssueNotes(client: GlabClient, host: string, path: string, iid: number): Promise<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>> {
     const notes = await client
-        .api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(`projects/${projectId(path)}/issues/${iid}/notes`, {
+        .api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(`projects/${await client.projectRef(host, path)}/issues/${iid}/notes`, {
             host,
             fields: { per_page: 100, sort: "asc", order_by: "created_at" },
         })

@@ -1,4 +1,3 @@
-import { projectId } from "./instance";
 import type { GitlabTodo } from "./gitlab-types";
 
 /**
@@ -47,9 +46,9 @@ export async function fetchInboxSources(
 
 /** 项目统计里的计数：`/projects/:id` 自带星标、派生与打开的问题数。 */
 export async function fetchProject(
-    client: { api<T>(path: string, options?: unknown): Promise<T> },
+    client: { api<T>(path: string, options?: unknown): Promise<T>; projectRef(host: string, path: string): Promise<string> },
     host: string,
     path: string,
 ): Promise<unknown> {
-    return client.api(`projects/${projectId(path)}`, { host });
+    return client.api(`projects/${await client.projectRef(host, path)}`, { host });
 }

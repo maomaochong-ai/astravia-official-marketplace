@@ -1,6 +1,5 @@
 import type { GlabClient } from "./glab-client";
 import { headerNumber } from "./glab-client";
-import { projectId } from "./instance";
 
 /** A merge request list page, with the facts the list needs to explain itself. */
 export interface MergeRequestList {
@@ -62,7 +61,7 @@ export async function listMergeRequests(
 ): Promise<MergeRequestList> {
     const perPage = options.perPage ?? 25;
     const page = options.page ?? 1;
-    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${projectId(path)}/merge_requests`, {
+    const { body, headers } = await client.apiWithHeaders<Record<string, unknown>[]>(`projects/${await client.projectRef(host, path)}/merge_requests`, {
         host,
         fields: {
             state: options.state ?? "opened",
@@ -81,7 +80,7 @@ export async function listMergeRequests(
 
 /** One merge request with the pieces the detail pane shows. */
 export async function fetchMergeRequest(client: GlabClient, host: string, path: string, iid: number): Promise<MergeRequestRow> {
-    const raw = await client.api<Record<string, unknown>>(`projects/${projectId(path)}/merge_requests/${iid}`, { host });
+    const raw = await client.api<Record<string, unknown>>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}`, { host });
     return toRow(raw);
 }
 
@@ -109,7 +108,7 @@ async function optional<T>(work: Promise<T>): Promise<T | null> {
 }
 
 export async function fetchMergeRequestDetail(client: GlabClient, host: string, path: string, iid: number): Promise<MergeRequestDetail> {
-    const base = `projects/${projectId(path)}/merge_requests/${iid}`;
+    const base = `projects/${await client.projectRef(host, path)}/merge_requests/${iid}`;
     const [detail, approvals] = await Promise.all([
         client.api<Record<string, unknown>>(base, { host }),
         optional(client.api<Approvals>(`${base}/approvals`, { host })),
@@ -139,7 +138,7 @@ export interface FileDiff {
 }
 
 export async function fetchMergeRequestDiffs(client: GlabClient, host: string, path: string, iid: number): Promise<FileDiff[]> {
-    const body = await client.api<Array<Record<string, unknown>>>(`projects/${projectId(path)}/merge_requests/${iid}/diffs`, {
+    const body = await client.api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}/diffs`, {
         host,
         fields: { per_page: 100 },
     });
@@ -165,14 +164,14 @@ export interface DiscussionNote {
 
 export async function fetchMergeRequestDiscussions(client: GlabClient, host: string, path: string, iid: number): Promise<DiscussionNote[]> {
     const discussions = await optional(
-        client.api<Array<{ notes?: DiscussionNote[] }>>(`projects/${projectId(path)}/merge_requests/${iid}/discussions`, { host, fields: { per_page: 50 } }),
+        client.api<Array<{ notes?: DiscussionNote[] }>>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}/discussions`, { host, fields: { per_page: 50 } }),
     );
     return Array.isArray(discussions) ? discussions.flatMap((discussion) => discussion.notes ?? []) : [];
 }
 
 /** Pipelines of a branch, newest first. */
 export async function listPipelines(client: GlabClient, host: string, path: string, ref: string, limit = 5): Promise<Array<{ id: number; status: string; ref?: string; web_url?: string }>> {
-    const body = await client.api<Array<Record<string, unknown>>>(`projects/${projectId(path)}/pipelines`, {
+    const body = await client.api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/pipelines`, {
         host,
         fields: { ref, per_page: limit, order_by: "id", sort: "desc" },
     });
@@ -205,7 +204,7 @@ export interface PipelineSnapshot {
 const ACTIVE_STATUSES = new Set(["created", "waiting_for_resource", "preparing", "pending", "running", "scheduled"]);
 
 export async function fetchPipeline(client: GlabClient, host: string, path: string, pipelineId: number): Promise<PipelineSnapshot> {
-    const base = `projects/${projectId(path)}/pipelines/${pipelineId}`;
+    const base = `projects/${await client.projectRef(host, path)}/pipelines/${pipelineId}`;
     const [pipeline, jobs] = await Promise.all([
         client.api<Record<string, unknown>>(base, { host }),
         client.api<Array<Record<string, unknown>>>(`${base}/jobs`, { host, fields: { per_page: 100 } }),
@@ -240,7 +239,7 @@ export async function fetchPipeline(client: GlabClient, host: string, path: stri
  * the tail is the part worth showing.
  */
 export async function fetchJobTrace(client: GlabClient, host: string, path: string, jobId: number, lines = 80): Promise<string> {
-    const text = await client.raw(`projects/${projectId(path)}/jobs/${jobId}/trace`, { host });
+    const text = await client.raw(`projects/${await client.projectRef(host, path)}/jobs/${jobId}/trace`, { host });
     const all = text.split(/\r?\n/);
     return all.slice(Math.max(0, all.length - lines)).join("\n").trim();
 }
@@ -259,12 +258,12 @@ export interface ProjectFacts {
 }
 
 export async function fetchProject(client: GlabClient, host: string, path: string): Promise<ProjectFacts> {
-    return client.api<ProjectFacts>(`projects/${projectId(path)}`, { host });
+    return client.api<ProjectFacts>(`projects/${await client.projectRef(host, path)}`, { host });
 }
 
 /** How many merge requests of each state a project has, from `X-Total` on a one-item request. */
 export async function fetchMergeRequestCounts(client: GlabClient, host: string, path: string): Promise<{ opened: number; merged: number; closed: number }> {
-    const base = `projects/${projectId(path)}/merge_requests`;
+    const base = `projects/${await client.projectRef(host, path)}/merge_requests`;
     const count = async (state: string): Promise<number> => {
         const { body, headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { state, per_page: 1 } });
         return headerNumber(headers, "x-total") ?? (Array.isArray(body) ? body.length : 0);

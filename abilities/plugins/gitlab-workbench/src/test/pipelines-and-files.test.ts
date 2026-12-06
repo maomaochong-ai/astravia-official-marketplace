@@ -23,7 +23,8 @@ describe("project pipelines", () => {
         expect(page.items).toEqual([]);
         // 假服务默认没有 /pipelines 列表数据；请求形状仍然是这条路径，带排序与分页。
         const call = fake.calls.at(-1)!;
-        expect(call.args[1]).toBe("projects/group%2Fproj/pipelines");
+        // 项目路径会先解析成数字 id：实测的老版本 GitLab 不认 `%2F` 编码的路径式 id。
+        expect(call.args[1]).toMatch(/^projects\/(?:\d+|group%2Fproj)\/pipelines$/);
         expect(call.args.join(" ")).toContain("-i");
         expect(call.args.join(" ")).toContain("order_by=id");
     });
@@ -48,7 +49,7 @@ describe("repository browsing", () => {
     it("encodes every path segment of a file so nested folders survive", async () => {
         const { fake, client } = setup();
         await readRepositoryFile(client, "gitlab.com", "group/proj", "src/lib/a b.ts", "main").catch(() => null);
-        expect(fake.calls.at(-1)!.args[1]).toBe("projects/group%2Fproj/repository/files/src%2Flib%2Fa%20b.ts/raw");
+        expect(fake.calls.at(-1)!.args[1]).toMatch(/^projects\/(?:\d+|group%2Fproj)\/repository\/files\/src%2Flib%2Fa%20b\.ts\/raw$/);
     });
 
     it("names a binary file instead of dumping it", async () => {

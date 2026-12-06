@@ -8,6 +8,7 @@ import {
     type RepoFileReader,
     pathMatchesProject,
     pickFromRemoteOutput,
+    pickRemote,
     projectAtPath,
     projectFromGitFiles,
     resolvePathRef,
@@ -70,16 +71,20 @@ describe("pickFromRemoteOutput", () => {
         expect(pickFromRemoteOutput(output, ["gitlab.example.com"])).toEqual({ host: "gitlab.example.com", path: "group/sub/proj" });
     });
 
-    it("only accepts the instances the user configured", () => {
+    it("recognises the URL even when its host is not a configured instance", () => {
         const output = "origin\tgit@gitlab.com:group/proj.git (fetch)\n";
         expect(pickFromRemoteOutput(output, ["gitlab.com"])).toEqual({ host: "gitlab.com", path: "group/proj" });
-        // 配的是自建实例时，一个 gitlab.com 的克隆不该被当成这个插件的项目。
-        expect(pickFromRemoteOutput(output, ["gitlab.example.com"])).toBeNull();
+        // 配的是自建实例、克隆却来自另一个 GitLab 地址：仍然解析出目标，交给上层判断是否同一处。
+        expect(pickFromRemoteOutput(output, ["gitlab.example.com"])).toEqual({ host: "gitlab.com", path: "group/proj" });
+        expect(pickRemote(output, ["gitlab.example.com"])).toEqual({
+            target: { host: "gitlab.com", path: "group/proj" },
+            matched: false,
+        });
     });
 
-    it("ignores push urls and non-GitLab hosts", () => {
+    it("ignores push urls and forges that are definitely not GitLab", () => {
         expect(pickFromRemoteOutput("origin\tgit@code.example.net:a/b.git (push)")).toBeNull();
-        // 什么实例都没配时只认默认实例，不把任意 host 当成 self-hosted GitLab。
+        expect(pickFromRemoteOutput("origin\tgit@github.com:acme/proj.git (fetch)")).toBeNull();
         expect(pickFromRemoteOutput("origin\tgit@gitlab.com:g/p.git (fetch)")).toEqual({ host: "gitlab.com", path: "g/p" });
     });
 });
@@ -108,6 +113,7 @@ describe("projectFromGitFiles", () => {
         const files = fakeFiles({ "/Users/me/proj/.git/config": CONFIG, "/Users/me/proj/src/index.ts": "" });
         await expect(projectFromGitFiles(files, "/Users/me/proj/src", ["gitlab.example.com"])).resolves.toEqual({
             kind: "project",
+            matched: true,
             target: { host: "gitlab.example.com", path: "group/sub/proj" },
         });
     });
@@ -122,15 +128,22 @@ describe("projectFromGitFiles", () => {
     });
 
     it("separates a non-GitLab repo from a folder with no git", async () => {
-        const other = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@code.example.net:acme/proj.git\n' });
+        const other = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@github.com:acme/proj.git\n' });
         await expect(projectFromGitFiles(other, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
+        // 未知的自建地址：仍解析出目标，但标成未匹配，好让界面提示「加为实例」。
+        const unknown = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = http://10.0.0.9:8080/g/p.git\n' });
+        await expect(projectFromGitFiles(unknown, "/code/proj")).resolves.toEqual({
+            kind: "project",
+            matched: false,
+            target: { host: "10.0.0.9:8080", path: "g/p" },
+        });
         await expect(projectFromGitFiles(fakeFiles({}), "/code/plain")).resolves.toEqual({ kind: "not-git" });
     });
 
     it("honours the configured instances", async () => {
         const files = fakeFiles({ "/code/proj/.git/config": CONFIG });
-        await expect(projectFromGitFiles(files, "/code/proj", ["gitlab.example.com"])).resolves.toMatchObject({ kind: "project" });
-        await expect(projectFromGitFiles(files, "/code/proj", ["gitlab.com"])).resolves.toEqual({ kind: "no-remote" });
+        await expect(projectFromGitFiles(files, "/code/proj", ["gitlab.example.com"])).resolves.toMatchObject({ kind: "project", matched: true });
+        await expect(projectFromGitFiles(files, "/code/proj", ["gitlab.com"])).resolves.toMatchObject({ kind: "project", matched: false });
     });
 });
 
@@ -145,6 +158,36 @@ describe("pathMatchesProject", () => {
 });
 
 describe("ProjectProbeCache", () => {
+    it("maps an internal-address clone onto the configured instance", async () => {
+        // 实测场景：remote 指向内网 IP:端口，用户登录的是同一台服务器的域名。
+        const fake = createFakeGlab();
+        fake.remotes["/code/proj"] = "origin\thttp://10.0.0.9:8080/group/sub/proj.git (fetch)\n";
+        fake.projects["gitlab.example.com:group/sub/proj"] = { todos: [], mergeRequests: [] };
+        const probes = new ProjectProbeCache(new GlabClient(fake.run), () => ["gitlab.example.com"]);
+        probes.probe("/code/proj");
+        await vi.waitFor(() =>
+            expect(probes.peek("/code/proj")).toEqual({
+                kind: "project",
+                matched: true,
+                target: { host: "gitlab.example.com", path: "group/sub/proj" },
+            }),
+        );
+    });
+
+    it("keeps the unknown host visible when no instance has that project", async () => {
+        const fake = createFakeGlab();
+        fake.remotes["/code/other"] = "origin\thttp://10.0.0.9:8080/acme/other.git (fetch)\n";
+        const probes = new ProjectProbeCache(new GlabClient(fake.run), () => ["gitlab.example.com"]);
+        probes.probe("/code/other");
+        await vi.waitFor(() =>
+            expect(probes.peek("/code/other")).toEqual({
+                kind: "project",
+                matched: false,
+                target: { host: "10.0.0.9:8080", path: "acme/other" },
+            }),
+        );
+    });
+
     it("identifies the clone even when git cannot run", async () => {
         const probes = new ProjectProbeCache(
             gitThatCannotStart(),
@@ -156,6 +199,7 @@ describe("ProjectProbeCache", () => {
         await vi.waitFor(() =>
             expect(probes.peek("/Users/me/proj")).toEqual({
                 kind: "project",
+                matched: true,
                 target: { host: "gitlab.example.com", path: "group/sub/proj" },
             }),
         );

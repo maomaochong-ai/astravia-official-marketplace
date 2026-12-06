@@ -212,3 +212,26 @@ describe("HTTP method", () => {
         expect(args[args.indexOf("--method") + 1]).toBe("GET");
     });
 });
+
+describe("project ids", () => {
+    it("falls back to a numeric id when the instance rejects encoded paths", async () => {
+        const fake = createFakeGlab();
+        fake.rejectPathStyleIds = true;
+        fake.projects["gitlab.com:group/sub/proj"] = { todos: [], mergeRequests: [] };
+        const client = new GlabClient(fake.run);
+
+        const ref = await client.projectRef("gitlab.com", "group/sub/proj");
+        expect(ref).toMatch(/^\d+$/);
+        // 第二次走缓存，不再多打一次搜索请求。
+        fake.calls.length = 0;
+        await expect(client.projectRef("gitlab.com", "group/sub/proj")).resolves.toBe(ref);
+        expect(fake.calls).toHaveLength(0);
+    });
+
+    it("keeps the encoded path when the project cannot be found", async () => {
+        const fake = createFakeGlab();
+        fake.rejectPathStyleIds = true;
+        const client = new GlabClient(fake.run);
+        await expect(client.projectRef("gitlab.com", "group/missing")).resolves.toBe("group%2Fmissing");
+    });
+});

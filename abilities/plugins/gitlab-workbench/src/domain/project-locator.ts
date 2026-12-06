@@ -20,7 +20,8 @@ export interface RepoFileReader {
 }
 
 export type DiskProbe =
-    | { kind: "project"; target: RemoteTarget }
+    /** `matched=false` 表示 remote 指向的地址不在已配置实例里（常见于「同一台服务器、内网 IP 与域名两种地址」）。 */
+    | { kind: "project"; target: RemoteTarget; matched: boolean }
     /** `.git` 在，但没有指向 GitLab 的 remote（别的代码托管服务 / 无远程 / 只有 pushurl）。 */
     | { kind: "no-remote" }
     /** 一路上都没找到 `.git`。 */
@@ -115,6 +116,13 @@ async function remoteUrlsFromDisk(fs: RepoFileReader, startDir: string): Promise
  * 会把别的代码托管服务上的克隆当成 self-hosted 项目，而这正是最不该出错的那个判断。
  * 自建实例的克隆在用户把它加进设置之前，本来就无从得知。
  */
+/** 明确不是 GitLab 的托管服务：未配置它们的地址时不当作 GitLab 项目。 */
+const OTHER_FORGES = ["github.com", "bitbucket.org", "gitee.com", "codeberg.org", "coding.net", "dev.azure.com", "git.sr.ht"];
+
+function isOtherForge(host: string): boolean {
+    return OTHER_FORGES.some((forge) => host === forge || host.endsWith(`.${forge}`));
+}
+
 function allowedHosts(hosts: readonly string[]): string[] {
     const explicit = hosts.map((host) => normalizeHost(host)).filter((host): host is string => Boolean(host));
     return explicit.length ? explicit : [DEFAULT_HOST];
@@ -127,11 +135,17 @@ export async function projectFromGitFiles(fs: RepoFileReader, startDir: string, 
     const { urls, foundGit } = await remoteUrlsFromDisk(fs, startDir);
     if (!foundGit) return { kind: "not-git" };
     const allowed = allowedHosts(hosts);
+    // 先按已配置实例匹配；匹配不上但 URL 明显是 GitLab 形态时，仍返回目标并标记 matched=false，
+    // 交给上层去判断「是不是同一台服务器的另一个地址」。
     for (const url of urls) {
         for (const host of allowed) {
             const target = parseGitlabRemote(url, host);
-            if (target) return { kind: "project", target };
+            if (target) return { kind: "project", target, matched: true };
         }
+    }
+    for (const url of urls) {
+        const target = parseGitlabRemote(url);
+        if (target && !isOtherForge(target.host)) return { kind: "project", target, matched: false };
     }
     return { kind: "no-remote" };
 }
@@ -143,9 +157,25 @@ export async function projectAtPath(glab: GlabClient, path: string, hosts: reado
     return pickFromRemoteOutput(remotes, hosts);
 }
 
+/** 同 projectAtPath，但带上 `matched`。 */
+export async function projectAtPathDetailed(glab: GlabClient, path: string, hosts: readonly string[] = []): Promise<{ target: RemoteTarget; matched: boolean } | null> {
+    const remotes = await glab.git(["remote", "-v"], path);
+    if (!remotes) return null;
+    return pickRemote(remotes, hosts);
+}
+
 /** `git remote -v` 的文本 → 项目标识。origin 优先，其次是列表里第一个能认出的 GitLab remote。 */
 export function pickFromRemoteOutput(remotes: string, hosts: readonly string[] = []): RemoteTarget | null {
-    const lines = remotes.split("\n").filter(Boolean);
+    return pickRemote(remotes, hosts)?.target ?? null;
+}
+
+/** 同 pickFromRemoteOutput，但带 `matched`：是否与已配置实例一致。 */
+export function pickRemote(remotes: string, hosts: readonly string[] = []): { target: RemoteTarget; matched: boolean } | null {
+    // 只看 fetch 地址：只有 push url 的 remote 拉不到内容，不算这个目录的来源。
+    const lines = remotes
+        .split("\n")
+        .filter(Boolean)
+        .filter((line) => !line.includes("(push)"));
     const ordered = [...lines.filter((line) => line.startsWith("origin")), ...lines];
     const allowed = allowedHosts(hosts);
     for (const line of ordered) {
@@ -153,8 +183,14 @@ export function pickFromRemoteOutput(remotes: string, hosts: readonly string[] =
         if (!url) continue;
         for (const host of allowed) {
             const target = parseGitlabRemote(url, host);
-            if (target) return target;
+            if (target) return { target, matched: true };
         }
+    }
+    for (const line of ordered) {
+        const url = line.split(/\s+/)[1];
+        if (!url) continue;
+        const target = parseGitlabRemote(url);
+        if (target && !isOtherForge(target.host)) return { target, matched: false };
     }
     return null;
 }
