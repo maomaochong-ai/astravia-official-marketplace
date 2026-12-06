@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { INSTALL_COMMANDS, installAndLoginPrompt, platformOf, type PlatformKey } from "../../../domain/connect-guide";
 import { DEFAULT_HOST } from "../../../domain/instance";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -32,6 +32,21 @@ export function ConnectPanel({
 }) {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
+    const [found, setFound] = useState<{ file: string; version: string } | null>(null);
+
+    // 定位结果直接展示：找到了就写出版本与路径，没找到也不让人猜。
+    useEffect(() => {
+        let live = true;
+        void deps.client
+            .describeExecutable()
+            .then((result) => {
+                if (live) setFound(result);
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [deps.client]);
     const platform: PlatformKey = typeof navigator === "undefined" ? "other" : platformOf(navigator.userAgent);
     const target = { host: host || DEFAULT_HOST };
 
@@ -80,6 +95,12 @@ export function ConnectPanel({
             ]}
         >
             {t(`connect.${need}.body`, { host: target.host, command: INSTALL_COMMANDS[platform], message: message ?? "" })}
+            {found && need === "not-installed" ? (
+                <span className="mt-1 block max-w-sm text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">{t("connect.foundButBlocked")}</span>
+            ) : null}
+            <span className="mt-1 block font-mono text-[10px] break-all text-muted-foreground/70">
+                {found ? `glab ${found.version || "?"} · ${found.file}` : `plugin ${deps.version}`}
+            </span>
         </EmptyState>
     );
 }

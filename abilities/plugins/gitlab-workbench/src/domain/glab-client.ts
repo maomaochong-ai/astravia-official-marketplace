@@ -153,11 +153,6 @@ function describeMode(mode: ExecMode): string {
     return mode.file;
 }
 
-/** 缓存里存的是路径；按「有没有目录分隔符」还原成 direct / shell（env-path 由缓存命中时的探测重建）。 */
-function parseMode(file: string): ExecMode {
-    return isPath(file) ? { kind: "shell", file } : { kind: "direct", file };
-}
-
 function isPath(file: string): boolean {
     return file.includes("/") || file.includes("\\");
 }
@@ -239,8 +234,8 @@ export class GlabClient {
         this.lastFailure = null;
         const cached = RESOLVE_CACHE.get(this.run as unknown as object);
         if (cached !== undefined) {
-            this.mode = cached ? parseMode(cached) : null;
-            return cached;
+            this.mode = cached ? (JSON.parse(cached) as ExecMode) : null;
+            return this.mode ? describeMode(this.mode) : null;
         }
 
         const tried = new Set<string>();
@@ -313,8 +308,27 @@ export class GlabClient {
             }
         }
 
-        RESOLVE_CACHE.set(this.run as unknown as object, found);
+        RESOLVE_CACHE.set(this.run as unknown as object, this.mode ? JSON.stringify(this.mode) : null);
         return found;
+    }
+
+    /** 已解析到的可执行文件与版本（给界面显示「真的找到了」）。 */
+    async describeExecutable(): Promise<{ file: string; version: string } | null> {
+        const file = await this.locate();
+        if (!file || !this.mode) return null;
+        try {
+            const mode = this.mode;
+            const result =
+                mode.kind === "shell"
+                    ? await this.runShellPath(mode.file, ["--version"], 8_000)
+                    : mode.kind === "env-path"
+                      ? await this.runWithDirPath(mode.dir, ["--version"], 8_000)
+                      : await this.run(mode.file, ["--version"], { timeoutMs: 8_000 });
+            const version = result.stdout.trim().split(/\r?\n/)[0] ?? "";
+            return { file, version };
+        } catch {
+            return { file, version: "" };
+        }
     }
 
     /** 探测一次：成功返回 true；失败时记下第一条真实原因。 */
@@ -379,10 +393,16 @@ export class GlabClient {
         return this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs });
     }
 
-    /** 名字 + 子进程 `PATH=<dir>`：不依赖 shell，也不依赖进程 PATH。 */
+    /**
+     * 名字 + 子进程 PATH：不依赖 shell，也不依赖进程 PATH。
+     *
+     * 键名必须是 **`Path`**（Windows）——宿主用 cross-spawn 解析命令，它通过
+     * `path-key` 取 `env.Path`；只传大写的 `PATH` 会让它读不到、退回进程旧 PATH，
+     * 于是「明明传了目录还是找不到」。POSIX 上是 `PATH`。
+     */
     private async runWithDirPath(dir: string, args: string[], timeoutMs = TIMEOUT_MS) {
         if (!dir) throw new Error("No directory to look in");
-        return this.run("glab", args, { env: { PATH: dir }, timeoutMs });
+        return this.run("glab", args, { env: this.windowsShell ? { Path: dir } : { PATH: dir }, timeoutMs });
     }
 
     /** 这次解析用的是不是 Windows 的 shell（cmd）而不是 POSIX sh。 */

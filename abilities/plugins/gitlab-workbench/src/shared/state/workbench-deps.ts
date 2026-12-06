@@ -20,4 +20,6 @@ export interface WorkbenchDeps {
     openProject: (target: RemoteTarget) => void;
     /** Asks the workbench to open the login dialog for an instance. */
     login: (host: string) => void;
+    /** Plugin version, shown in the panels so a stale build is visible at a glance. */
+    version: string;
 }

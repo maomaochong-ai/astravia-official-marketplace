@@ -114,7 +114,8 @@ describe("locating glab", () => {
             const run = vi.fn(async (file: string, args: string[], options?: { env?: Record<string, string> }) => {
                 if (file === "glab" || file === "glab.exe") {
                     // 只有把该目录放进子进程 PATH 时才找得到——这正是「PATH 是启动快照」的模拟。
-                    if (options?.env?.PATH === dir) {
+                    // 宿主用 cross-spawn，它按 path-key 读 `Path`（Windows）；断言这里必须能读到。
+                if (options?.env?.Path === dir || options?.env?.PATH === dir) {
                         return args[0] === "--version"
                             ? { stdout: "glab 1.135.0", stderr: "", exitCode: 0 }
                             : { stdout: "[]", stderr: "", exitCode: 0 };

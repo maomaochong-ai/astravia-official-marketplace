@@ -38,6 +38,8 @@ const deps = {
     openWorkbench: vi.fn(),
     openProject: vi.fn(),
     store: { requestSettings: vi.fn() },
+    version: "0.1.2",
+    client: { describeExecutable: async () => null },
 } as unknown as WorkbenchDeps;
 
 const todo = (id: number, iid: number, title: string) => ({

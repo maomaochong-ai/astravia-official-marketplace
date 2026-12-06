@@ -113,6 +113,7 @@ export default definePlugin({
             setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
             openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
             insertPrompt: (text) => ctx.conversation.insertText(text),
+            version: ctx.plugin.version,
             login: (host) => {
                 store.requestLogin(host);
                 ctx.ui.openWorkspaceView(VIEW_ID);
