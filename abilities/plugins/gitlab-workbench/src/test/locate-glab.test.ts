@@ -107,12 +107,31 @@ describe("locating glab", () => {
             await expect(client.api("todos")).rejects.toMatchObject({ code: "not-installed" });
         }));
 
-    it("finds a winget per-user install through %LOCALAPPDATA%, not the stale PATH", async () =>
+    it("finds a winget per-user install through the home directory from git config", async () =>
         withWindowsAgent(async () => {
-            const target = "C:\\Users\\me\\AppData\\Local\\Programs\\glab\\glab.exe";
-            const host = fakeHost({ installedAt: target, lookup: false, home: "C:\\Users\\me\\AppData\\Local\r\n" });
-            const client = new GlabClient(host.run);
-            expect(await client.locate()).toBe(target);
+            const dir = "C:\\Users\\me\\AppData\\Local\\Programs\\glab";
+            const exe = `${dir}\\glab.exe`;
+            const run = vi.fn(async (file: string, args: string[], options?: { env?: Record<string, string> }) => {
+                if (file === "glab" || file === "glab.exe") {
+                    // 只有把该目录放进子进程 PATH 时才找得到——这正是「PATH 是启动快照」的模拟。
+                    if (options?.env?.PATH === dir) {
+                        return args[0] === "--version"
+                            ? { stdout: "glab 1.135.0", stderr: "", exitCode: 0 }
+                            : { stdout: "[]", stderr: "", exitCode: 0 };
+                    }
+                    throw Object.assign(new Error("spawn glab ENOENT"), { code: "ENOENT" });
+                }
+                if (file === "where") return { stdout: "", stderr: "INFO: Could not find files", exitCode: 1 };
+                if (file === "git" && args.includes("--show-origin")) {
+                    // git 会把非 ASCII 与引号一起输出；这里验证 homeFromGitConfig 能解析。
+                    return { stdout: 'file:"C:/Users/me/.gitconfig"\tuser.name=me\r\n', stderr: "", exitCode: 0 };
+                }
+                return { stdout: "", stderr: "not found", exitCode: 1 };
+            });
+            const client = new GlabClient(run as never);
+            expect(await client.locate()).toBe(exe);
+            // 不需要 cmd：整条探测链都没有经过 shell。
+            expect(run.mock.calls.some((call) => call[0] === "cmd")).toBe(false);
         }));
 
     it("uses a path the user typed in settings before anything else", async () =>

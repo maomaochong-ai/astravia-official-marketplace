@@ -7,6 +7,7 @@ import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, l
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { SectionHeading } from "../../../shared/components/section-heading";
 import { ProjectStatsCard } from "./project-stats-card";
@@ -204,7 +205,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     return (
         <div className="flex h-full min-h-0 flex-col">
             <header className="flex items-center gap-1 px-3 pt-3 pb-2">
-                <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-4 shrink-0 text-muted-foreground" />
+                <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={target.path}>
                     {target.path}
                 </span>

@@ -1,12 +1,13 @@
 /**
  * 在本机验证「找不到 glab」这套定位逻辑。
  *
- * 不用启动 Astravia，也不用插件运行时：把 locate() 的四步按同样顺序走一遍，打印每一步的
- * 结果与最终命中的路径。用户装完 glab 仍然显示「未安装」时，跑这个脚本就能看出断在哪一步：
+ * 不用启动 Astravia：把 locate() 的四步按同样顺序走一遍，打印每一步的结果与最终命中的路径。
+ * 用户装完 glab 仍然显示「未安装」时，跑这个脚本就能看出断在哪一步：
  *
  *   node scripts/where-glab.mjs
  *
- * 与插件里 src/domain/glab-client.ts 的 locate() 保持一致（候选清单、shell 包装、PATHEXT）。
+ * 与 src/domain/glab-client.ts 的 locate() 一致：候选只看**目录**，执行时把目录放进子进程
+ * 的 PATH 再按名字跑 `glab`（libuv 用这个 PATH 查找），所以整条链不需要 cmd/sh。
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -14,14 +15,22 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 const windows = process.platform === "win32";
+const name = windows ? "glab.exe" : "glab";
 
-async function works(file) {
+/** 以某个目录为 PATH 跑一次 `glab --version`。 */
+async function probeDir(dir) {
     try {
-        // Windows 传绝对路径必须 `cmd /c <path> <args…>`：交给 libuv 转义，带空格的路径才对。
-        const hasPath = file.includes("/") || file.includes("\\");
-        const cmd = windows && hasPath ? "cmd" : file;
-        const args = cmd === "cmd" ? ["/c", file, "--version"] : ["--version"];
-        const { stdout } = await run(cmd, args, { timeout: 8000, windowsHide: true });
+        const { stdout } = await run("glab", ["--version"], { env: { PATH: dir }, timeout: 8000, windowsHide: true });
+        return stdout.trim();
+    } catch {
+        return null;
+    }
+}
+
+/** PATH 上的名字（不覆盖 env）。 */
+async function probeName() {
+    try {
+        const { stdout } = await run("glab", ["--version"], { timeout: 8000, windowsHide: true });
         return stdout.trim();
     } catch {
         return null;
@@ -30,92 +39,95 @@ async function works(file) {
 
 async function lookupOnPath() {
     try {
-        const { stdout } = await run(windows ? "where" : "which", ["glab"], { timeout: 8000, windowsHide: true });
+        const { stdout } = await run(windows ? "where" : "which", [name], { timeout: 8000, windowsHide: true });
         return stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     } catch {
         return [];
     }
 }
 
-async function environmentHome() {
+async function homeFromGit() {
     try {
-        const { stdout } = await run(windows ? "cmd" : "sh", [windows ? "/c" : "-c", windows ? "echo %LOCALAPPDATA%" : "printf %s \"$HOME\""], {
-            timeout: 8000,
-            windowsHide: true,
-        });
-        const value = stdout.trim();
-        if (!value || value.includes("%LOCALAPPDATA%")) return null;
-        return windows ? value.replace(/[\\/]AppData[\\/]Local$/i, "").replace(/\\/g, "/") : value;
+        const { stdout } = await run("git", ["config", "--global", "--list", "--show-origin"], { timeout: 10000, windowsHide: true });
+        for (const line of stdout.split(/\r?\n/)) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith("file:")) continue;
+            const raw = trimmed.slice(5).split("\t")[0] ?? "";
+            const bytes = [];
+            const value = /^"(.*)"$/.exec(raw)?.[1] ?? raw;
+            for (let i = 0; i < value.length; i += 1) {
+                const octal = /^[0-7]{3}$/.test(value.slice(i + 1, i + 4)) ? value.slice(i + 1, i + 4) : null;
+                if (value[i] === "\\" && octal) {
+                    bytes.push(parseInt(octal, 8));
+                    i += 3;
+                    continue;
+                }
+                for (const byte of new TextEncoder().encode(value[i])) bytes.push(byte);
+            }
+            const path = new TextDecoder().decode(new Uint8Array(bytes));
+            const home = /^(.*?)[\\/]\.gitconfig$/i.exec(path)?.[1];
+            if (home) return home.replace(/\\/g, "/");
+        }
     } catch {
-        return null;
+        // git 不可用：继续往下走。
     }
+    return null;
 }
 
-function candidatesFromHome(home, isWindows) {
-    if (isWindows) {
+function dirsFromHome(home) {
+    if (windows) {
         const root = home.replace(/\//g, "\\").replace(/\\+$/, "");
         const local = `${root}\\AppData\\Local`;
-        return [
-            `${local}\\Programs\\glab\\glab.exe`,
-            `${local}\\Programs\\GitLab CLI\\glab.exe`,
-            `${local}\\Programs\\GitLab CLI\\bin\\glab.exe`,
-            `${local}\\Microsoft\\WinGet\\Links\\glab.exe`,
-            `${root}\\scoop\\shims\\glab.exe`,
-        ];
+        return [`${local}\\Programs\\glab`, `${local}\\Programs\\GitLab CLI\\bin`, `${local}\\Microsoft\\WinGet\\Links`, `${root}\\scoop\\shims`];
     }
     const root = home.replace(/\\/g, "/").replace(/\/+$/, "");
-    return [`${root}/.local/bin/glab`, `${root}/bin/glab`];
+    return [`${root}/.local/bin`, `${root}/bin`];
 }
 
-const found = [];
-console.log(`platform: ${process.platform}  shell: ${windows ? "cmd" : "sh"}`);
+const systemDirs = windows
+    ? ["C:\\Program Files\\GitLab CLI\\bin", "C:\\Program Files\\glab", "C:\\ProgramData\\chocolatey\\bin"]
+    : ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/opt/local/bin"];
 
-// 1. PATH 上的名字
-let version = await works("glab");
-console.log(`1. PATH 上的 glab            → ${version ?? "未命中"}`);
-if (version) found.push({ step: 1, file: "glab", version });
+console.log(`platform: ${process.platform}`);
 
-// 2. where / which
-const onPath = await lookupOnPath();
-console.log(`2. ${windows ? "where" : "which"} glab            → ${onPath.length ? onPath.join(", ") : "未命中"}`);
-for (const file of onPath) {
-    if (found.length) break;
-    version = await works(file);
-    if (version) found.push({ step: 2, file, version });
-}
+let hit = null;
+let version = await probeName();
+console.log(`1. PATH 上的 glab              → ${version ?? "未命中"}`);
+if (version) hit = { step: 1, where: "PATH", version };
 
-// 3. 环境变量拼出的 per-user 安装位置
-const home = await environmentHome();
-console.log(`3. ${windows ? "%LOCALAPPDATA%" : "$HOME"}        → ${home ?? "拿不到"}`);
-if (home) {
-    for (const file of candidatesFromHome(home, windows)) {
-        const exists = existsSync(file);
-        if (!exists) continue;
-        version = await works(file);
-        console.log(`   ${exists ? "存在" : "缺失"}  ${file}  → ${version ?? "跑不起来"}`);
-        if (version && !found.length) found.push({ step: 3, file, version });
+if (!hit) {
+    const onPath = await lookupOnPath();
+    console.log(`2. ${windows ? "where" : "which"} glab                → ${onPath.length ? onPath.join(", ") : "未命中"}`);
+    for (const file of onPath) {
+        const dir = file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
+        version = await probeDir(dir);
+        console.log(`   以 ${dir} 为 PATH 运行        → ${version ?? "跑不起来"}`);
+        if (version) {
+            hit = { step: 2, where: file, version };
+            break;
+        }
     }
 }
 
-// 4. 系统级目录
-for (const file of windows
-    ? ["C:\\Program Files\\GitLab CLI\\bin\\glab.exe", "C:\\Program Files\\glab\\glab.exe", "C:\\ProgramData\\chocolatey\\bin\\glab.exe"]
-    : ["/usr/local/bin/glab", "/opt/homebrew/bin/glab", "/usr/bin/glab"]) {
-    if (found.length) break;
-    if (!existsSync(file)) continue;
-    version = await works(file);
-    console.log(`4. ${file} → ${version ?? "跑不起来"}`);
-    if (version) found.push({ step: 4, file, version });
+if (!hit) {
+    const home = await homeFromGit();
+    console.log(`3. git config 推出的家目录     → ${home ?? "拿不到"}`);
+    for (const dir of [...(home ? dirsFromHome(home) : []), ...systemDirs]) {
+        version = await probeDir(dir);
+        const exists = existsSync(`${dir}${windows ? "\\" : "/"}${name}`);
+        console.log(`   ${exists ? "存在" : "缺失"}  ${dir}  → ${version ?? "跑不起来"}`);
+        if (version) {
+            hit = { step: 3, where: `${dir}${windows ? "\\" : "/"}${name}`, version };
+            break;
+        }
+    }
 }
 
 console.log("");
-if (found.length) {
-    console.log(`命中：第 ${found[0].step} 步 → ${found[0].file}（${found[0].version}）`);
-    if (found[0].step === 1 && version) {
-        console.log("插件里这一步等价于直接跑 `glab`；若插件仍说未安装，检查清单是否声明了 glab。");
-    }
+if (hit) {
+    console.log(`命中：第 ${hit.step} 步 → ${hit.where}（${hit.version}）`);
     process.exitCode = 0;
 } else {
-    console.log("四步都没有命中：glab 确实不在这台机器上，或安装目录不在上述位置。");
+    console.log("所有候选都没命中：glab 确实不在这台机器上，或装在别的目录。");
     process.exitCode = 1;
 }

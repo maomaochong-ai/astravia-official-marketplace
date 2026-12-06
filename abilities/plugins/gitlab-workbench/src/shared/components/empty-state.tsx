@@ -1,5 +1,6 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import type { ReactNode } from "react";
+import { GitLabMark } from "./gitlab-mark";
 
 /**
  * A centred message with an illustration, an optional body and a stack of actions.
@@ -27,7 +28,11 @@ export function EmptyState({
     return (
         <div className="flex flex-col items-center justify-center gap-2.5 px-6 py-10 text-center" role="status">
             <span aria-hidden="true" className={`flex size-12 items-center justify-center rounded-2xl ${ring}`}>
-                <span className={tone === "warning" ? "icon-[solar--danger-triangle-linear] size-6" : "icon-[solar--gitlab-bold] size-6"} />
+                {tone === "warning" ? (
+                    <span aria-hidden="true" className="icon-[solar--danger-triangle-linear] size-6" />
+                ) : (
+                    <GitLabMark className="size-6" />
+                )}
             </span>
             <p className="m-0 text-sm font-medium text-foreground">{title}</p>
             {children ? <p className="m-0 max-w-sm text-xs leading-relaxed text-muted-foreground">{children}</p> : null}

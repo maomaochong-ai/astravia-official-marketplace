@@ -32,6 +32,36 @@ The settings button lives only in the host page header; panels do not carry a se
 
 ### After installing, retry works
 
+Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin resolves it in four steps, cheapest first, **without needing a shell**:
+
+1. `glab` on `PATH` (works once the app restarts);
+2. `where glab.exe` / `which glab`, then the directory it reports;
+3. the home directory from `git config --global --list --show-origin` (git is a declared command and needs no shell), expanded to the per-user install directories — `%LOCALAPPDATA%\Programs\glab`, `%LOCALAPPDATA%\Microsoft\WinGet\Links`, `~/scoop/shims`, `~/.local/bin`, …;
+4. the usual system directories.
+
+Each candidate is proved by running `glab --version` with that folder placed in the child's `PATH` — libuv resolves the executable from the environment you pass, so no absolute path has to be handed to `command.run` (which only allows declared command names). When the user *has* allowed `cmd` / `sh`, an absolute path is executed through them instead; if not, the env-`PATH` route is used and nothing breaks.
+
+The answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing; no restart, no terminal.
+
+To see which step succeeds on this machine, run the same four steps outside Astravia:
+
+```bash
+node scripts/where-glab.mjs
+```
+
+### Signing in from the plugin
+
+Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
+
+- **Missing CLI** → *Let the AI install it* (a prompt with the platform's install command), or *Copy the command*.
+- **Installed, not signed in** → a **login dialog inside the plugin**: it opens the instance's token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, takes the token, runs `glab auth login --hostname <host> --token …`, then verifies with a real request and refreshes the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
+
+Self-hosted instances usually cannot finish the browser OAuth callback (VPN, internal DNS, an `issuer` that points at an internal address), which is why the token path is the primary one rather than a fallback.
+
+The settings button lives only in the host page header; panels do not carry a second copy.
+
+### After installing, retry works
+
 Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself:
 
 1. `glab` on `PATH` (works once the app restarts);
@@ -137,7 +167,7 @@ Free instances expose approve, unapprove, reset and the approval state; approval
 | --- | --- |
 | `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitLab page and the project tab |
 | `ui.slot.tool-call` | Optional: renders `gitlab_inbox` as a list in the transcript. Without it the host's default tool row is used and nothing else changes. |
-| `agent.command.run` (`glab`, `git`, `where`, `which`, `cmd`, `sh`) | Read GitLab through `glab`; resolve a just-installed `glab` through the shell; detect clones with `git` |
+| `agent.command.run` (`glab`, `git`, `where`, `which`, `cmd`, `sh`) | Read GitLab through `glab`; find a just-installed `glab` (`where`/`which`, and `cmd`/`sh` only when an absolute path has to be executed); detect clones with `git` |
 | `agent.session.write` | Put a hand-off brief into the conversation input |
 | `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
 | `storage.read`, `storage.write` | Settings, clone map, last snapshot |
@@ -145,6 +175,10 @@ Free instances expose approve, unapprove, reset and the approval state; approval
 | `ui.slot.turn-card` | Optional: the one-line project summary under the latest reply. |
 | `fs.read` | Read `.git/config` when git cannot run |
 | `shell.openExternal` | Open merge requests, pipelines and jobs in the browser |
+
+## Icons
+
+The GitLab fox is an inline SVG (`src/shared/components/gitlab-mark.tsx`), not an Iconify name: Solar has no such brand mark, and `icon-[solar--gitlab-bold]` rendered as an empty square in the host. Brand marks must be the official shape, so it is drawn from the official logo path and follows `currentColor`.
 
 ## Files
 

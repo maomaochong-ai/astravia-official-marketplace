@@ -6,6 +6,7 @@ import { type RemoteTarget, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { TabBar, type TabItem } from "../../../shared/components/tab-bar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { relativeTime } from "../../../shared/formatters/relative-time";
@@ -266,7 +267,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                                             onClick={() => setProject({ host, path })}
                                             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-accent/45"
                                         >
-                                            <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-4 shrink-0 text-muted-foreground" />
+                                            <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
                                             <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-foreground">{path}</span>
                                             <span className="shrink-0 text-[10px] text-muted-foreground">{host}</span>
                                         </button>
@@ -368,7 +369,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         <h1 className="m-0 text-lg font-semibold tracking-tight">{t("view.title")}</h1>
                         {project ? (
                             <div className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                                <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-3.5 shrink-0" />
+                                <GitLabMark className="size-3.5 shrink-0 text-muted-foreground" />
                                 <span className="min-w-0 truncate font-medium text-foreground" title={`${project.host}/${project.path}`}>
                                     {project.path}
                                 </span>

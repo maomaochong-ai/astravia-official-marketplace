@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { pipelineTone } from "../../../domain/gitlab-types";
 import { listMergeRequests } from "../../../domain/merge-requests";
 import { projectId } from "../../../domain/instance";
+import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { useProjectProbe } from "../../current-project/hooks/use-project-probe";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -65,7 +66,7 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
             title={t("conversation.projectCard.open")}
             className="my-1.5 flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-border/40 bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent/40"
         >
-            <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-3.5 shrink-0" />
+            <GitLabMark className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 max-w-[16rem] truncate text-foreground">{target.path}</span>
             <span className="shrink-0">·</span>
             <span className="shrink-0 tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>

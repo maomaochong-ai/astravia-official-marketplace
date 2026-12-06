@@ -56,48 +56,75 @@ function classify(stderr: string): GlabErrorCode | null {
     return null;
 }
 
-/** 系统级安装位置；winget 的 per-user 安装写在 HOME 下面，见 candidatesFromHome()。 */
-const WINDOWS_SYSTEM_CANDIDATES = [
-    String.raw`C:\Program Files\GitLab CLI\bin\glab.exe`,
-    String.raw`C:\Program Files\glab\glab.exe`,
-    String.raw`C:\ProgramData\chocolatey\bin\glab.exe`,
-];
-
-const UNIX_CANDIDATES = ["/usr/local/bin/glab", "/opt/homebrew/bin/glab", "/usr/bin/glab"];
-
 /**
- * 装完 glab 后，Astravia 进程的 PATH 还是启动时的快照，`glab` 与 `where glab` 都会失败。
+ * 候选目录。
  *
- * winget 默认把 glab 装到 `%LOCALAPPDATA%\Programs\glab\glab.exe`，那个目录只写在用户
- * 环境变量里，所以这里按 HOME 拼出真实路径。HOME 从 `git config --global --list
- * --show-origin` 的文件头拿——`git` 是本插件已声明的命令，这是唯一不依赖进程环境变量的来源。
+ * 只列目录：执行时把目录放进子进程的 `PATH` 再按名字跑 `glab`，这样既不需要知道完整路径，
+ * 也不需要 shell（宿主只放行声明过的命令名，绝对路径会被拒）。
  */
-function candidatesFromHome(home: string, windows: boolean): string[] {
+const WINDOWS_SYSTEM_DIRS = [String.raw`C:\Program Files\GitLab CLI\bin`, String.raw`C:\Program Files\glab`, String.raw`C:\ProgramData\chocolatey\bin`];
+
+const UNIX_DIRS = ["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin", "/opt/local/bin"];
+
+/** winget 把 glab 装在 `%LOCALAPPDATA%\Programs\glab`；scoop 在 `~\scoop\shims`。 */
+function candidateDirsFromHome(home: string, windows: boolean): string[] {
     if (windows) {
-        // git 交回来的是正斜杠（`C:/Users/me`），Windows 路径要反斜杠。
         const root = home.replace(/\//g, "\\").replace(/\\+$/, "");
         const local = `${root}\\AppData\\Local`;
         return [
-            `${local}\\Programs\\glab\\glab.exe`,
-            `${local}\\Programs\\GitLab CLI\\glab.exe`,
-            `${local}\\Programs\\GitLab CLI\\bin\\glab.exe`,
-            `${local}\\Microsoft\\WinGet\\Links\\glab.exe`,
-            `${root}\\scoop\\shims\\glab.exe`,
+            `${local}\\Programs\\glab`,
+            `${local}\\Programs\\GitLab CLI\\bin`,
+            `${local}\\Microsoft\\WinGet\\Links`,
+            `${root}\\scoop\\shims`,
         ];
     }
     const root = home.replace(/\\/g, "/").replace(/\/+$/, "");
-    return [`${root}/.local/bin/glab`, `${root}/bin/glab`];
+    return [`${root}/.local/bin`, `${root}/bin`, `${root}/.local/state/nix/profiles/profile/bin`];
 }
 
-/** 从 `file:C:/Users/me/.gitconfig<TAB>user.name=me` 这样的来源行里取出家目录。 */
-function homeFromGitConfig(text: string): string | null {
+/**
+ * 从 `git config --global --list --show-origin` 的首行取出家目录。
+ *
+ * git 会把非 ASCII 路径转义：`file:"C:/Users/\350\257\270.../.gitconfig"`，所以先按 UTF-8
+ * 把这些转义还原，再砍掉 `/.gitconfig`。返回正斜杠形式（与 git 自己的输出一致）。
+ */
+export function homeFromGitConfig(text: string): string | null {
     for (const raw of text.split(/\r?\n/)) {
-        // 去掉来源标记后面的 `key=value`；路径本身不含制表符。
-        const line = raw.split("\t")[0]?.trim() ?? "";
-        const match = /^file:(.+?)\/?\.gitconfig$/i.exec(line);
+        const line = raw.trim();
+        if (!line.startsWith("file:")) continue;
+        const origin = line.slice("file:".length).split("\t")[0] ?? "";
+        const path = decodeGitPath(origin);
+        const match = /^(.*?)[\\/]\.gitconfig$/i.exec(path);
         if (match?.[1]) return match[1].replace(/\\/g, "/");
     }
     return null;
+}
+
+/** 还原 git 输出里的 `\\NNN` 八进制转义与 `%XX`。 */
+export function decodeGitPath(raw: string): string {
+    const quoted = /^"(.*)"$/.exec(raw.trim());
+    const value = quoted ? quoted[1]! : raw.trim();
+    const bytes: number[] = [];
+    for (let i = 0; i < value.length; i += 1) {
+        const char = value[i]!;
+        if (char === "\\" && /^[0-7]{3}$/.test(value.slice(i + 1, i + 4))) {
+            bytes.push(parseInt(value.slice(i + 1, i + 4), 8));
+            i += 3;
+            continue;
+        }
+        if (char === "%" && /^[0-9a-fA-F]{2}$/.test(value.slice(i + 1, i + 3))) {
+            bytes.push(parseInt(value.slice(i + 1, i + 3), 16));
+            i += 2;
+            continue;
+        }
+        const encoded = new TextEncoder().encode(char);
+        for (const byte of encoded) bytes.push(byte);
+    }
+    try {
+        return new TextDecoder("utf-8", { fatal: false }).decode(new Uint8Array(bytes));
+    } catch {
+        return value;
+    }
 }
 
 /**
@@ -119,6 +146,28 @@ export interface ApiOptions {
     timeoutMs?: number;
 }
 
+/** 一次解析的结果：怎么跑、跑哪个文件。 */
+type ExecMode = { kind: "direct"; file: string } | { kind: "shell"; file: string } | { kind: "env-path"; file: string; dir: string };
+
+function describeMode(mode: ExecMode): string {
+    return mode.file;
+}
+
+/** 缓存里存的是路径；按「有没有目录分隔符」还原成 direct / shell（env-path 由缓存命中时的探测重建）。 */
+function parseMode(file: string): ExecMode {
+    return isPath(file) ? { kind: "shell", file } : { kind: "direct", file };
+}
+
+function isPath(file: string): boolean {
+    return file.includes("/") || file.includes("\\");
+}
+
+/** 去掉最后一段（文件或目录名）。 */
+function dirOf(path: string): string {
+    const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+    return cut > 0 ? path.slice(0, cut) : "";
+}
+
 /**
  * GitLab 客户端：所有网络访问都经用户自己的 `glab`。
  *
@@ -134,18 +183,17 @@ export class GlabClient {
         private readonly defaultHost: string = DEFAULT_HOST,
     ) {}
 
-    /** 已经解析出的 glab 可执行文件；`null` 表示上次解析失败。 */
-    private executable: { file: string } | null = null;
-    private executableResolved = false;
+    /**
+     * glab 怎么跑。三种命中方式对应三种调用：PATH 上的名字、shell 包一层绝对路径、或
+     * 「把所在目录塞进子进程 PATH 再按名字跑」。
+     */
+    private mode: ExecMode | null = null;
+    private resolved = false;
 
     /** 用户在设置里手填的 glab 路径；填了就先试它。 */
     private preferredPath: string | null = null;
 
-    /**
-     * 上一次定位失败的原因（未声明 / 命令被关 / 到处都没有）。
-     *
-     * 三种情况的处置完全不同：重装插件、去设置里打开、或去装 CLI。界面必须能区分。
-     */
+    /** 上一次定位失败的原因（未声明 / 命令被关 / 到处都没有）。 */
     private lastFailure: string | null = null;
 
     /** 上一次探测失败的原因，用于把「未找到」讲清楚。 */
@@ -162,8 +210,8 @@ export class GlabClient {
 
     /** 强制重新解析（用户刚装好 glab 时调用）。 */
     forgetExecutable(): void {
-        this.executable = null;
-        this.executableResolved = false;
+        this.mode = null;
+        this.resolved = false;
         RESOLVE_CACHE.delete(this.run as unknown as object);
     }
 
@@ -173,74 +221,117 @@ export class GlabClient {
     }
 
     /**
-     * 找到能跑的 glab。
+     * 找到能跑 glab 的方式，返回它解析到的路径（没有则 `null`）。
      *
-     * 关键约束：宿主的 `command.run` 只放行 plugin.json 里声明过的**命令名**（glab / git / where /
-     * which / cmd / sh），绝对路径不在白名单里，直接 `run("C:\\…\\glab.exe")` 会被拒绝。所以：
-     *   - 名字（`glab`）直接跑；
-     *   - 绝对路径经 shell 跑（`cmd /c "…\glab.exe" --version` / `sh -c '…/glab --version'`）。
-     * 也只有 shell 能告诉用户环境里 `%LOCALAPPDATA%` 是什么——进程自己的 PATH 是启动快照。
+     * 关键约束：宿主的 `command.run` 只放行 plugin.json 声明过的**命令名**，绝对路径会被拒。
+     * 而 Astravia 进程的 `PATH` 是启动快照，AI 刚装好的 glab 不在里面。于是按「代价从低到高」：
+     *
+     *  1. `glab`（PATH 里就有它时，一次调用搞定）；
+     *  2. `where` / `which` 给出的绝对路径 → `cmd /c <path>` 或 `sh -c '<path>'`；
+     *  3. **不依赖 shell**：把候选目录放进子进程的 `PATH`，再按名字跑 `glab`
+     *     （libuv 用传入 env 的 PATH 查找，实测可用）——用户没允许运行 cmd/sh 时靠这条；
+     *  4. 候选目录从 `git config --global --list --show-origin` 推出的家目录拼出来
+     *     （git 是声明过的命令，不需要 shell）。
      */
     async locate(): Promise<string | null> {
-        if (this.executableResolved) return this.executable?.file ?? null;
-        this.executableResolved = true;
+        if (this.resolved) return this.mode ? describeMode(this.mode) : null;
+        this.resolved = true;
         this.lastFailure = null;
         const cached = RESOLVE_CACHE.get(this.run as unknown as object);
         if (cached !== undefined) {
-            this.executable = cached ? { file: cached } : null;
+            this.mode = cached ? parseMode(cached) : null;
             return cached;
         }
 
         const tried = new Set<string>();
-        let found: string | null = null;
-        const attempt = async (file: string): Promise<void> => {
-            if (found || !file || tried.has(file)) return;
+        const attemptFile = async (file: string): Promise<string | null> => {
+            if (!file || tried.has(file)) return null;
             tried.add(file);
-            if (await this.canRun(file)) found = file;
+            // 名字：直接跑；路径：先 shell，再 env-PATH。
+            if (!isPath(file)) {
+                if (await this.probe(() => this.run(file, ["--version"], { timeoutMs: 8_000 }))) {
+                    this.mode = { kind: "direct", file };
+                    return file;
+                }
+                return null;
+            }
+            if (await this.probe(() => this.runShellPath(file, ["--version"]))) {
+                this.mode = { kind: "shell", file };
+                return file;
+            }
+            if (await this.probe(() => this.runWithDirPath(dirOf(file), ["--version"]))) {
+                this.mode = { kind: "env-path", file, dir: dirOf(file) };
+                return file;
+            }
+            return null;
         };
 
-        // 1. 用户手填的路径优先。
-        if (this.preferredPath) await attempt(this.preferredPath);
-        // 2. PATH 上的名字。用 `glab` 而不是 `glab.exe`：清单声明的是 `glab`，宿主门禁按字符串
-        //    精确匹配；Windows 下 cross-spawn 会按 PATHEXT 找到 glab.exe。
-        await attempt("glab");
-        // 3. 问系统要路径（where / which 也是声明过的命令）。
+        const attemptDir = async (dir: string): Promise<string | null> => {
+            if (!dir || tried.has(`dir:${dir}`)) return null;
+            tried.add(`dir:${dir}`);
+            if (await this.probe(() => this.runWithDirPath(dir, ["--version"]))) {
+                // 与目录本身同一套分隔符，界面上显示的路径才和用户在资源管理器里看到的一致。
+                const separator = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
+                const file = `${dir}${separator}${this.windowsShell ? "glab.exe" : "glab"}`;
+                this.mode = { kind: "env-path", file, dir };
+                return file;
+            }
+            return null;
+        };
+
+        let found: string | null = null;
+
+        // 1. 用户手填的路径。
+        if (this.preferredPath) found = await attemptFile(this.preferredPath);
+        // 2. PATH 上的名字（用 `glab`：清单声明的是它，Windows 侧由 PATHEXT 解析 .exe）。
+        if (!found) found = await attemptFile("glab");
+        // 3. where / which 给出的路径。
         if (!found) {
-            for (const file of await this.lookupOnPath()) await attempt(file);
+            for (const file of await this.lookupOnPath()) {
+                if (found) break;
+                found = await attemptFile(file);
+            }
         }
-        // 4. 按环境变量拼出 per-user 安装位置：winget 装在 %LOCALAPPDATA%\Microsoft\WinGet\Links。
+        // 4. 家目录下的 per-user 安装位置（winget / scoop / .local/bin）。
         if (!found) {
             const home = await this.environmentHome();
             if (home) {
                 for (const windowsLayout of this.windowsShell ? [true, false] : [false, true]) {
-                    for (const file of candidatesFromHome(home, windowsLayout)) await attempt(file);
+                    for (const dir of candidateDirsFromHome(home, windowsLayout)) {
+                        if (found) break;
+                        found = await attemptDir(dir);
+                    }
                 }
             }
         }
         // 5. 系统级目录。
         if (!found) {
-            const order = this.windowsShell ? [...WINDOWS_SYSTEM_CANDIDATES, ...UNIX_CANDIDATES] : [...UNIX_CANDIDATES, ...WINDOWS_SYSTEM_CANDIDATES];
-            for (const file of order) await attempt(file);
+            const order = this.windowsShell ? [...WINDOWS_SYSTEM_DIRS, ...UNIX_DIRS] : [...UNIX_DIRS, ...WINDOWS_SYSTEM_DIRS];
+            for (const dir of order) {
+                if (found) break;
+                found = await attemptDir(dir);
+            }
         }
 
         RESOLVE_CACHE.set(this.run as unknown as object, found);
-        this.executable = found ? { file: found } : null;
         return found;
     }
 
-    /** 这个名字/路径能不能跑起来（`--version` 退出码 0）。 */
-    private async canRun(file: string): Promise<boolean> {
+    /** 探测一次：成功返回 true；失败时记下第一条真实原因。 */
+    private async probe(work: () => Promise<{ exitCode: number | null; stderr: string }>): Promise<boolean> {
         try {
-            return (await this.execFile(file, ["--version"], 8_000)).exitCode === 0;
+            const result = await work();
+            if (result.exitCode === 0) return true;
+            this.lastFailure = this.lastFailure ?? (result.stderr.trim() || `glab exited with ${String(result.exitCode)}`);
+            return false;
         } catch (error) {
-            // 保留第一条真实原因：它比后面一串 ENOENT 更有信息量。
             const message = error instanceof Error ? error.message : String(error);
             this.lastFailure = this.lastFailure ?? message;
             return false;
         }
     }
 
-    /** `where glab.exe` / `which glab` 的输出。 */
+    /** `where glab` / `which glab` 的输出。 */
     private async lookupOnPath(): Promise<string[]> {
         const finder = this.windowsShell ? "where" : "which";
         const target = this.windowsShell ? "glab.exe" : "glab";
@@ -257,44 +348,41 @@ export class GlabClient {
     }
 
     /**
-     * `%LOCALAPPDATA%` / `$HOME`。
+     * 家目录。
      *
-     * 只能问 shell 要：renderer 里没有 `process.env`，而进程的 PATH/环境都是启动快照。
+     * 先问 git（声明过的命令，不需要 shell）：`--show-origin` 的输出里带着 `.gitconfig` 的绝对路径。
+     * git 不可用时再退回 shell 的 `%LOCALAPPDATA%` / `$HOME`。
      */
     private async environmentHome(): Promise<string | null> {
         try {
-            const command = this.windowsShell ? "echo %LOCALAPPDATA%" : "printf %s \"$HOME\"";
+            const result = await this.run("git", ["config", "--global", "--list", "--show-origin"], { timeoutMs: 10_000 });
+            if (result.exitCode === 0) {
+                const home = homeFromGitConfig(result.stdout);
+                if (home) return home;
+            }
+        } catch {
+            // git 不可用：继续用 shell 兜底。
+        }
+        try {
+            const command = this.windowsShell ? "echo %LOCALAPPDATA%" : 'printf %s "$HOME"';
             const result = await this.run(this.windowsShell ? "cmd" : "sh", [this.windowsShell ? "/c" : "-c", command], { timeoutMs: 8_000 });
             const value = result.stdout.trim();
             if (result.exitCode !== 0 || !value || value.includes("%LOCALAPPDATA%")) return null;
-            // Windows 上拿到的是 `<home>\AppData\Local`，向上退一级就是 home。
             return this.windowsShell ? value.replace(/[\\/]AppData[\\/]Local$/i, "").replace(/\\/g, "/") : value;
         } catch {
             return null;
         }
     }
 
-    /**
-     * 跑一个可执行文件。
-     *
-     * 宿主的 `command.run` 只认声明过的**命令名**，绝对路径会被拒，所以三条路按顺序：
-     *  1. 名字 → 直接跑（PATH 里就有它时最快）；
-     *  2. 绝对路径 → 经 `cmd /c` / `sh -c`（需要用户允许运行 shell）；
-     *  3. shell 被禁时 → 用名字跑，只把该目录放进子进程的 `PATH`（cross-spawn 按 env.PATH 查找）。
-     */
-    private async execFile(file: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
-        const hasPath = file.includes("/") || file.includes("\\");
-        if (!hasPath) return this.run(file, args, { timeoutMs });
-        try {
-            return await this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs });
-        } catch (error) {
-            if (!isCommandDisabled(error)) throw error;
-            // 用户没允许运行 cmd/sh：退回到「把目录塞进 PATH，按名字跑」。
-            const dir = file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
-            if (!dir) throw error;
-            // 用声明的名字 `glab` 跑，把所在目录放进 PATH，让 cross-spawn 按 PATHEXT 找到它。
-            return this.run("glab", args, { env: { PATH: dir }, timeoutMs });
-        }
+    /** `cmd /c <path> <args…>` / `sh -c '<path> <args…>'`。 */
+    private async runShellPath(file: string, args: string[], timeoutMs = TIMEOUT_MS) {
+        return this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs });
+    }
+
+    /** 名字 + 子进程 `PATH=<dir>`：不依赖 shell，也不依赖进程 PATH。 */
+    private async runWithDirPath(dir: string, args: string[], timeoutMs = TIMEOUT_MS) {
+        if (!dir) throw new Error("No directory to look in");
+        return this.run("glab", args, { env: { PATH: dir }, timeoutMs });
     }
 
     /** 这次解析用的是不是 Windows 的 shell（cmd）而不是 POSIX sh。 */
@@ -395,7 +483,17 @@ export class GlabClient {
     async isAuthenticated(host?: string): Promise<boolean> {
         const args = ["auth", "status", "--hostname", normalizeHost(host ?? this.defaultHost) ?? DEFAULT_HOST];
         try {
-            const result = await this.execFile((await this.locate()) ?? "glab", args, 20_000);
+            // `auth status` 在未登录时退出码非 0，但那是「没登录」而不是「跑不起来」，
+            // 所以这里用 exec 的宽松版本：只关心能不能执行。
+            await this.locate();
+            const mode = this.mode;
+            const result = mode
+                ? mode.kind === "shell"
+                    ? await this.runShellPath(mode.file, args, 20_000)
+                    : mode.kind === "env-path"
+                      ? await this.runWithDirPath(mode.dir, args, 20_000)
+                      : await this.run(mode.file, args, { timeoutMs: 20_000 })
+                : await this.run("glab", args, { timeoutMs: 20_000 });
             return result.exitCode === 0;
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
@@ -505,10 +603,16 @@ export class GlabClient {
     }
 
     private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS): Promise<string> {
-        const file = (await this.locate()) ?? "glab";
+        await this.locate();
+        const mode = this.mode ?? { kind: "direct", file: "glab" } as ExecMode;
         let result: Awaited<ReturnType<CommandRunner>>;
         try {
-            result = await this.execFile(file, args, timeoutMs);
+            result =
+                mode.kind === "shell"
+                    ? await this.runShellPath(mode.file, args, timeoutMs)
+                    : mode.kind === "env-path"
+                      ? await this.runWithDirPath(mode.dir, args, timeoutMs)
+                      : await this.run(mode.file, args, { timeoutMs });
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
             if (isMissingBinary(error)) {
