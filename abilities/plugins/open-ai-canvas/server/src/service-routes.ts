@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { MANIFEST } from "./service-config.ts";
+import { MANIFEST, DATA_DIR } from "./service-config.ts";
 import { STATE, clearFailure, note, progressSnapshot } from "./preparation-state.ts";
 import { progressPage } from "./preparation-progress-page.ts";
 import { statSize } from "./http-transport.ts";
@@ -30,16 +30,39 @@ export function sendJson(res, body, status = 200) {
   res.end(JSON.stringify(body));
 }
 
+/** 目录占用（递归）；算不出来就返回 0，清理不该因为统计失败而中止。 */
+function directorySize(dir) {
+  let total = 0;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const target = path.join(dir, entry.name);
+      total += entry.isDirectory() ? directorySize(target) : statSize(target);
+    }
+  } catch {
+    // 权限/占用：当作 0
+  }
+  return total;
+}
+
 /**
- * 清掉下载残留（ADR-0011）。
+ * 清掉运行残留（ADR-0011）。
  *
- * 失败的分片下载会把整个 `.partial.zip` 与 `.partN` 留在 data/runtime 里，为下一次
- * 续传保留基线——这是对的，但它也是上百 MB 的隐形占用，而且没有任何界面能看出
- * “重试”到底会从哪一块接。只删缓存文件，不碰已安装的运行时目录。
+ * 三类东西会越积越多，而且界面上完全看不出来：
+ *   1. 下载中间产物（`.partial.zip` / `.partN`）——一次失败下载就是几十上百 MB；
+ *   2. 旧版本的已解包运行时目录（`1.7.3.7`、`agent-1.7.3.7`）——升级后没人回扫；
+ *   3. 已解包完成的源 zip——解包目录在，它就只剩占位作用。
+ *
+ * 一律不碰当前正在用的那个版本（`MANIFEST.payloadVersion`）与它的 agent 目录。
  */
 export function handlePayloadReset(res) {
   const removed = [];
   let freedBytes = 0;
+  const current = String(MANIFEST.payloadVersion || "");
+  const versionOf = (name) => name.replace(/^agent-/, "");
+  // 版本号可能是四段（上游载荷用过 1.7.3.7），所以不能只写 `\d+.\d+.\d+`：
+  // 写死三段就会把真正占空间的旧版本目录当成「不是版本目录」跳过。
+  const looksLikeVersionDir = (name) => /^agent-\d+(\.\d+)+$/.test(name) || /^\d+(\.\d+)+$/.test(name);
+
   const roots = [PROVISION_DIR, AGENT_DIR].filter((dir) => typeof dir === "string" && dir.length > 0);
   for (const dir of roots) {
     let entries = [];
@@ -49,23 +72,65 @@ export function handlePayloadReset(res) {
       continue;
     }
     for (const entry of entries) {
-      // 只命中下载中间产物：.partial.zip、.partial.zip.partN、.zip.tmp
-      if (!entry.isFile() || !/\.(partial\.zip|zip\.tmp)(\.part\d+)?$/.test(entry.name)) continue;
       const target = path.join(dir, entry.name);
+      // 下载中间产物
+      if (entry.isFile() && /\.(partial\.zip|zip\.tmp)(\.part\d+)?$/.test(entry.name)) {
+        try {
+          freedBytes += statSize(target);
+          fs.rmSync(target, { force: true });
+          removed.push(entry.name);
+        } catch {
+          // 删不掉的忽略：下一次下载仍会尝试覆盖
+        }
+        continue;
+      }
+      // 旧版本的已解包目录
+      if (entry.isDirectory() && looksLikeVersionDir(entry.name) && versionOf(entry.name) !== current) {
+        const before = directorySize(target);
+        try {
+          fs.rmSync(target, { recursive: true, force: true });
+          freedBytes += before;
+          removed.push(entry.name);
+        } catch {
+          // 占用中（正在跑）就跳过，下一次清理再试
+        }
+      }
+    }
+  }
+
+  // 已解包完成的源 zip：对应目录存在就不再需要它。
+  const payloadDir = path.join(DATA_DIR, "payload");
+  try {
+    for (const entry of fs.readdirSync(payloadDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !/\.zip$/.test(entry.name)) continue;
+      const target = path.join(payloadDir, entry.name);
+      const match = entry.name.match(/payload-(\d+(?:\.\d+)+)-/);
+      const version = match ? match[1] : "";
+      const unpacked = version && roots.some((dir) => {
+        try {
+          return fs.existsSync(path.join(dir, version));
+        } catch {
+          return false;
+        }
+      });
+      if (!unpacked) continue;
       try {
         freedBytes += statSize(target);
         fs.rmSync(target, { force: true });
         removed.push(entry.name);
       } catch {
-        // 删不掉的忽略：下一次下载仍会尝试覆盖
+        // 同上
       }
     }
+  } catch {
+    // 没有 payload 目录就是没残留
   }
+
   if (removed.length > 0) {
     STATE.receivedBytes = 0;
     STATE.totalBytes = 0;
     STATE.chunks = [];
-    note(`已清理下载残留 ${removed.length} 个文件（${(freedBytes / 1048576).toFixed(1)} MB）`);
+    note(`已清理运行残留 ${removed.length} 项（${(freedBytes / 1048576).toFixed(1)} MB）`);
   }
   sendJson(res, {
     ok: true,

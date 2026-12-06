@@ -956,7 +956,13 @@ export class CanvasController {
   async resyncModels(): Promise<void> {
     if (this.disposed) return;
     this.autoSyncDone = false;
-    await this.autoSyncModels();
+    // 手动重同步：允许把每个模型的能力/价格重新写一遍（自动同步只补缺）。
+    this.refreshAllModels = true;
+    try {
+      await this.autoSyncModels();
+    } finally {
+      this.refreshAllModels = false;
+    }
   }
 	getBaseUrl(): string | undefined {
 		return this.baseUrl;
@@ -1072,7 +1078,7 @@ export class CanvasController {
       // 同 autoSync：渠道地址钉在稳定 origin，不用宿主随机端口。
       const probe = await this.probeState();
       const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
-      const result = await provisionBridgeChannel(this.ctx, pinOrigin);
+	      const result = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
       this.patchBridge({
         noticeKey: result.created ? "bridge.channelCreated" : "bridge.channelUpdated",
         detail: `${result.usable.length}/${result.requested.length} usable · ${result.blocked.length} blocked · ${result.missing.length} missing`,
@@ -1147,6 +1153,8 @@ export class CanvasController {
    * 之后即使登录了也不会再同步——用户看到的就是「同步过一次之后永远坏着」。
    */
   private autoSyncDone = false;
+  /** 手动「重新同步」期间为 true：允许把每个模型重新写一遍。 */
+  private refreshAllModels = false;
   /** 同步进行中：界面的「重新同步」会被连点，并发跑会重复 dispose/注册媒体。 */
   private syncing = false;
 
@@ -1185,7 +1193,7 @@ export class CanvasController {
 
     // 宿主文本模型 → 画布渠道（渠道地址用稳定 origin）
     try {
-      const projection = await provisionBridgeChannel(this.ctx, pinOrigin);
+      const projection = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: this.refreshAllModels });
       patch.projection = {
         requested: projection.requested.length,
         usable: projection.usable.length,

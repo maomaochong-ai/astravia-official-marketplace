@@ -17,6 +17,8 @@ const POLL_TIMEOUT_MS = 30_000;
 const CHUNK_FLUSH_MS = 120;
 /** 桥还没建好 / 后端在重启时的退避。 */
 const RETRY_DELAY_MS = 3_000;
+/** 模型目录的刷新间隔：目录变得慢，而每次 listModels 都会唤醒宿主的模型服务。 */
+const MODELS_REFRESH_MS = 10_000;
 const TOKEN_PATH = "bridge.json";
 
 interface BridgeJob {
@@ -62,6 +64,8 @@ export class BridgeExecutor {
   private stopped = false;
   private token: string | undefined;
   private modelsSignature = "";
+  /** 模型目录的刷新节流：`ctx.ai.listModels()` 要过宿主一遗，每轮长轮询都拉一次是纯开销。 */
+  private modelsRefreshedAt = 0;
   private activeStream: AbortController | undefined;
 
   constructor(ctx: PluginContext) {
@@ -125,6 +129,9 @@ export class BridgeExecutor {
 
   /** 画布的模型下拉只认渠道里登记的 id，所以宿主有哪些文本模型要主动推过去。 */
   private async publishModels(token: string): Promise<void> {
+    // 节流：模型目录变化很慢（用户手动改配置），没必要每轮长轮询都问宿主一次。
+    if (Date.now() - this.modelsRefreshedAt < MODELS_REFRESH_MS) return;
+    this.modelsRefreshedAt = Date.now();
     const list = await this.ctx.ai.listModels().catch(() => undefined);
     if (!list) return;
     const models = list.models

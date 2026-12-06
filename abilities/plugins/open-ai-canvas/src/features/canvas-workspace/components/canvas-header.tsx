@@ -14,7 +14,13 @@ import { PHASE_DOT, PHASE_TONE } from "../format.ts";
  * 下边框永远对不齐窗口右缘——它比内容区窄。把内容搬进宿主栏之后，标题由宿主收掉
  * （hideTitle），这里只放状态与动作。
  */
-export function CanvasHeaderLeft({ state }: { state: CanvasState }): JSX.Element {
+/**
+ * 页头只读这几个字段：把它写成窄类型，调用方就不能把整个 state 当 props 传进来——
+ * 那会让任何字段变化都导致宿主页头重挂（准备阶段每秒一次。见 canvas-view 的说明）。
+ */
+export type CanvasHeaderState = Pick<CanvasState, "phase" | "origin" | "baseUrl" | "payloadVersion" | "busy">;
+
+export function CanvasHeaderLeft({ state }: { state: CanvasHeaderState }): JSX.Element {
 	const { t } = useTranslation();
 	const origin = state.origin ?? state.baseUrl;
 	return (
@@ -51,7 +57,7 @@ export function CanvasHeaderActions({
 	onOpen,
 	onGoModels,
 }: {
-	state: CanvasState;
+  state: CanvasHeaderState;
 	busy: boolean;
 	externalBrowser: boolean;
 	onExternalBrowserChange: (enabled: boolean) => void;

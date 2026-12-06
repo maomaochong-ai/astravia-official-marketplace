@@ -2820,10 +2820,10 @@ async function extractZip(archive, destDir) {
     const eocd = findEndOfCentralDirectory(tail);
     if (eocd < 0) throw new Error("载荷不是有效的 ZIP：找不到中央目录");
     total = tail.readUInt16LE(eocd + 10);
-    const directorySize = tail.readUInt32LE(eocd + 12);
+    const directorySize2 = tail.readUInt32LE(eocd + 12);
     const directoryOffset = tail.readUInt32LE(eocd + 16);
     if (total === 65535 || directoryOffset === 4294967295) throw new Error("暂不支持 ZIP64 格式的载荷");
-    directory = readExactly(fd, directoryOffset, directorySize);
+    directory = readExactly(fd, directoryOffset, directorySize2);
   } finally {
     fs7.closeSync(fd);
   }
@@ -4150,9 +4150,23 @@ function sendJson(res, body, status = 200) {
   });
   res.end(JSON.stringify(body));
 }
+function directorySize(dir) {
+  let total = 0;
+  try {
+    for (const entry of fs11.readdirSync(dir, { withFileTypes: true })) {
+      const target = path13.join(dir, entry.name);
+      total += entry.isDirectory() ? directorySize(target) : statSize(target);
+    }
+  } catch {
+  }
+  return total;
+}
 function handlePayloadReset(res) {
   const removed = [];
   let freedBytes = 0;
+  const current = String(MANIFEST.payloadVersion || "");
+  const versionOf = (name) => name.replace(/^agent-/, "");
+  const looksLikeVersionDir = (name) => /^agent-\d+(\.\d+)+$/.test(name) || /^\d+(\.\d+)+$/.test(name);
   const roots = [PROVISION_DIR, AGENT_DIR].filter((dir) => typeof dir === "string" && dir.length > 0);
   for (const dir of roots) {
     let entries = [];
@@ -4162,8 +4176,42 @@ function handlePayloadReset(res) {
       continue;
     }
     for (const entry of entries) {
-      if (!entry.isFile() || !/\.(partial\.zip|zip\.tmp)(\.part\d+)?$/.test(entry.name)) continue;
       const target = path13.join(dir, entry.name);
+      if (entry.isFile() && /\.(partial\.zip|zip\.tmp)(\.part\d+)?$/.test(entry.name)) {
+        try {
+          freedBytes += statSize(target);
+          fs11.rmSync(target, { force: true });
+          removed.push(entry.name);
+        } catch {
+        }
+        continue;
+      }
+      if (entry.isDirectory() && looksLikeVersionDir(entry.name) && versionOf(entry.name) !== current) {
+        const before = directorySize(target);
+        try {
+          fs11.rmSync(target, { recursive: true, force: true });
+          freedBytes += before;
+          removed.push(entry.name);
+        } catch {
+        }
+      }
+    }
+  }
+  const payloadDir = path13.join(DATA_DIR, "payload");
+  try {
+    for (const entry of fs11.readdirSync(payloadDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !/\.zip$/.test(entry.name)) continue;
+      const target = path13.join(payloadDir, entry.name);
+      const match = entry.name.match(/payload-(\d+(?:\.\d+)+)-/);
+      const version = match ? match[1] : "";
+      const unpacked = version && roots.some((dir) => {
+        try {
+          return fs11.existsSync(path13.join(dir, version));
+        } catch {
+          return false;
+        }
+      });
+      if (!unpacked) continue;
       try {
         freedBytes += statSize(target);
         fs11.rmSync(target, { force: true });
@@ -4171,12 +4219,13 @@ function handlePayloadReset(res) {
       } catch {
       }
     }
+  } catch {
   }
   if (removed.length > 0) {
     STATE.receivedBytes = 0;
     STATE.totalBytes = 0;
     STATE.chunks = [];
-    note(`已清理下载残留 ${removed.length} 个文件（${(freedBytes / 1048576).toFixed(1)} MB）`);
+    note(`已清理运行残留 ${removed.length} 项（${(freedBytes / 1048576).toFixed(1)} MB）`);
   }
   sendJson(res, {
     ok: true,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type JSX, type ReactNode } from "react";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
+import type { CanvasState } from "../../../runtime.ts";
 import type { CanvasController } from "../../../runtime.ts";
 import { CanvasBridgePanel } from "./canvas-bridge-panel.tsx";
 import { CanvasCapabilitiesPanel } from "./canvas-capabilities-panel.tsx";
@@ -7,6 +8,15 @@ import { CanvasDiagnosticsPanel } from "./canvas-diagnostics-panel.tsx";
 import { CanvasHeaderActions, CanvasHeaderLeft } from "./canvas-header.tsx";
 import { CanvasRunPanel } from "./canvas-run-panel.tsx";
 import { CanvasTabStrip, type CanvasTab } from "./canvas-tab-strip.tsx";
+
+/**
+ * 页头只依赖这几个字段。
+ *
+ * 之前把整个 `state` 当依赖：任何字段（进度百分比、日志尾巴、工具目录）一变就新建
+ * 两个 ReactNode 交给宿主 → 宿主页头跟着重挂。准备阶段每秒一次进度轮询，等于每秒
+ * 把宿主顶栏重建一次，这是「插件启动后宿主很卡」的主要来源之一。
+ */
+type HeaderState = Pick<CanvasState, "phase" | "origin" | "baseUrl" | "payloadVersion" | "busy">;
 
 export interface WorkspaceHeader {
 	hideTitle?: boolean;
@@ -75,15 +85,17 @@ export function CanvasView({
 		if (state.phase === "running") void controller.refreshCanvasCatalog();
 	}, [controller, state.phase]);
 
-	// 页头每次状态变化重挂一次内容：宿主只持有节点，不会自己订阅控制器。
+	// 页头只依赖可见字段：用拆开的基元值当依赖，而不是整个 state 对象。
+	const { phase, origin, baseUrl, payloadVersion, busy } = state;
 	useEffect(() => {
+		const headerState: HeaderState = { phase, origin, baseUrl, payloadVersion, busy };
 		setHeader({
 			hideTitle: true,
-			left: <CanvasHeaderLeft state={state} />,
+			left: <CanvasHeaderLeft state={headerState} />,
 			right: (
 				<CanvasHeaderActions
-					state={state}
-					busy={state.busy}
+					state={headerState}
+					busy={busy}
 					externalBrowser={externalBrowser}
 					onExternalBrowserChange={setExternalBrowser}
 					onRestart={() => void controller.restart()}
@@ -93,11 +105,9 @@ export function CanvasView({
 				/>
 			),
 		});
-	}, [controller, state, externalBrowser, setHeader]);
+	}, [controller, phase, origin, baseUrl, payloadVersion, busy, externalBrowser, setHeader]);
 
 	useEffect(() => () => setHeader(null), [setHeader]);
-
-	const busy = state.busy;
 
 	return (
 		<div className="@container flex h-full w-full flex-1 flex-col overflow-hidden bg-background">

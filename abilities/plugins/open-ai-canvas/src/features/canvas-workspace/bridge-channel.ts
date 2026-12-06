@@ -31,11 +31,13 @@ export { BRIDGE_CHANNEL_PREFIX } from "./channel-projection";
 interface CanvasChannel {
   id: string;
   name: string;
+  baseUrl?: string;
 }
 
 interface CanvasChannelModel {
   id: string;
   modelKey: string;
+  enabled?: boolean;
 }
 
 interface ChannelListBody {
@@ -80,6 +82,7 @@ function idOf(body: { data?: { channel?: CanvasChannel }; channel?: CanvasChanne
 export async function provisionBridgeChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
+  options: { refreshAll?: boolean } = {},
 ): Promise<BridgeChannelResult> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
@@ -102,7 +105,13 @@ export async function provisionBridgeChannel(
   let channelId: string;
   let created: boolean;
   if (current) {
-    await bridgeRequest(ctx, { path: `/bridge/admin/channels/${current.id}`, method: "PATCH", body: channelPayload });
+    // 地址没变就不 PATCH：每次同步都重写渠道会让上游重建 website 绑定（孤儿行），
+    // 并刷新 updatedAt——启动时这一步对宿主是纯开销。
+    const wantBaseUrl = channelPayload.baseUrl.replace(/\/+$/, "");
+    const currentBaseUrl = (current.baseUrl ?? "").replace(/\/+$/, "");
+    if (currentBaseUrl !== wantBaseUrl) {
+      await bridgeRequest(ctx, { path: `/bridge/admin/channels/${current.id}`, method: "PATCH", body: channelPayload });
+    }
     channelId = current.id;
     created = false;
   } else {
@@ -127,18 +136,31 @@ export async function provisionBridgeChannel(
   const existingByKey = new Map(existingModels.map((model) => [model.modelKey, model.id]));
 
   const rejected: Array<{ modelKey: string; message: string }> = [];
+  // 只写「缺失」或「存在但被禁用」的模型：payload 完全由宿主模型目录生成，
+  // 重复写同样的内容不会带来新信息，却会让启动时对画布发上百个写请求（宿主明显卡顿）。
+  // 需要把能力/价格重新对齐时走手动「重新同步」（refreshAll）。
+  let skipped = 0;
   for (const model of models) {
+    const row = existingModels.find((item) => item.modelKey === model.modelKey);
+    if (!options.refreshAll && row && row.enabled !== false) {
+      skipped += 1;
+      continue;
+    }
     const body = bridgeChannelModelPayload(model);
-    const existingId = existingByKey.get(model.modelKey);
     try {
-      if (existingId) {
-        await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models/${existingId}`, method: "PATCH", body });
+      if (row) {
+        await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models/${row.id}`, method: "PATCH", body });
       } else {
         await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models`, method: "POST", body });
       }
     } catch (error) {
       rejected.push({ modelKey: model.modelKey, message: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  if (skipped > 0) {
+    // 服务端日志：一次性确认「自动同步只补缺」生效，不必每次开画布都发上百个写请求。
+    console.log(`[open-ai-canvas] channel models unchanged: skipped ${skipped}/${models.length}`);
   }
 
   // 3. 陈旧条目：只在自家渠道内删，别人的渠道一个字都不动。
