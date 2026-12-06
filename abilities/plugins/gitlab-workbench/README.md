@@ -39,7 +39,19 @@ Astravia's process keeps the `PATH` it started with, so a `glab` installed from 
 3. `%LOCALAPPDATA%` (asked from the shell, since the renderer has no environment) → the winget/scoop locations under it;
 4. the usual system directories.
 
-The host's `command.run` only allows command names declared in `plugin.json`, so an absolute path is never handed to it directly — it is executed through `cmd /c` / `sh -c`, which is why `cmd` and `sh` are declared. The resolved answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing instead of asking for an app restart.
+The host's `command.run` only allows command names declared in `plugin.json`, so an absolute path is never handed to it directly — it is executed through `cmd /c` / `sh -c`, which is why `cmd` and `sh` are declared.
+
+On Windows the arguments must be passed **separately** (`cmd /c ‹path› --version`): libuv quotes the path itself. Joining them into one quoted string (`cmd /c "\"C:\a b\x.exe\" --version"`) makes cmd treat `\"C:…\"` as a literal and answer *"is not recognized as an internal or external command"* — measured, not assumed. A test pins the exact argv.
+
+If `cmd` / `sh` are switched off in the plugin's command list, the plugin falls back to running `glab` by name with the resolved folder prepended to the child's `PATH`.
+
+The resolved answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing instead of asking for an app restart.
+
+To see which step succeeds on the current machine, run the diagnostic — it walks the same four steps outside Astravia:
+
+```bash
+node scripts/where-glab.mjs
+```
 
 The plugin never asks for a token of its own and never installs system software silently. What it does instead, when `glab` is missing or signed out, is hand the job to the AI in the current conversation:
 
