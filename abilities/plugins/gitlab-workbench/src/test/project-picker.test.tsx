@@ -35,6 +35,7 @@ function depsFor(fake: ReturnType<typeof createFakeGlab>): WorkbenchDeps {
         setHeader: () => undefined,
         openWorkbench: () => undefined,
         insertPrompt: () => undefined,
+        addToSidebar: async () => undefined,
         openProject: () => undefined,
         login: () => undefined,
         version: "test",
@@ -95,5 +96,20 @@ describe("project picker across instances", () => {
 
         await userEvent.click(screen.getByRole("button", { name: /x\/y|choose a project/i }));
         await waitFor(() => expect(screen.getByText("checkout")).toBeTruthy());
+    });
+});
+
+describe("adding a project to the sidebar", () => {
+    it("offers one button per row that hands the project to the host", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:acme/checkout"] = { todos: [], mergeRequests: [] };
+        const addToSidebar = vi.fn(async () => undefined);
+        const deps = { ...depsFor(fake), addToSidebar };
+        render(<ProjectPicker deps={deps} project={null} hosts={["gitlab.com"]} onPick={() => undefined} />);
+
+        await userEvent.click(screen.getByRole("button", { name: /choose a project/i }));
+        await waitFor(() => expect(screen.getByText("checkout")).toBeTruthy());
+        await userEvent.click(screen.getByRole("button", { name: /add acme\/checkout to the sidebar/i }));
+        await waitFor(() => expect(addToSidebar).toHaveBeenCalledWith({ host: "gitlab.com", path: "acme/checkout" }));
     });
 });

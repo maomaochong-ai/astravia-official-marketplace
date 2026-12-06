@@ -10,10 +10,9 @@ import { type CommitRow, listCommits } from "../../../domain/project-extras";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
-import { MergeRequestRow as MrRow } from "../../../shared/components/merge-request-row";
 import { SectionHeading } from "../../../shared/components/section-heading";
 import { publicHost, webBase } from "../../../domain/web-links";
-import { ProjectPicker } from "../../workbench/components/project-picker";
+import { ProjectItems } from "./project-items";
 import { ProjectStatsCard } from "./project-stats-card";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { StatusPill } from "../../../shared/components/status-pill";
@@ -241,20 +240,9 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
         <div className="flex h-full min-h-0 flex-col">
             <header className="flex items-center gap-1 px-3 pt-3 pb-2">
                 <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 flex-1">
-                    <ProjectPicker
-                        deps={deps}
-                        project={target}
-                        hosts={[target.host, ...deps.store.getSettings().instances]}
-                        onPick={(next) => {
-                            // 换仓库＝换这个活动面板盯着的项目：记进最近项目并让探测结果指向它。
-                            void deps.store.saveSettings({
-                                ...deps.store.getSettings(),
-                                recentProjects: [`${next.host}:${next.path}`, ...deps.store.getSettings().recentProjects.filter((key) => key !== `${next.host}:${next.path}`)].slice(0, 12),
-                            });
-                            deps.openProject(next);
-                        }}
-                    />
+                {/* 这里只报告「当前这个克隆属于哪个项目」。换项目是工作台里的事，不在活动面板做下拉。 */}
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={`${target.host}:${target.path}`}>
+                    {target.path}
                 </span>
                 <button
                     type="button"
@@ -406,27 +394,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </>
                 ) : null}
 
-                {overview?.items.length ? (
-                    <>
-                        <SectionHeading
-                            title={t("project.openMergeRequests")}
-                            count={overview.openMergeRequests ?? undefined}
-                            action={overview.pipeline ? <StatusPill tone={pipelineTone(overview.pipeline.status)} label={t(`pipeline.status.${overview.pipeline.status}`)} /> : undefined}
-                        />
-                        <div className="flex flex-col gap-0.5">
-                            {overview.items.map((mr) => (
-                                <MrRow
-                                    key={mr.iid}
-                                    mr={mr}
-                                    hideProject
-                                    onOpen={(row) => deps.store.openPreview({ host: target.host, project: target.path, iid: row.iid })}
-                                />
-                            ))}
-                        </div>
-                    </>
-                ) : loading && !overview ? (
-                    <p className="m-0 px-2 py-1 text-[12px] text-muted-foreground">{t("project.loading")}</p>
-                ) : null}
+                <SectionHeading title={t("items.title")} count={undefined} />
+                <ProjectItems deps={deps} target={target} active={active} />
+
+
             </div>
         </div>
     );

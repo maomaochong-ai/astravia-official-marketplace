@@ -5,6 +5,7 @@ import { EmptyState } from "../../../shared/components/empty-state";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { publicHost, webBase } from "../../../domain/web-links";
+import { CodeView } from "./code-view";
 import { RefSelect } from "./list-toolbar";
 
 /**
@@ -111,24 +112,37 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
 
             {file ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-1">
-                    <div className="flex items-center gap-2 px-1.5">
+                    <div className="flex items-center gap-1 px-1">
                         <button
                             type="button"
                             onClick={() => {
                                 setFile(null);
                                 setFileError(null);
                             }}
-                            className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
+                            <span aria-hidden="true" className="icon-[solar--alt-arrow-left-linear] size-3" />
                             {t("files.back")}
                         </button>
-                        <span className="min-w-0 flex-1 truncate text-[11px] text-foreground" title={file.path}>
+                        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground" title={file.path}>
                             {file.path}
                         </span>
                         <button
                             type="button"
+                            onClick={() => {
+                                void navigator.clipboard?.writeText(file.text.content).then(
+                                    () => deps.notify(t("files.copied")),
+                                    () => undefined,
+                                );
+                            }}
+                            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            {t("files.copy")}
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => deps.openExternal(`${webBase(publicHost(host, deps.store.getSettings().instances))}/${project}/-/blob/${ref || "HEAD"}/${file.path}`)}
-                            className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                            className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
                             {t("common.openInGitlab")}
                         </button>
@@ -148,10 +162,7 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
                     ) : file.text.binary ? (
                         <EmptyState title={t("files.binary")}>{t("files.binaryBody")}</EmptyState>
                     ) : (
-                        <pre className="m-0 min-h-0 flex-1 overflow-auto rounded-lg bg-background/70 p-2 font-mono text-[11px] leading-relaxed">
-                            {fileLoading ? t("files.loading") : file.text.content}
-                            {file.text.truncated ? `\n… ${t("files.truncated")}` : ""}
-                        </pre>
+                        <CodeView file={file.text} path={file.path} loading={fileLoading} />
                     )}
                 </div>
             ) : error ? (

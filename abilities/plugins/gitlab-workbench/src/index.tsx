@@ -152,6 +152,21 @@ export default definePlugin({
                 store.openProject(`${target.host}:${target.path}`);
                 ctx.ui.openWorkspaceView(VIEW_ID);
             },
+            addToSidebar: async (target) => {
+                const base = store.getSettings();
+                const known = store.projectPath(target.host, target.path);
+                let clone = known && (await client.directoryExists(known)) ? known : null;
+                if (!clone) {
+                    // 没有本地克隆：落到第一个代码目录（= 用户的工作空间），再克隆一份。
+                    const root = base.codeRoots.find(Boolean);
+                    if (!root) throw new Error(t("picker.project.needRoot"));
+                    clone = `${root.replace(/[\\/]+$/, "")}/${target.path.split("/").pop() ?? "repo"}`;
+                    await client.cloneRepo(target.path, clone, target.host);
+                    await store.setProjectPath(target.host, target.path, clone);
+                }
+                // 宿主侧栏展示的是「会话」，所以开一个绑定该目录的会话，项目就出现在侧栏里。
+                await ctx.conversation.createSession(clone, { navigate: true });
+            },
         };
 
         const disposables = [
