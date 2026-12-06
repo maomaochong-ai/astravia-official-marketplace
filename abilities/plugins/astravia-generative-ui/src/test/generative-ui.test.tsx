@@ -110,6 +110,12 @@ vi.mock("@astravia-org/ui", async () => {
         Button: ({ children, ...props }: AnyProps) => React.createElement("button", props, children),
         Input: (props: AnyProps) => React.createElement("input", props),
         cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
+        // 放大查看用宿主的 Dialog：这里只保留 role/aria 语义，焦点与遮罩不在被测范围内。
+        Dialog: ({ children }: AnyProps) => React.createElement(React.Fragment, null, children),
+        DialogContent: ({ children, ...props }: AnyProps) =>
+            React.createElement("div", { role: "dialog", ...(props as object) }, children),
+        DialogHeader: ({ children, ...props }: AnyProps) => React.createElement("div", props, children),
+        DialogTitle: ({ children, ...props }: AnyProps) => React.createElement("h2", props, children),
         Select,
         SelectItem,
         SelectContent,
@@ -240,6 +246,34 @@ describe("unavailable view notice", () => {
         expect(screen.getByText("Generative UI")).toBeTruthy();
         expect(screen.getByText("This view isn't available right now")).toBeTruthy();
         expect(screen.getByText("bad field").closest("details")).toBeTruthy();
+    });
+});
+
+describe("enlarged view", () => {
+    it("opens the same declarative view at full width and keeps the inline one", async () => {
+        const { deps, user } = setup();
+        const view = { title: "Quarterly dashboard", blocks: [{ type: "stats", items: [{ label: "Users", value: "42" }] }] };
+        render(<RenderUiSlot toolCall={call("render_ui", view)} deps={deps} />);
+
+        expect(screen.queryByRole("dialog")).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Open enlarged" }));
+
+        // 弹层里是同一个 document 再渲染一遍：标题与内容都在里面，行内那份同时还在。
+        const dialog = await screen.findByRole("dialog");
+        expect(dialog.textContent).toContain("Quarterly dashboard");
+        expect(screen.getAllByText("42")).toHaveLength(2);
+    });
+
+    it("opens custom HTML at full width instead of scaling the inline frame", async () => {
+        const { deps, user } = setup();
+        render(<RenderHtmlSlot toolCall={call("render_html", { title: "Calculator", html: "<div>wide</div>" })} deps={deps} />);
+        await user.click(await screen.findByRole("button", { name: "Open enlarged" }));
+
+        const dialog = await screen.findByRole("dialog");
+        const frame = dialog.querySelector("iframe") as HTMLIFrameElement | null;
+        expect(frame?.getAttribute("srcdoc")).toContain("<div>wide</div>");
+        // 弹层里的 iframe 撑满弹层高度，不再按内容高度算。
+        expect(frame?.style.height).toBe("100%");
     });
 });
 

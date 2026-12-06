@@ -27,6 +27,9 @@
   "html.sandboxHint": "Runs isolated from Astravia: no access to your data, files or the network APIs.",
   "html.confirmTitle": "This view wants to send a message",
   "html.send": "Send",
+  "html.wideHint": "This view is wider than the conversation column. Open it enlarged to see the full layout.",
+  "view.expand": "Open enlarged",
+  "view.untitled": "View",
   "error.libs": "Could not load the view's libraries",
   "notice.details": "Details"
 }
