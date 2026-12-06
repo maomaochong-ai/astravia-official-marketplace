@@ -1,4 +1,5 @@
 import type { GlabClient } from "./glab-client";
+import { headerNumber } from "./glab-client";
 import { projectId } from "./instance";
 import type { GitlabUser } from "./gitlab-types";
 
@@ -61,18 +62,16 @@ export async function listIssues(
         },
     });
     const items = Array.isArray(body) ? body.map(toIssue) : [];
-    const next = Number(headers["x-next-page"] ?? "");
-    const total = Number(headers["x-total"] ?? "");
-    return { items, total: Number.isFinite(total) ? total : null, hasMore: Number.isFinite(next) && next > page, page };
+    const next = headerNumber(headers, "x-next-page");
+    return { items, total: headerNumber(headers, "x-total"), hasMore: next !== null && next > page, page };
 }
 
 /** How many issues are open in the project, and how many of those are assigned to me. */
 export async function fetchIssueCounts(client: GlabClient, host: string, path: string): Promise<{ opened: number; assignedToMe: number }> {
     const base = `projects/${projectId(path)}/issues`;
     const count = async (fields: Record<string, string>): Promise<number> => {
-        const { headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { ...fields, per_page: 1 } });
-        const total = Number(headers["x-total"] ?? "");
-        return Number.isFinite(total) ? total : 0;
+        const { body, headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { ...fields, per_page: 1 } });
+        return headerNumber(headers, "x-total") ?? (Array.isArray(body) ? body.length : 0);
     };
     const [opened, assignedToMe] = await Promise.all([count({ state: "opened" }), count({ state: "opened", scope: "assigned_to_me" })]);
     return { opened, assignedToMe };

@@ -177,7 +177,11 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     const attention = state.snapshot?.items ?? [];
     const failures = state.snapshot?.failures ?? [];
-    const needsSetup = state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "command-disabled";
+    const needsSetup =
+        state.connection.kind === "not-installed" ||
+        state.connection.kind === "not-authenticated" ||
+        state.connection.kind === "token-invalid" ||
+        state.connection.kind === "command-disabled";
     const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
     const recent = state.settings.recentProjects.filter((key) => key !== (project ? `${project.host}:${project.path}` : ""));
 
@@ -186,9 +190,19 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             const kind = state.connection.kind;
             return (
                 <ConnectPanel
-                    need={kind === "command-disabled" ? "command-disabled" : kind === "not-authenticated" ? "not-authenticated" : kind === "not-installed" ? "not-installed" : "error"}
+                    need={
+                        kind === "command-disabled"
+                            ? "command-disabled"
+                            : kind === "token-invalid"
+                              ? "token-invalid"
+                              : kind === "not-authenticated"
+                                ? "not-authenticated"
+                                : kind === "not-installed"
+                                  ? "not-installed"
+                                  : "error"
+                    }
                     host={state.settings.instances[0]}
-                    message={kind === "error" ? state.connection.message : undefined}
+                    message={kind === "error" || kind === "token-invalid" || kind === "not-installed" ? state.connection.message : undefined}
                     deps={deps}
                     onLogin={() => setLoginHost(state.settings.instances[0] ?? "")}
                     onRetry={() => {

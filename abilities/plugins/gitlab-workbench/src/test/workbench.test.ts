@@ -114,7 +114,7 @@ describe("workbench store", () => {
         await store.load();
         await store.refresh();
         expect(store.getState().connection.kind).toBe("ready");
-        expect(await store.checkHost("gitlab.com")).toEqual({ status: "ok", projects: 1 });
+        expect(await store.checkHost("gitlab.com")).toEqual({ status: "ok", projects: 1, exact: true });
     });
 
     it("keeps the items of a reachable instance when another one fails", async () => {

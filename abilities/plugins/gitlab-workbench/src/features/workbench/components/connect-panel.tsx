@@ -5,7 +5,7 @@ import { DEFAULT_HOST } from "../../../domain/instance";
 import { EmptyState } from "../../../shared/components/empty-state";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
-type Need = "not-installed" | "not-authenticated" | "command-disabled" | "error";
+type Need = "not-installed" | "not-authenticated" | "token-invalid" | "command-disabled" | "error";
 
 /**
  * 连不上 GitLab 时的引导。

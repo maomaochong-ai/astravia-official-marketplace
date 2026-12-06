@@ -1,13 +1,14 @@
 {
   "name": "@astravia-marketplace/gitlab-workbench",
-  "version": "0.0.9",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "vite build",
     "check": "tsc --noEmit",
     "docs": "astravia-plugin-cli docs",
-    "test": "node node_modules/vitest/vitest.mjs run"
+    "test": "node node_modules/vitest/vitest.mjs run",
+    "where-glab": "node scripts/where-glab.mjs"
   },
   "devDependencies": {
     "@astravia-org/plugin-cli": "^0.1.7",

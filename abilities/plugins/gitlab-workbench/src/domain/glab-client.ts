@@ -4,12 +4,14 @@ import { DEFAULT_HOST, normalizeHost } from "./instance";
 export type CommandRunner = (
     file: string,
     args: string[],
-    options?: { cwd?: string; timeoutMs?: number },
+    options?: { cwd?: string; timeoutMs?: number; env?: Record<string, string> },
 ) => Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
 
 export type GlabErrorCode =
     | "not-installed"
     | "not-authenticated"
+    /** 401 且 GitLab 明确说 token 失效 / 被撤销：重新登录即可，不用重装。 */
+    | "token-invalid"
     | "not-found"
     | "forbidden"
     | "rate-limited"
@@ -45,6 +47,8 @@ function isCommandDisabled(error: unknown): boolean {
 }
 
 function classify(stderr: string): GlabErrorCode | null {
+    // 令牌过期 / 被撤销是「重新登录」，不是「没装 CLI」，也不是「没登录过」。
+    if (/invalid_token|Token was revoked|token.*(expired|revoked)/i.test(stderr)) return "token-invalid";
     if (/not logged in|no GitLab hosts|authentication required|initialise the CLI with|401|Unauthorized/i.test(stderr)) return "not-authenticated";
     if (/\b403\b|Forbidden|insufficient_scope/i.test(stderr)) return "forbidden";
     if (/\b404\b|Not Found|404 Not Found/i.test(stderr)) return "not-found";
@@ -137,6 +141,18 @@ export class GlabClient {
     /** 用户在设置里手填的 glab 路径；填了就先试它。 */
     private preferredPath: string | null = null;
 
+    /**
+     * 上一次定位失败的原因（未声明 / 命令被关 / 到处都没有）。
+     *
+     * 三种情况的处置完全不同：重装插件、去设置里打开、或去装 CLI。界面必须能区分。
+     */
+    private lastFailure: string | null = null;
+
+    /** 上一次探测失败的原因，用于把「未找到」讲清楚。 */
+    describeLastFailure(): string | null {
+        return this.lastFailure;
+    }
+
     setPreferredPath(path: string | null): void {
         const next = path?.trim() || null;
         if (next === this.preferredPath) return;
@@ -168,6 +184,7 @@ export class GlabClient {
     async locate(): Promise<string | null> {
         if (this.executableResolved) return this.executable?.file ?? null;
         this.executableResolved = true;
+        this.lastFailure = null;
         const cached = RESOLVE_CACHE.get(this.run as unknown as object);
         if (cached !== undefined) {
             this.executable = cached ? { file: cached } : null;
@@ -184,9 +201,9 @@ export class GlabClient {
 
         // 1. 用户手填的路径优先。
         if (this.preferredPath) await attempt(this.preferredPath);
-        // 2. PATH 上的名字：应用重启过、或 PATH 本来就有它时，这一步就够。
-        await attempt(this.windowsShell ? "glab.exe" : "glab");
-        if (!found) await attempt("glab");
+        // 2. PATH 上的名字。用 `glab` 而不是 `glab.exe`：清单声明的是 `glab`，宿主门禁按字符串
+        //    精确匹配；Windows 下 cross-spawn 会按 PATHEXT 找到 glab.exe。
+        await attempt("glab");
         // 3. 问系统要路径（where / which 也是声明过的命令）。
         if (!found) {
             for (const file of await this.lookupOnPath()) await attempt(file);
@@ -215,7 +232,10 @@ export class GlabClient {
     private async canRun(file: string): Promise<boolean> {
         try {
             return (await this.execFile(file, ["--version"], 8_000)).exitCode === 0;
-        } catch {
+        } catch (error) {
+            // 保留第一条真实原因：它比后面一串 ENOENT 更有信息量。
+            const message = error instanceof Error ? error.message : String(error);
+            this.lastFailure = this.lastFailure ?? message;
             return false;
         }
     }
@@ -255,12 +275,26 @@ export class GlabClient {
     }
 
     /**
-     * 跑一个可执行文件：名字直接跑，带路径的经 shell 跑（宿主只放行声明过的命令名）。
+     * 跑一个可执行文件。
+     *
+     * 宿主的 `command.run` 只认声明过的**命令名**，绝对路径会被拒，所以三条路按顺序：
+     *  1. 名字 → 直接跑（PATH 里就有它时最快）；
+     *  2. 绝对路径 → 经 `cmd /c` / `sh -c`（需要用户允许运行 shell）；
+     *  3. shell 被禁时 → 用名字跑，只把该目录放进子进程的 `PATH`（cross-spawn 按 env.PATH 查找）。
      */
     private async execFile(file: string, args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string; exitCode: number | null }> {
-        if (!file.includes("/") && !file.includes("\\")) return this.run(file, args, { timeoutMs });
-        const line = [quoteArg(file, this.windowsShell), ...args.map((arg) => quoteArg(arg, this.windowsShell))].join(" ");
-        return this.run(this.windowsShell ? "cmd" : "sh", [this.windowsShell ? "/c" : "-c", line], { timeoutMs });
+        const hasPath = file.includes("/") || file.includes("\\");
+        if (!hasPath) return this.run(file, args, { timeoutMs });
+        try {
+            return await this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs });
+        } catch (error) {
+            if (!isCommandDisabled(error)) throw error;
+            // 用户没允许运行 cmd/sh：退回到「把目录塞进 PATH，按名字跑」。
+            const dir = file.slice(0, Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\")));
+            if (!dir) throw error;
+            // 用声明的名字 `glab` 跑，把所在目录放进 PATH，让 cross-spawn 按 PATHEXT 找到它。
+            return this.run("glab", args, { env: { PATH: dir }, timeoutMs });
+        }
     }
 
     /** 这次解析用的是不是 Windows 的 shell（cmd）而不是 POSIX sh。 */
@@ -377,16 +411,18 @@ export class GlabClient {
      * `glab auth status` 只说明本地存了凭据，不说明凭据还有效、网络能通、账号有项目权限。
      * 自建实例常挂在 VPN 后面，这一步能立刻把「没登录」「token 过期」「网络不通」分开。
      */
-    async verifyAccess(host?: string): Promise<{ projects: number; error?: GlabError }> {
+    async verifyAccess(host?: string): Promise<{ projects: number; exact: boolean; error?: GlabError }> {
         try {
-            const { headers } = await this.apiWithHeaders<unknown[]>("projects", {
+            const { body, headers } = await this.apiWithHeaders<unknown[]>("projects", {
                 host,
                 fields: { membership: "true", per_page: 1, simple: "true" },
             });
-            const total = Number(headers["x-total"] ?? "");
-            return { projects: Number.isFinite(total) ? total : 0 };
+            // gitlab.com 对大的集合不再发 X-Total（实测缺失），这时只有「这一页有几条」可用。
+            // 报 0 会让「登录成功但显示 0 个项目」看上去像没登录。
+            const total = headerNumber(headers, "x-total");
+            return { projects: total ?? (Array.isArray(body) ? body.length : 0), exact: total !== null };
         } catch (error) {
-            return { projects: 0, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };
+            return { projects: 0, exact: false, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };
         }
     }
 
@@ -414,7 +450,7 @@ export class GlabClient {
         }
         // 登录成功也要真读一次：token 可能缺少 api scope，或账号在这个实例上没有项目。
         const access = await this.verifyAccess(normalized);
-        if (access.error) return { ok: false, message: access.error.message };
+        if (access.error) return { ok: false, message: access.error.stderr.trim() || access.error.message };
         return { ok: true, message: `${access.projects} project(s)` };
     }
 
@@ -486,7 +522,9 @@ export class GlabClient {
         const code = classify(stderr);
         if (code) {
             const message =
-                code === "not-authenticated"
+                code === "token-invalid"
+                    ? "The GitLab token for this instance is no longer valid"
+                    : code === "not-authenticated"
                     ? "GitLab CLI is not logged in for this instance"
                     : code === "forbidden"
                         ? "This token cannot access that resource"
@@ -512,6 +550,19 @@ function parseJson<T>(stdout: string): T {
  *
  * JSON 正文里的换行是转义序列，不会出现真的空行，所以按第一个空行切分是安全的。
  */
+/**
+ * 一个数字响应头，缺失时返回 `null`。
+ *
+ * 直接 `Number(headers[name] ?? "")` 会把「没有这个头」算成 0 —— gitlab.com 对大的集合
+ * 就不发 X-Total，于是「可见 0 个项目」看起来像没登录。缺与 0 必须分开。
+ */
+export function headerNumber(headers: Record<string, string>, name: string): number | null {
+    const raw = headers[name.toLowerCase()];
+    if (raw === undefined || raw.trim() === "") return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+}
+
 export function splitHeaders(text: string): { headers: Record<string, string>; body: string } {
     const separator = /\r?\n\r?\n/.exec(text);
     if (!separator || separator.index === undefined) return { headers: {}, body: text };
@@ -524,11 +575,16 @@ export function splitHeaders(text: string): { headers: Record<string, string>; b
 }
 
 /**
- * 一个参数在 shell 里的写法。
+ * 把「可执行文件 + 参数」翻译成 shell 的 argv。
  *
- * cmd 用双引号，内部的 `"` 写成 `""`；sh 用单引号，内部的 `'` 用 `'\\''` 断开。
+ * Windows 必须**逐个参数**传：`cmd /c <file> <args…>` 交给 libuv 去转义，带空格的路径
+ * 会自动加引号。自己拼成一条带引号的字符串（`cmd /c "\"C:\a b\x.exe\" --version"`）反而
+ * 会被 cmd 当成字面量 `\"C:…\"`，报「不是内部或外部命令」——实测过。
+ *
+ * POSIX 的 `sh -c` 只接受一条命令串，所以这里自己按单引号规则引用。
  */
-function quoteArg(arg: string, windows: boolean): string {
-    if (windows) return `"${arg.replace(/"/g, '""')}"`;
-    return `'${arg.replace(/'/g, "'\\''")}'`;
+function shellArgs(file: string, args: readonly string[], windows: boolean): string[] {
+    if (windows) return ["/c", file, ...args];
+    const quote = (value: string) => `'${value.replace(/'/g, "'\\''")}'`;
+    return ["-c", [file, ...args].map(quote).join(" ")];
 }

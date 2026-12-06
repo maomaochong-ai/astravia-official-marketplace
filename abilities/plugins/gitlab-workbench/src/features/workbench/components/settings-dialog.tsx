@@ -71,7 +71,10 @@ export function SettingsDialog({
         if (status === "pending") return t("settings.checking");
         switch (status.status) {
             case "ok":
-                return t("settings.checkProjects", { count: status.projects });
+                // 实例不返回总数时只说「至少 N 个」，不要把它显示成 0。
+                return status.exact ? t("settings.checkProjects", { count: status.projects }) : t("settings.checkProjectsAtLeast", { count: status.projects });
+            case "token-invalid":
+                return t("settings.checkTokenInvalid");
             case "not-authenticated":
                 return t("settings.checkNotLoggedIn");
             case "not-installed":
@@ -128,7 +131,9 @@ export function SettingsDialog({
                                         ? "animate-pulse bg-sky-500"
                                         : check_.status === "ok"
                                             ? "bg-emerald-500"
-                                            : "bg-red-500";
+                                            : check_.status === "token-invalid"
+                                                ? "bg-amber-500"
+                                                : "bg-red-500";
                             return (
                                 <button
                                     key={host}

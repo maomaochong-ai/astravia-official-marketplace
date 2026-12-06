@@ -1,4 +1,5 @@
 import type { GlabClient } from "./glab-client";
+import { headerNumber } from "./glab-client";
 import { projectId } from "./instance";
 
 /** Project-level pipeline list: what ran, on which ref, and how it ended. */
@@ -46,7 +47,6 @@ export async function listProjectPipelines(
         fields: { ref: options.ref || undefined, status: options.status || undefined, per_page: perPage, page, order_by: "id", sort: "desc" },
     });
     const items = Array.isArray(body) ? body.map(toPipeline) : [];
-    const next = Number(headers["x-next-page"] ?? "");
-    const total = Number(headers["x-total"] ?? "");
-    return { items, total: Number.isFinite(total) ? total : null, hasMore: Number.isFinite(next) && next > page, page };
+    const next = headerNumber(headers, "x-next-page");
+    return { items, total: headerNumber(headers, "x-total"), hasMore: next !== null && next > page, page };
 }

@@ -14,8 +14,9 @@ export interface TextStorage {
 
 /** 一个实例的真实可用性：登录、token、网络三者分开。 */
 export type HostCheck =
-    | { status: "ok"; projects: number }
+    | { status: "ok"; projects: number; exact: boolean }
     | { status: "not-authenticated" }
+    | { status: "token-invalid"; message?: string }
     | { status: "not-installed" }
     | { status: "command-disabled" }
     | { status: "error"; message: string };
@@ -23,8 +24,9 @@ export type HostCheck =
 export type ConnectionState =
     | { kind: "unknown" }
     | { kind: "ready"; hosts: string[] }
-    | { kind: "not-installed" }
+    | { kind: "not-installed"; message?: string }
     | { kind: "not-authenticated"; hosts: string[] }
+    | { kind: "token-invalid"; hosts: string[]; message?: string }
     | { kind: "command-disabled" }
     | { kind: "error"; message: string; code?: GlabErrorCode };
 
@@ -150,10 +152,16 @@ export class WorkbenchStore {
             const checkFailures: Array<{ host: string; message: string; code?: GlabErrorCode }> = [];
             let missingCli = false;
             let disabled = false;
+            let invalidToken: string | null = null;
+            let invalidMessage: string | undefined;
             for (const host of hosts) {
                 const check = await this.checkHost(host);
                 if (check.status === "ok") reachable.push(host);
-                else if (check.status === "not-authenticated") {
+                else if (check.status === "token-invalid") {
+                    invalidToken = invalidToken ?? host;
+                    invalidMessage = check.message;
+                    checkFailures.push({ host, message: check.message ?? "token invalid", code: "token-invalid" });
+                } else if (check.status === "not-authenticated") {
                     unauthenticated.push(host);
                     checkFailures.push({ host, message: "not signed in", code: "not-authenticated" });
                 } else if (check.status === "not-installed") missingCli = true;
@@ -167,12 +175,14 @@ export class WorkbenchStore {
                 this.setState({
                     refreshing: false,
                     connection: missingCli
-                        ? { kind: "not-installed" }
+                        ? { kind: "not-installed", message: this.gh.describeLastFailure() ?? undefined }
                         : disabled
                             ? { kind: "command-disabled" }
-                            : unauthenticated.length
-                                ? { kind: "not-authenticated", hosts: unauthenticated }
-                                : { kind: "not-installed" },
+                            : invalidToken
+                                ? { kind: "token-invalid", hosts: [invalidToken], message: invalidMessage }
+                                : unauthenticated.length
+                                    ? { kind: "not-authenticated", hosts: unauthenticated }
+                                    : { kind: "not-installed", message: this.gh.describeLastFailure() ?? undefined },
                 });
                 return;
             }
@@ -234,8 +244,10 @@ export class WorkbenchStore {
      */
     async checkHost(host: string): Promise<HostCheck> {
         const access = await this.gh.verifyAccess(host);
-        if (!access.error) return { status: "ok", projects: access.projects };
+        if (!access.error) return { status: "ok", projects: access.projects, exact: access.exact };
         switch (access.error.code) {
+            case "token-invalid":
+                return { status: "token-invalid", message: access.error.stderr.trim() || access.error.message };
             case "not-authenticated":
                 return { status: "not-authenticated" };
             case "not-installed":

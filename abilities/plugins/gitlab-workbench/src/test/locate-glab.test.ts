@@ -41,10 +41,15 @@ function fakeHost(options: HostOptions) {
             if (line.includes("%LOCALAPPDATA%") || line.includes("$HOME")) {
                 return { stdout: `${options.home ?? ""}\r\n`, stderr: "", exitCode: 0 };
             }
-            const path = /"([^"]+)"/.exec(line)?.[1];
+            // Windows 的真实形状：cmd /c <abs path> <args…>，路径是单独一个参数（libuv 负责加引号）。
+            const path = args[0] === "/c" ? args[1] : /'([^']+)'/.exec(args[1] ?? "")?.[1];
             if (path && path === options.installedAt) {
                 if (line.includes("--version")) return { stdout: "glab 1.135.0", stderr: "", exitCode: 0 };
                 return { stdout: options.apiBody ?? "[]", stderr: "", exitCode: 0 };
+            }
+            // 自己拼成一条带引号的字符串会被 cmd 当成字面量；模拟这个失败，防止回退。
+            if (/^"/.test(args[1] ?? "")) {
+                return { stdout: "", stderr: `'${args[1]}' is not recognized as an internal or external command`, exitCode: 1 };
             }
             return { stdout: "", stderr: "not found", exitCode: 1 };
         }
@@ -71,6 +76,10 @@ describe("locating glab", () => {
             expect(host.calls.some((call) => call.file === installedAt)).toBe(false);
             const shellCalls = host.calls.filter((call) => call.file === "cmd");
             expect(shellCalls.some((call) => call.args.join(" ").includes(installedAt))).toBe(true);
+            // 关键：路径是独立参数（cmd /c <path> --version），不是拼成一条带引号的字符串。
+            // 拼字符串会被 cmd 当成字面量，实测报「不是内部或外部命令」。
+            const versionCall = shellCalls.find((call) => call.args.includes("--version"));
+            expect(versionCall?.args).toEqual(["/c", installedAt, "--version"]);
             // 找到之后不再重复探测。
             expect(host.calls.filter((call) => call.file === "where")).toHaveLength(1);
         }));

@@ -1,4 +1,5 @@
 import type { GlabClient } from "./glab-client";
+import { headerNumber } from "./glab-client";
 import { projectId } from "./instance";
 
 /** A merge request list page, with the facts the list needs to explain itself. */
@@ -74,14 +75,8 @@ export async function listMergeRequests(
         },
     });
     const items = Array.isArray(body) ? body.map(toRow) : [];
-    const nextPage = Number(headers["x-next-page"] ?? "");
-    const total = Number(headers["x-total"] ?? "");
-    return {
-        items,
-        hasMore: Number.isFinite(nextPage) && nextPage > page,
-        total: Number.isFinite(total) ? total : null,
-        page,
-    };
+    const nextPage = headerNumber(headers, "x-next-page");
+    return { items, hasMore: nextPage !== null && nextPage > page, total: headerNumber(headers, "x-total"), page };
 }
 
 /** One merge request with the pieces the detail pane shows. */
@@ -271,9 +266,8 @@ export async function fetchProject(client: GlabClient, host: string, path: strin
 export async function fetchMergeRequestCounts(client: GlabClient, host: string, path: string): Promise<{ opened: number; merged: number; closed: number }> {
     const base = `projects/${projectId(path)}/merge_requests`;
     const count = async (state: string): Promise<number> => {
-        const { headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { state, per_page: 1 } });
-        const total = Number(headers["x-total"] ?? "");
-        return Number.isFinite(total) ? total : 0;
+        const { body, headers } = await client.apiWithHeaders<unknown[]>(base, { host, fields: { state, per_page: 1 } });
+        return headerNumber(headers, "x-total") ?? (Array.isArray(body) ? body.length : 0);
     };
     const [opened, merged, closed] = await Promise.all([count("opened"), count("merged"), count("closed")]);
     return { opened, merged, closed };
