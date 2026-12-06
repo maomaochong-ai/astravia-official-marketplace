@@ -21,8 +21,8 @@ export function InboxRow({ item, selected, onSelect }: { item: InboxItem; select
             type="button"
             onClick={() => onSelect(item)}
             aria-current={selected ? "true" : undefined}
-            className={`flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                selected ? "bg-accent" : "hover:bg-accent/50"
+            className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                selected ? "bg-accent" : "hover:bg-accent/45"
             }`}
         >
             <StatusPill tone={GROUP_TONE[item.group]} label={groupLabel} />

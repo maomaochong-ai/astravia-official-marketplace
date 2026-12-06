@@ -34,6 +34,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [project, setProject] = useState<RemoteTarget | null>(null);
     const [list, setList] = useState<MergeRequestRow[]>([]);
     const [listTotal, setListTotal] = useState<number | null>(null);
+    const [stateFilter, setStateFilter] = useState<"opened" | "merged" | "closed">("opened");
     const [hasMore, setHasMore] = useState(false);
     const [listLoading, setListLoading] = useState(false);
     const [listError, setListError] = useState<unknown>(null);
@@ -71,7 +72,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setListLoading(true);
         setListError(null);
         try {
-            const result = await listMergeRequests(deps.client, project.host, project.path, { state: "opened", perPage: 25, page });
+            const result = await listMergeRequests(deps.client, project.host, project.path, { state: stateFilter, perPage: 25, page });
             // Page 2 appends; a refresh always replaces, so the list never shows the same row twice.
             setList((previous) => (page === 1 ? result.items : [...previous, ...result.items]));
             setListTotal(result.total);
@@ -81,7 +82,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         } finally {
             setListLoading(false);
         }
-    }, [deps.client, project]);
+    }, [deps.client, project, stateFilter]);
 
     useEffect(() => {
         void loadProject(1);
@@ -114,6 +115,40 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setTab("project");
         setActiveMr(null);
     };
+
+    // The host owns the page header: put the actions there, the way the rest of the app does,
+    // instead of drawing a second toolbar inside the page.
+    useEffect(() => {
+        deps.setHeader({
+            right: (
+                <div className="no-drag flex items-center gap-1">
+                    {state.snapshot ? (
+                        <span className="mr-1 text-[11px] text-muted-foreground">
+                            {t("view.updated", { time: relativeTime(new Date(state.snapshot.fetchedAt).toISOString(), locale) })}
+                        </span>
+                    ) : null}
+                    <button
+                        type="button"
+                        onClick={() => void deps.store.refresh()}
+                        disabled={state.refreshing}
+                        aria-label={t("view.refresh")}
+                        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    >
+                        <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-4 ${state.refreshing ? "animate-spin" : ""}`} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
+                        aria-label={t("settings.title")}
+                        className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    >
+                        <span aria-hidden="true" className="icon-[solar--settings-linear] size-4" />
+                    </button>
+                </div>
+            ),
+        });
+    });
+    useEffect(() => () => deps.setHeader(null), [deps]);
 
     const attention = state.snapshot?.items ?? [];
     const failures = state.snapshot?.failures ?? [];
@@ -160,9 +195,24 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (!list.length) return <EmptyState title={t("project.empty.title")}>{t("project.empty.body")}</EmptyState>;
         return (
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                {listTotal !== null ? (
-                    <li className="px-3 pb-1 text-[11px] text-muted-foreground">{t("project.openCount", { count: listTotal })}</li>
-                ) : null}
+                <li className="flex items-center gap-1 px-2.5 pb-1">
+                    <div role="group" aria-label={t("project.stateFilter")} className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
+                        {(["opened", "merged", "closed"] as const).map((state) => (
+                            <button
+                                key={state}
+                                type="button"
+                                aria-pressed={stateFilter === state}
+                                onClick={() => setStateFilter(state)}
+                                className={`h-6 rounded-md px-2 text-[11px] ${
+                                    stateFilter === state ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                {t(`mr.state.${state}`)}
+                            </button>
+                        ))}
+                    </div>
+                    {listTotal !== null ? <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{listTotal}</span> : null}
+                </li>
                 {list.map((mr) => (
                     <li key={mr.iid}>
                         <button
@@ -208,6 +258,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         list,
         listTotal,
         hasMore,
+        stateFilter,
         activeMr,
         t,
         locale,
@@ -217,34 +268,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
-            <header className="flex shrink-0 items-center gap-2 px-5 pt-4 pb-2">
-                <div className="min-w-0 flex-1">
-                    <h1 className="m-0 text-base font-semibold">{t("view.title")}</h1>
-                    <p className="m-0 mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {state.snapshot ? t("view.updated", { time: relativeTime(new Date(state.snapshot.fetchedAt).toISOString(), locale) }) : t("view.subtitle")}
-                        {listKey ? ` · ${listKey.split(":")[1]}` : ""}
-                    </p>
-                </div>
-                <button
-                    type="button"
-                    onClick={() => void deps.store.refresh()}
-                    disabled={state.refreshing}
-                    aria-label={t("view.refresh")}
-                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-                >
-                    <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-4 ${state.refreshing ? "animate-spin" : ""}`} />
-                </button>
-                <button
-                    type="button"
-                    onClick={() => setSettingsOpen(true)}
-                    aria-label={t("settings.title")}
-                    className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                    <span aria-hidden="true" className="icon-[solar--settings-linear] size-4" />
-                </button>
-            </header>
+            <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-3">
+                <h1 className="m-0 text-[15px] font-semibold">{t("view.title")}</h1>
+                {listKey ? <span className="truncate text-[11px] text-muted-foreground">{listKey.split(":")[1]}</span> : null}
+                <span className="flex-1" />
+                {failures.length ? (
+                    <span className="truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span>
+                ) : null}
+            </div>
 
-            <div role="tablist" aria-label={t("view.title")} className="flex shrink-0 items-center gap-0.5 px-5">
+            <div role="tablist" aria-label={t("view.title")} className="mt-1.5 flex shrink-0 items-center gap-0.5 border-b border-border/30 px-4 pb-0">
                 {(["inbox", "project"] as const).map((id) => (
                     <button
                         key={id}
@@ -252,21 +285,19 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         role="tab"
                         aria-selected={tab === id}
                         onClick={() => setTab(id)}
-                        className={`h-7 rounded-md px-2.5 text-[12px] font-medium ${tab === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                        className={`-mb-px h-7 rounded-t-md border-b-2 px-2.5 text-[12px] font-medium transition-colors ${
+                            tab === id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
                     >
                         {t(`tab.${id}`)}
                         {id === "inbox" && attention.length ? <span className="ml-1 tabular-nums opacity-70">{attention.length}</span> : null}
                     </button>
                 ))}
-                <span className="flex-1" />
-                {failures.length ? (
-                    <span className="truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span>
-                ) : null}
             </div>
 
             <div className="flex min-h-0 flex-1">
-                <div className="flex min-h-0 w-full max-w-md min-w-0 flex-col overflow-y-auto px-2 pb-8">{body}</div>
-                <div className="min-h-0 min-w-0 flex-1 border-l border-border/40 bg-muted/20">
+                <div className="flex min-h-0 w-full max-w-md min-w-0 flex-col overflow-y-auto px-1.5 pt-1 pb-8">{body}</div>
+                <div className="min-h-0 min-w-0 flex-1 border-l border-border/25 bg-muted/15">
                     {tab === "project" && activeMr && project ? (
                         <MergeRequestDetailPane
                             deps={deps}

@@ -95,9 +95,11 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <header className="flex items-center gap-1.5 px-3 pt-3 pb-2">
+            <header className="flex items-center gap-1.5 border-b border-border/25 px-3 pt-2.5 pb-2">
                 <span aria-hidden="true" className="icon-[solar--gitlab-bold] size-4 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate text-[12px] font-medium">{path}</span>
+                <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={path ?? undefined}>
+                    {path}
+                </span>
                 <button
                     type="button"
                     onClick={() => void load()}
@@ -105,7 +107,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     aria-label={t("view.refresh")}
                     className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
                 >
-                    <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-4 ${loading ? "animate-spin" : ""}`} />
+                    <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-3.5 ${loading ? "animate-spin" : ""}`} />
                 </button>
                 <button
                     type="button"
@@ -114,7 +116,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     title={t("project.openInWorkbench")}
                     className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                    <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-4" />
+                    <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-3.5" />
                 </button>
             </header>
 
@@ -126,13 +128,13 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 ) : null}
 
                 {project ? (
-                    <dl className="m-0 mb-2 grid grid-cols-3 gap-1.5 px-1">
+                    <dl className="m-0 mb-1 grid grid-cols-3 gap-px overflow-hidden rounded-xl bg-border/20">
                         {[
                             { label: t("project.stat.stars"), value: project.star_count ?? 0 },
                             { label: t("project.stat.forks"), value: project.forks_count ?? 0 },
                             { label: t("project.stat.issues"), value: project.open_issues_count ?? 0 },
                         ].map((stat) => (
-                            <div key={stat.label} className="rounded-lg bg-muted/50 px-2 py-1.5">
+                            <div key={stat.label} className="bg-background/60 px-2 py-1.5">
                                 <dt className="truncate text-[10px] text-muted-foreground">{stat.label}</dt>
                                 <dd className="m-0 text-sm font-semibold tabular-nums text-foreground">{stat.value}</dd>
                             </div>
@@ -140,7 +142,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </dl>
                 ) : null}
 
-                <h4 className="m-0 px-1 py-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("project.openMergeRequests")}</h4>
+                <h4 className="m-0 px-1 pt-2 pb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("project.openMergeRequests")}</h4>
                 {items.length ? (
                     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                         {items.map((mr) => (
@@ -148,7 +150,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                                 <button
                                     type="button"
                                     onClick={() => deps.store.openProject(`${host}:${path}`)}
-                                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent/60"
+                                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-accent/50"
                                 >
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-[12px] font-medium text-foreground">{mr.title}</span>

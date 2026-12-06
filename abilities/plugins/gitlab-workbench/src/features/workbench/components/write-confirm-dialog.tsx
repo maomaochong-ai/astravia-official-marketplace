@@ -7,8 +7,8 @@ import { PluginDialog } from "../../../shared/components/plugin-dialog";
  * Confirm a write before it runs.
  *
  * The dialog shows the request itself — method, path and fields — because these actions change
- * state other people see. Retrying a pipeline is small, still confirmed: a preview is cheaper than
- * an explanation afterwards.
+ * state other people see. A merge also exposes the two options GitLab applies silently otherwise:
+ * squashing and deleting the source branch.
  */
 export function WriteConfirmDialog({
     action,
@@ -22,11 +22,15 @@ export function WriteConfirmDialog({
     onConfirm: (action: WriteAction) => Promise<void>;
 }) {
     const { t } = useTranslation();
-    const [body, setBody] = useState(action.kind === "comment" ? "" : "");
+    const [body, setBody] = useState("");
+    const [squash, setSquash] = useState(false);
+    const [removeSource, setRemoveSource] = useState(true);
     const [sending, setSending] = useState(false);
-    const effective: WriteAction = action.kind === "comment" ? { kind: "comment", body } : action;
+
+    const effective: WriteAction = action.kind === "comment" ? { kind: "comment", body } : action.kind === "merge" ? { kind: "merge", squash, removeSourceBranch: removeSource } : action;
     const plan = planWrite(effective, request);
     const canSend = action.kind !== "comment" || body.trim().length > 0;
+    const mergeOptions = action.kind === "merge";
 
     const send = async () => {
         if (!canSend) return;
@@ -68,6 +72,19 @@ export function WriteConfirmDialog({
                     placeholder={t("write.commentPlaceholder")}
                     className="mt-2 w-full resize-y rounded-lg bg-muted/60 p-2 text-[13px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
+            ) : null}
+            {mergeOptions ? (
+                <fieldset className="m-0 mt-2 flex flex-col gap-1 border-0 p-0">
+                    <legend className="p-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("write.mergeOptions")}</legend>
+                    <label className="flex items-center gap-2 text-[12px] text-foreground">
+                        <input type="checkbox" checked={squash} onChange={(event) => setSquash(event.target.checked)} />
+                        {t("write.squash")}
+                    </label>
+                    <label className="flex items-center gap-2 text-[12px] text-foreground">
+                        <input type="checkbox" checked={removeSource} onChange={(event) => setRemoveSource(event.target.checked)} />
+                        {t("write.removeSource")}
+                    </label>
+                </fieldset>
             ) : null}
             <pre className="m-0 mt-2 overflow-x-auto rounded-lg bg-background/70 p-2 text-[11px] leading-relaxed whitespace-pre-wrap">{`${plan.method} /${plan.path}${
                 Object.keys(plan.fields).length ? `\n${Object.entries(plan.fields).map(([key, value]) => `${key}=${value}`).join("\n")}` : ""
