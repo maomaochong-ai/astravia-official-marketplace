@@ -20,7 +20,17 @@ export const ENLARGED_WIDTH = 1180;
  */
 const CATALOGS = { locales: { en, zh }, defaultLocale: "en" };
 
-export function EnlargedViewDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function EnlargedViewDialog({
+    title,
+    description,
+    onClose,
+    children,
+}: {
+    title: string;
+    description?: string;
+    onClose: () => void;
+    children: ReactNode;
+}) {
     return (
         <Dialog
             open
@@ -41,6 +51,8 @@ export function EnlargedViewDialog({ title, onClose, children }: { title: string
             >
                 <DialogHeader>
                     <DialogTitle className="truncate pr-8">{title}</DialogTitle>
+                    {/* 标题只在这里出现一次：弹层里的视图不再重复渲染自己的页头。 */}
+                    {description ? <p className="truncate pr-8 text-[13px] text-muted-foreground">{description}</p> : null}
                 </DialogHeader>
                 {/*
                  * `overflow:hidden` 只是把内容关在弹层里，真正滚的是子组件自己。

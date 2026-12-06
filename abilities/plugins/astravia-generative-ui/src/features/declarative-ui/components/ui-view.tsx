@@ -34,11 +34,17 @@ export function UiView({
         <div
             className={
                 inline
-                    ? `relative my-2 w-full min-w-0 @container ${document.width === "wide" ? "max-w-5xl" : "max-w-3xl"}`
+                    ? // 宽度完全跟着对话列走：这里再套一层 `max-w-3xl` / `max-w-5xl`，用户把对话区拉宽后
+                      // 卡片就停在旧宽度上，右边留一大块空白。
+                      "relative my-2 w-full min-w-0 @container"
                     : "flex h-full min-h-0 w-full min-w-0 flex-col @container"
             }
         >
-            {document.title || document.description ? (
+            {/*
+             * 页头只在行内出现。放大弹层已经用它自己的标题栏渲染了同一段标题，
+             * 视图再画一遍就是两行完全相同的文字。
+             */}
+            {inline && (document.title || document.description) ? (
                 <header className="mb-5 pr-9">
                     {document.title ? <h3 className="text-base font-semibold tracking-tight text-foreground">{document.title}</h3> : null}
                     {document.description ? <p className="mt-1 text-[13px] text-muted-foreground">{document.description}</p> : null}
@@ -69,7 +75,11 @@ export function UiView({
                 ))}
             </div>
             {inline && enlarged ? (
-                <EnlargedViewDialog title={heading} onClose={() => setEnlarged(false)}>
+                <EnlargedViewDialog
+                    title={heading}
+                    description={document.description}
+                    onClose={() => setEnlarged(false)}
+                >
                     <UiView document={document} env={env} surface="enlarged" />
                 </EnlargedViewDialog>
             ) : null}

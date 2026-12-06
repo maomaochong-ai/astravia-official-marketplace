@@ -2377,7 +2377,7 @@
       "slug": "astravia-generative-ui",
       "name": "Generative UI",
       "description": "Lets the AI answer with interactive views: forms, quick replies, KPI cards, tables, Chart.js charts and layouts that match the app, plus custom HTML in a secure sandbox.",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

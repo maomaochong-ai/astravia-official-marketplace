@@ -285,15 +285,25 @@ describe("enlarged view", () => {
         await user.click(screen.getByRole("button", { name: "Open enlarged" }));
 
         const dialog = await screen.findByRole("dialog");
+        // 弹层标题只出现一次：视图自己的页头在放大态不再渲染。
+        expect(dialog.textContent?.split("Quarterly dashboard").length ?? 0).toBe(2);
         // 标题 + 100% 高的滚动区会超出弹层，被 overflow:hidden 裁掉最后一张卡；
-        // 滚动区必须是标题的兄弟节点，并且包着全部块。
-        const header = Array.from(dialog.querySelectorAll("header")).find((node) => node.textContent?.includes("Quarterly dashboard"));
+        // 滚动区必须包着全部块，并且不包标题。
         const scroller = dialog.querySelector("[data-enlarged-scroll]");
-        expect(header).toBeTruthy();
         expect(scroller).toBeTruthy();
-        expect(scroller?.contains(header as Node)).toBe(false);
+        expect(scroller?.textContent).not.toContain("Quarterly dashboard");
         expect(scroller?.textContent).toContain("Last card");
         expect(scroller?.textContent).toContain("bottom");
+    });
+
+    it("does not cap its own width, so the view keeps filling the conversation column", () => {
+        const { deps } = setup();
+        const view = { title: "Quarterly dashboard", width: "wide", blocks: [{ type: "stats", items: [{ label: "Users", value: "42" }] }] };
+        const { container } = render(<RenderUiSlot toolCall={call("render_ui", view)} deps={deps} />);
+        const root = container.firstElementChild as HTMLElement;
+        // 用户把对话区拉宽时，视图不能再自己停在 max-w-3xl / max-w-5xl 上，否则右侧留一片空白。
+        expect(root.className).not.toMatch(/max-w-(3xl|5xl)/);
+        expect(root.className).toContain("w-full");
     });
 
     it("opens custom HTML at full width instead of scaling the inline frame", async () => {

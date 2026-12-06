@@ -1,7 +1,7 @@
 {
   "id": "astravia-generative-ui",
-  "name": "Generative UI",
-  "version": "0.2.4",
+  "name": "生成式 UI",
+  "version": "0.2.5",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -28,5 +28,5 @@
   "description": "%description%",
   "author": "Astravia",
   "icon": "assets/icon.png",
-  "defaultLocale": "en"
+  "defaultLocale": "zh"
 }
