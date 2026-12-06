@@ -1,7 +1,7 @@
 import { useActiveConversation } from "@astravia-org/plugin-sdk";
 import { useEffect, type ReactElement } from "react";
 import { useRepoProbe } from "../hooks/use-repo-probe";
-import type { RepoProbeCache } from "../services/repo-probe-cache";
+import type { ProbeResult, RepoProbeCache } from "../services/repo-probe-cache";
 
 /**
  * 常驻的 global slot：只做一件事——把「当前会话目录是不是 GitHub 克隆」告诉标签栏。
@@ -18,7 +18,7 @@ export function RepoPresenceHost({
 	apply,
 }: {
 	probes: RepoProbeCache;
-	apply: (cwd: string, probe: string | false) => void;
+	apply: (cwd: string, probe: ProbeResult) => void;
 }): ReactElement | null {
 	const { cwd } = useActiveConversation();
 	const probe = useRepoProbe(probes, cwd);

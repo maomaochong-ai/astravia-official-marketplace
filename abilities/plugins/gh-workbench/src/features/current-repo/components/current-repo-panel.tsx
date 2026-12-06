@@ -13,6 +13,7 @@ import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { RepoBrowser } from "../../repo-browser/components/repo-browser";
 import { useRepoOverview } from "../../repo-browser/hooks/use-repo-overview";
 import { useRepoProbe } from "../hooks/use-repo-probe";
+import { repoOf } from "../services/probe-result";
 import { BranchCard } from "./branch-card";
 import { RepoStatsCard } from "./repo-stats-card";
 
@@ -23,17 +24,44 @@ export function CurrentRepoPanel({ deps }: { deps: WorkbenchDeps }): ReactElemen
     const { t } = useTranslation();
     const { cwd, active } = useActivityTab();
     const probe = useRepoProbe(deps.probes, cwd);
-    const repo = typeof probe === "string" ? probe : null;
+    const repo = repoOf(probe);
     const { overview, branch, loading, error, reload } = useRepoOverview(deps.store.gh, deps.repoCache, repo, cwd, { active, pollMs: POLL_MS });
     const [refreshKey, setRefreshKey] = useState(0);
     const open = useCallback((item: WorkItem) => deps.store.openPreview({ item, inClone: true }), [deps.store]);
 
-    if (probe === undefined) {
+    // Still probing: skeletons, not a verdict.
+    if (probe === undefined && cwd) {
         return (
             <div className="flex flex-col gap-3 p-3">
                 <CardsSkeleton />
                 <ItemListSkeleton rows={3} />
             </div>
+        );
+    }
+    if (!cwd) {
+        return (
+            <EmptyState compact icon="repo" title={t("repo.noFolder.title")}>
+                {t("repo.noFolder.body")}
+            </EmptyState>
+        );
+    }
+    // The folder could not be read at all — say that, instead of blaming the folder for not being
+    // a clone (the macOS command-line tools / PATH case that made working clones look wrong).
+    if (!repo && probe?.kind === "git-unavailable") {
+        return (
+            <EmptyState
+                compact
+                icon="alert"
+                tone="warning"
+                title={t("repo.noGit.title")}
+                actions={
+                    <Button variant="outline" size="sm" onClick={() => deps.probes.retry(cwd)}>
+                        {t("repo.noGit.retry")}
+                    </Button>
+                }
+            >
+                {t("repo.noGit.body")}
+            </EmptyState>
         );
     }
     if (!repo) {

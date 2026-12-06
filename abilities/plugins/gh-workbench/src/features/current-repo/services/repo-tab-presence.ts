@@ -1,4 +1,5 @@
 import type { PluginContext } from "@astravia-org/plugin-sdk";
+import type { ProbeResult } from "../services/repo-probe-cache";
 
 /**
  * 决定 `repo` 活动标签何时进标签栏。
@@ -15,13 +16,15 @@ import type { PluginContext } from "@astravia-org/plugin-sdk";
  * 现在只做单向提升：见过克隆就把这条工作区记录成上栏，之后不再撤销。非克隆目录本来
  * 就没有记录（`initiallyVisible: false` 让它留在「+」池里），所以不会因此冒出来；
  * 真正想让它消失的用户可以按减号——宿主会尊重那次手动隐藏。
+ *
+ * `git-unavailable` 也不推广：那不是「不是克隆」，只是此刻读不出来，等用户授权/装好再推。
  */
-export function createRepoTabVisibility(ctx: PluginContext): (cwd: string, probe: string | false) => void {
+export function createRepoTabVisibility(ctx: PluginContext): (cwd: string, probe: ProbeResult) => void {
 	/** 已经提升过的目录：同一目录重复调用是纯噪音。 */
 	const promoted = new Set<string>();
 
 	return (cwd, probe) => {
-		if (probe === false) return;
+		if (probe.kind !== "repo") return;
 		if (promoted.has(cwd)) return;
 		promoted.add(cwd);
 		ctx.ui.setActivityTabVisible("repo", true, { cwd });

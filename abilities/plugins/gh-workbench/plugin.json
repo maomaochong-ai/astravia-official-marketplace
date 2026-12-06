@@ -1,7 +1,7 @@
 {
   "id": "gh-workbench",
   "name": "%name%",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -21,6 +21,7 @@
     "agent.toolHandler.execute",
     "storage.read",
     "storage.write",
+    "fs.read",
     "shell.openExternal"
   ],
   "commands": [

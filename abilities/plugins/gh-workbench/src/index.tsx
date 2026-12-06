@@ -29,6 +29,7 @@ const DECLARED = [
     "agent.toolHandler.execute",
     "storage.read",
     "storage.write",
+    "fs.read",
     "shell.openExternal",
 ] as const;
 
@@ -77,9 +78,15 @@ export default definePlugin({
         });
 
         // Folders seen in conversations teach the workbench where each repository is cloned.
-        const probes = new RepoProbeCache(gh, (repo, cwd) => {
-            if (!store.repoPath(repo)) void store.setRepoPath(repo, cwd).catch((error: unknown) => log.warn("Could not save repo path", { error }));
-        });
+        // `.git/config` is the second source: on macOS git itself may be refused by the host, and a
+        // working clone would otherwise look like "not a GitHub repository".
+        const probes = new RepoProbeCache(
+            gh,
+            (repo, cwd) => {
+                if (!store.repoPath(repo)) void store.setRepoPath(repo, cwd).catch((error: unknown) => log.warn("Could not save repo path", { error }));
+            },
+            ctx.permissions.has("fs.read") ? ctx.fs : undefined,
+        );
 
         const deps: WorkbenchDeps = {
             store,
