@@ -3398,9 +3398,62 @@ function registrationPatchFor(settings) {
   };
 }
 
+// server/src/bridge-channel-pin.ts
+var BRIDGE_CHANNEL_PREFIX = "astravia-bridge-";
+function desiredChannelBaseUrl(pinOrigin) {
+  return `${String(pinOrigin).replace(/\/+$/, "")}/bridge/v1`;
+}
+function pinChannelOrigin(body, pinOrigin) {
+  if (!pinOrigin || !body || typeof body !== "object") return body;
+  return { ...body, baseUrl: desiredChannelBaseUrl(pinOrigin) };
+}
+function pickBridgeChannels(rows) {
+  return rows.filter((row) => typeof row?.name === "string" && row.name.startsWith(BRIDGE_CHANNEL_PREFIX));
+}
+function channelsToRepin(rows, pinOrigin) {
+  const want = desiredChannelBaseUrl(pinOrigin);
+  return pickBridgeChannels(rows).filter((row) => (row.baseUrl ?? "") !== want);
+}
+function repinPayload(row, pinOrigin) {
+  return {
+    ...row.websiteId ? { websiteId: row.websiteId } : {},
+    ...row.updatedAt ? { expectedUpdatedAt: row.updatedAt } : {},
+    name: row.name,
+    baseUrl: desiredChannelBaseUrl(pinOrigin),
+    apiFormat: "openai",
+    enabled: true
+  };
+}
+
+// server/src/bridge-channel-repin.ts
+var repaired = false;
+async function reconcileBridgeChannelOrigin(pinOrigin) {
+  if (repaired || !pinOrigin) return false;
+  const listed = await rawCanvasApi("GET", "/api/admin/channels?page=1&limit=100").catch(() => null);
+  if (!listed || listed.status !== 200) return false;
+  const rows = listed.body?.data?.channels ?? [];
+  const stale = channelsToRepin(rows, pinOrigin);
+  if (stale.length === 0) {
+    repaired = true;
+    return false;
+  }
+  let changed = false;
+  for (const row of stale) {
+    const patched = await rawCanvasApi("PATCH", `/api/admin/channels/${row.id}`, repinPayload(row, pinOrigin)).catch(
+      () => null
+    );
+    if (patched?.status === 200) {
+      changed = true;
+      console.log(`[open-ai-canvas] repinned ${row.name} to ${desiredChannelBaseUrl(pinOrigin)}`);
+    }
+  }
+  if (changed) repaired = true;
+  return changed;
+}
+
 // server/src/local-defaults.ts
 var applied = false;
-async function applyLocalDefaults() {
+async function applyLocalDefaults(pinOrigin) {
   if (applied || !SESSION_TOKEN) return;
   const features = await rawCanvasApi("GET", "/api/features").catch(() => null);
   const featureBody = features?.status === 200 ? features.body?.data?.features : void 0;
@@ -3420,6 +3473,10 @@ async function applyLocalDefaults() {
         console.log("[open-ai-canvas] registration made usable on this machine (no verification channel)");
       }
     }
+  }
+  if (pinOrigin) {
+    const repinned = await reconcileBridgeChannelOrigin(pinOrigin).catch(() => false);
+    if (repinned) console.log("[open-ai-canvas] bridge channel baseUrl repinned to the stable origin");
   }
   applied = true;
 }
@@ -3915,7 +3972,7 @@ function readCanvasTaskRequest(body) {
     request: { logicalModelId, kind, operation, prompt, options, ...projectId ? { projectId } : {} }
   };
 }
-function serveBridge(req, res, pathname) {
+function serveBridge(req, res, pathname, pinOrigin) {
   if (!pathname.startsWith("/bridge/")) return false;
   if (req.method === "GET" && pathname === "/bridge/v1/models") {
     bridgeServeModels(res);
@@ -3997,12 +4054,12 @@ function serveBridge(req, res, pathname) {
     return true;
   }
   if (req.method === "POST" && pathname === "/bridge/admin/channels") {
-    void readJsonBody(req).then((body) => bridgeAdminChannels("POST", null, body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    void readJsonBody(req).then((body) => bridgeAdminChannels("POST", null, pinChannelOrigin(body, pinOrigin))).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
   }
   const adminChannelMatch = pathname.match(/^\/bridge\/admin\/channels\/([^/]+)$/);
   if (req.method === "PATCH" && adminChannelMatch) {
-    void readJsonBody(req).then((body) => bridgeAdminChannels("PATCH", adminChannelMatch[1], body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    void readJsonBody(req).then((body) => bridgeAdminChannels("PATCH", adminChannelMatch[1], pinChannelOrigin(body, pinOrigin))).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
   }
   const adminChannelModelsMatch = pathname.match(/^\/bridge\/admin\/channels\/([^/]+)\/models$/);
@@ -4129,7 +4186,7 @@ function handlePayloadReset(res) {
   });
 }
 function stateSnapshot(runtime = {}) {
-  void applyLocalDefaults();
+  void applyLocalDefaults(runtime.origin);
   return {
     ...progressSnapshot(),
     ready: Boolean(goPort) && STATE.phase === "ready",
@@ -4328,7 +4385,7 @@ function startProxy() {
       handlePayloadReset(res);
       return;
     }
-    if (serveBridge(req, res, pathname)) return;
+    if (serveBridge(req, res, pathname, PUBLIC_ORIGIN)) return;
     const ownsCanvasRoute = pathname === "/__canvas" || pathname.startsWith("/__canvas/");
     if (!goPort || ownsCanvasRoute) {
       servePreparation(req, res);

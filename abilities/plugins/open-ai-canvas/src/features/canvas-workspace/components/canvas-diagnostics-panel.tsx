@@ -89,7 +89,7 @@ export function CanvasDiagnosticsPanel({
 				</div>
 			) : null}
 
-			<div className="grid shrink-0 grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-2">
+			<div className="grid shrink-0 grid-cols-1 items-start gap-4 @[880px]:grid-cols-2">
 				<PanelCard
 					title={t("diag.title")}
 					meta={t("diag.description")}

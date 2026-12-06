@@ -20,7 +20,7 @@ export function CanvasTabStrip({
 }): JSX.Element {
 	const { t } = useTranslation();
 	return (
-		<div role="tablist" aria-label={t("view.label")} className="flex shrink-0 items-center gap-1 px-4 pt-3 pb-1">
+		<div role="tablist" aria-label={t("view.label")} className="flex shrink-0 flex-wrap items-center gap-1 px-4 pt-3 pb-1">
 			{CANVAS_TABS.map((tab) => {
 				const on = tab === active;
 				return (

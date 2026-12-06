@@ -9,7 +9,17 @@ import { StatusPill, type PillTone } from "../../../shared/components/status-pil
 import type { CanvasCatalogEntry } from "../canvas-media-provider.ts";
 import { modesOf } from "../canvas-media-provider.ts";
 
-const COLUMNS = "grid grid-cols-[minmax(0,1fr)_52px_150px_112px] items-center gap-3 px-3.5";
+/**
+ * 目录表：宽容器是 4 列表格，窄容器换成两行式行（名字/状态在上，类别/模式在下）。
+ *
+ * 旧写法是 52+150+112 三个定宽列：定宽列不会随窗口变窄而缩小，只会互相覆盖，
+ * 于是窗口一小就“线条挤在一起”。换版而不是压缩——窄的时候“列”这个形状不成立。
+ */
+const ROW_WIDE =
+	"hidden h-9 items-center gap-3 px-3.5 @[720px]:grid @[720px]:grid-cols-[minmax(0,1fr)_52px_150px_112px]";
+const ROW_NARROW = "grid gap-1 px-3.5 py-2 @[720px]:hidden";
+const HEAD =
+	"hidden h-8 items-center gap-3 border-b border-border bg-muted/40 px-3.5 text-[10.5px] text-muted-foreground @[720px]:grid @[720px]:grid-cols-[minmax(0,1fr)_52px_150px_112px]";
 
 /** 目录行的状态：先用模型自己的可用性，再看它有没有声明可用的生成模式。 */
 function stateOf(model: CanvasCatalogEntry): { tone: PillTone; key: string } {
@@ -18,6 +28,33 @@ function stateOf(model: CanvasCatalogEntry): { tone: PillTone; key: string } {
 	return modesOf(model).length > 0
 		? { tone: "success", key: "bridge.state.usable" }
 		: { tone: "warning", key: "bridge.state.noModes" };
+}
+
+const TONE_DOT: Record<PillTone, string> = {
+	success: "bg-emerald-500",
+	warning: "bg-amber-500",
+	danger: "bg-destructive",
+	primary: "bg-primary",
+	muted: "bg-muted-foreground/50",
+};
+
+const TONE_TEXT: Record<PillTone, string> = {
+	success: "text-emerald-600 dark:text-emerald-400",
+	warning: "text-amber-700 dark:text-amber-400",
+	danger: "text-destructive",
+	primary: "text-primary",
+	muted: "text-muted-foreground",
+};
+
+/** 状态点 + 状态文字。宽/窄两种行共用，避免两套颜色分叉。 */
+function StateCell({ state }: { state: { tone: PillTone; key: string } }): JSX.Element {
+	const { t } = useTranslation();
+	return (
+		<span className="flex shrink-0 items-center gap-1.5">
+			<span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[state.tone])} />
+			<span className={cn("text-[10.5px] whitespace-nowrap", TONE_TEXT[state.tone])}>{t(state.key)}</span>
+		</span>
+	);
 }
 
 /**
@@ -53,7 +90,7 @@ export function CanvasBridgePanel({
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-4">
 			{/* 左表决定高度；右列 items-stretch + 最后一张卡 flex-1，底边与表格对齐。 */}
-			<div className="grid min-h-0 grid-cols-1 items-stretch gap-4 min-[1100px]:grid-cols-[minmax(0,1fr)_360px]">
+			<div className="grid min-h-0 grid-cols-1 items-start gap-4 @[900px]:grid-cols-[minmax(0,1fr)_340px]">
 				<PanelCard
 					title={t("bridge.catalogTitle")}
 					meta={
@@ -81,16 +118,11 @@ export function CanvasBridgePanel({
 					}
 					footer={t("models.direction2Body")}
 				>
-					<div
-						className={cn(
-							COLUMNS,
-							"h-8 border-b border-border bg-muted/40 text-[10.5px] text-muted-foreground",
-						)}
-					>
-						<span>{t("bridge.table.model")}</span>
-						<span>{t("bridge.table.kind")}</span>
-						<span>{t("bridge.table.modes")}</span>
-						<span>{t("bridge.table.state")}</span>
+					<div role="row" className={HEAD}>
+						<span role="columnheader">{t("bridge.table.model")}</span>
+						<span role="columnheader">{t("bridge.table.kind")}</span>
+						<span role="columnheader">{t("bridge.table.modes")}</span>
+						<span role="columnheader">{t("bridge.table.state")}</span>
 					</div>
 					{catalog && catalog.length > 0 ? (
 						<ul className="divide-y divide-border">
@@ -98,48 +130,35 @@ export function CanvasBridgePanel({
 								const rowState = stateOf(model);
 								const modes = modesOf(model);
 								return (
-									<li key={model.id} className={cn(COLUMNS, "h-[36px]")}>
-										<span className="truncate font-mono text-[11.5px] text-card-foreground" title={model.description || model.name}>
-											{model.name}
-										</span>
-										<span className="text-[10.5px] text-muted-foreground">{t(`bridge.kind.${model.kind}`)}</span>
-										<span
-											className={cn(
-												"truncate text-[11px]",
-												modes.length > 0 ? "text-card-foreground" : "text-muted-foreground",
-											)}
-										>
-											{modes.length > 0 ? modes.join(" · ") : "—"}
-										</span>
-										<span className="flex items-center gap-1.5">
-											<span
-												aria-hidden
-												className={cn(
-													"size-1.5 shrink-0 rounded-full",
-													rowState.tone === "success"
-														? "bg-emerald-500"
-														: rowState.tone === "warning"
-															? "bg-amber-500"
-															: rowState.tone === "danger"
-																? "bg-destructive"
-																: "bg-muted-foreground/50",
-												)}
-											/>
+									<li key={model.id} className="border-b border-border last:border-b-0">
+										{/* 宽容器：4 列表格 */}
+										<div role="row" className={ROW_WIDE}>
+											<span className="truncate font-mono text-[11.5px] text-card-foreground" title={model.description || model.name}>
+												{model.name}
+											</span>
+											<span className="text-[10.5px] text-muted-foreground">{t(`bridge.kind.${model.kind}`)}</span>
 											<span
 												className={cn(
-													"text-[10.5px]",
-													rowState.tone === "success"
-														? "text-emerald-600 dark:text-emerald-400"
-														: rowState.tone === "warning"
-															? "text-amber-700 dark:text-amber-400"
-															: rowState.tone === "danger"
-																? "text-destructive"
-																: "text-muted-foreground",
+													"truncate text-[11px]",
+													modes.length > 0 ? "text-card-foreground" : "text-muted-foreground",
 												)}
 											>
-												{t(rowState.key)}
+												{modes.length > 0 ? modes.join(" · ") : "—"}
 											</span>
-										</span>
+											<StateCell state={rowState} />
+										</div>
+
+										{/* 窄容器：名字 + 状态一行，类别与模式一行 */}
+										<div className={ROW_NARROW}>
+											<div className="flex items-center gap-2">
+												<span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-card-foreground">{model.name}</span>
+												<StateCell state={rowState} />
+											</div>
+											<p className="truncate text-[10.5px] text-muted-foreground">
+												{t(`bridge.kind.${model.kind}`)}
+												{modes.length > 0 ? ` · ${modes.join(" · ")}` : ""}
+											</p>
+										</div>
 									</li>
 								);
 							})}

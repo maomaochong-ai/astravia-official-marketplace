@@ -66,7 +66,7 @@ export function CanvasHeaderActions({
 
 	return (
 		<div className="flex items-center gap-1.5">
-			<label className="mr-1 hidden items-center gap-1.5 text-[11px] text-muted-foreground md:flex">
+			<label className="mr-1 hidden items-center gap-1.5 text-[11px] text-muted-foreground xl:flex">
 				<Switch
 					size="sm"
 					checked={externalBrowser}

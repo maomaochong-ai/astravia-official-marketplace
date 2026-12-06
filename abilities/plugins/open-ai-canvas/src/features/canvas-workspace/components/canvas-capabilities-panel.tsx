@@ -74,7 +74,7 @@ export function CanvasCapabilitiesPanel({
 	})).filter((entry) => entry.items.length > 0);
 
 	return (
-		<div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-4 overflow-y-auto p-4 min-[1100px]:grid-cols-2">
+		<div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto p-4 @[880px]:grid-cols-2">
 			<PanelCard
 				className="h-full"
 				title={t("features.title")}

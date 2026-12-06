@@ -1069,7 +1069,10 @@ export class CanvasController {
   async connectHostModelsToCanvas(): Promise<void> {
     await this.runBridgeAction(async () => {
       const baseUrl = await this.resolveBaseUrl();
-      const result = await provisionBridgeChannel(this.ctx, baseUrl);
+      // 同 autoSync：渠道地址钉在稳定 origin，不用宿主随机端口。
+      const probe = await this.probeState();
+      const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
+      const result = await provisionBridgeChannel(this.ctx, pinOrigin);
       this.patchBridge({
         noticeKey: result.created ? "bridge.channelCreated" : "bridge.channelUpdated",
         detail: `${result.usable.length}/${result.requested.length} usable · ${result.blocked.length} blocked · ${result.missing.length} missing`,
@@ -1137,7 +1140,12 @@ export class CanvasController {
   }
 
   private canvasMediaRegistration: { dispose(): void } | undefined;
-  /** 自动同步只跑一次（每次就绪/升级后重置）：两个方向都是幂等的，重复跑只是白耗请求。 */
+  /**
+   * 自动同步只在成功跑完一次后置位（每次就绪/升级后重置）。
+   *
+   * 以前是进函数就置 true：画布未登录、端口未监听这类一次失败，就把「自愈」永久关掉，
+   * 之后即使登录了也不会再同步——用户看到的就是「同步过一次之后永远坏着」。
+   */
   private autoSyncDone = false;
   /** 同步进行中：界面的「重新同步」会被连点，并发跑会重复 dispose/注册媒体。 */
   private syncing = false;
@@ -1153,27 +1161,31 @@ export class CanvasController {
    */
   private async autoSyncModels(): Promise<void> {
     if (this.disposed || this.autoSyncDone || this.syncing) return;
-    this.autoSyncDone = true;
     this.syncing = true;
     try {
       this.startBridge();
       const baseUrl = await this.resolveBaseUrl();
       if (!baseUrl) return;
-      await this.syncBothWays(baseUrl);
+      // 渠道地址用稳定 origin：宿主给的 baseUrl 是随机端口，写进渠道后重启即失效。
+      // 先探一次状态，shim 的 origin 就在它的自述里（旧 shim 没有这个字段时退回 baseUrl）。
+      const probe = await this.probeState();
+      const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
+      await this.syncBothWays(baseUrl, pinOrigin);
+      this.autoSyncDone = true;
     } finally {
       this.syncing = false;
     }
   }
 
   /** 真正的双向同步：两个方向各自 try/catch，一个方向失败不影响另一个。 */
-  private async syncBothWays(baseUrl: string): Promise<void> {
+  private async syncBothWays(baseUrl: string, pinOrigin = baseUrl): Promise<void> {
     const patch: Partial<BridgeState> = {};
     const notes: string[] = [];
     let failure: unknown;
 
-    // 宿主文本模型 → 画布渠道
+    // 宿主文本模型 → 画布渠道（渠道地址用稳定 origin）
     try {
-      const projection = await provisionBridgeChannel(this.ctx, baseUrl);
+      const projection = await provisionBridgeChannel(this.ctx, pinOrigin);
       patch.projection = {
         requested: projection.requested.length,
         usable: projection.usable.length,

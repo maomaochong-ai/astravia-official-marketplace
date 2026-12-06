@@ -79,9 +79,9 @@ export function handlePayloadReset(res) {
 // 宿主看到的 /api/health/ready 恒 200（ADR-0003 决策 5），不能用来判断画布能不能用。
 // origin 由调用方传入：它属于 origin.ts 的绑定结果，routes 只负责展示，不引反向依赖。
 export function stateSnapshot(runtime: { origin?: string | null; originPinned?: boolean } = {}) {
-  // 首次拿到会话后补一次本机默认值（功能开关、注册可用性）。单次生效、失败不抛：
+  // 首次拿到会话后补一次本机默认值（功能开关、注册可用性、渠道地址）。单次生效、失败不抛：
   // 状态快照是高频轮询路径，不能把写请求的成败变成状态本身的成败。
-  void applyLocalDefaults();
+  void applyLocalDefaults(runtime.origin);
   return {
     ...progressSnapshot(),
     ready: Boolean(goPort) && STATE.phase === "ready",

@@ -16,6 +16,7 @@ import {
   type CanvasModelKind,
 } from "./canvas-catalog.ts";
 import { sendJson } from "./service-routes.ts";
+import { pinChannelOrigin } from "./bridge-channel-pin.ts";
 
 export const BRIDGE_FILE = path.join(DATA_DIR, "bridge.json");
 export const BRIDGE_JOB_TTL_MS = 5 * 60_000;
@@ -402,7 +403,7 @@ function readCanvasTaskRequest(body: any): { request?: any; message?: string } {
 }
 
 /** 桥的全部分流。返回 true 表示这个请求已经处理完。 */
-export function serveBridge(req, res, pathname) {
+export function serveBridge(req, res, pathname, pinOrigin) {
   if (!pathname.startsWith("/bridge/")) return false;
 
   // 模型清单是唯一允许匿名读的：画布加载渠道时会先探测，而探测失败会被显示成
@@ -501,7 +502,7 @@ export function serveBridge(req, res, pathname) {
   }
   if (req.method === "POST" && pathname === "/bridge/admin/channels") {
     void readJsonBody(req)
-      .then((body) => bridgeAdminChannels("POST", null, body))
+      .then((body) => bridgeAdminChannels("POST", null, pinChannelOrigin(body, pinOrigin)))
       .then((result) => bridgeWriteResult(res, result))
       .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
@@ -509,7 +510,7 @@ export function serveBridge(req, res, pathname) {
   const adminChannelMatch = pathname.match(/^\/bridge\/admin\/channels\/([^/]+)$/);
   if (req.method === "PATCH" && adminChannelMatch) {
     void readJsonBody(req)
-      .then((body) => bridgeAdminChannels("PATCH", adminChannelMatch[1], body))
+      .then((body) => bridgeAdminChannels("PATCH", adminChannelMatch[1], pinChannelOrigin(body, pinOrigin)))
       .then((result) => bridgeWriteResult(res, result))
       .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;

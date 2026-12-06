@@ -100,7 +100,7 @@ export function CanvasView({
 	const busy = state.busy;
 
 	return (
-		<div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
+		<div className="@container flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
 			<CanvasTabStrip active={tab} onChange={setTab} />
 
 			<div className="flex min-h-0 flex-1 flex-col">

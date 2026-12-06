@@ -120,7 +120,7 @@ export function CanvasRunPanel({
 						},
 					]}
 				/>
-				<div className="grid grid-cols-1 divide-y divide-border border-t border-border md:grid-cols-2 md:divide-x md:divide-y-0">
+				<div className="grid grid-cols-1 divide-y divide-border border-t border-border @[720px]:grid-cols-2 @[720px]:divide-x @[720px]:divide-y-0">
 					<div className="divide-y divide-border">
 						<MetricRow label={t("run.row.origin")} value={state.origin ?? state.baseUrl ?? "—"} mono />
 						<MetricRow
@@ -198,7 +198,7 @@ export function CanvasRunPanel({
 				}
 				footer={t("overview.syncHint")}
 			>
-				<div className="grid grid-cols-1 divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
+				<div className="grid grid-cols-1 divide-y divide-border @[720px]:grid-cols-2 @[720px]:divide-x @[720px]:divide-y-0">
 					<div>
 						<p className="px-3.5 pt-2.5 pb-1 text-[11px] text-muted-foreground">{t("run.bridgeToCanvas")}</p>
 						<div className="divide-y divide-border">
@@ -241,7 +241,7 @@ export function CanvasRunPanel({
 			</PanelCard>
 
 			{/* 3. 三列：功能开关 / 工具分组 / 版本。都按内容收口，不拉高。 */}
-			<div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 min-[1200px]:grid-cols-3">
+			<div className="grid grid-cols-1 items-start gap-4 @[640px]:grid-cols-2 @[1040px]:grid-cols-3">
 				<PanelCard
 					title={t("features.title")}
 					meta={

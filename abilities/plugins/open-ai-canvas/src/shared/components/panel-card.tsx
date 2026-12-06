@@ -36,11 +36,11 @@ export function PanelCard({
 			)}
 		>
 			{title ? (
-				<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3.5">
-					<h2 className="text-[13px] font-medium text-card-foreground">{title}</h2>
-					{meta ? <span className="truncate text-[11px] text-muted-foreground">{meta}</span> : null}
-					{actions ? <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div> : null}
-				</header>
+			<header className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3.5 py-1.5">
+				<h2 className="text-[13px] font-medium text-card-foreground">{title}</h2>
+				{meta ? <span className="hidden truncate text-[11px] text-muted-foreground @[520px]:inline">{meta}</span> : null}
+				{actions ? <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">{actions}</div> : null}
+			</header>
 			) : null}
 			<div className={cn("min-h-0 flex-1", bodyClassName)}>{children}</div>
 			{footer ? (

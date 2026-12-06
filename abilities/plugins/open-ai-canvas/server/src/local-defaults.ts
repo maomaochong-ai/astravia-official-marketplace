@@ -16,11 +16,12 @@ import { rawCanvasApi } from "./mcp-protocol-server.ts";
 import { SESSION_TOKEN } from "./canvas-session-store.ts";
 import { seededFeatureRequest } from "./feature-defaults-body.ts";
 import { registrationPatchFor } from "./registration-defaults-body.ts";
+import { reconcileBridgeChannelOrigin } from "./bridge-channel-repin.ts";
 
 let applied = false;
 
 /** 单次生效；失败（未登录 / 非管理员）不置位，等下一次读取再试。 */
-export async function applyLocalDefaults(): Promise<void> {
+export async function applyLocalDefaults(pinOrigin?: string | null): Promise<void> {
 	if (applied || !SESSION_TOKEN) return;
 
 	const features = await rawCanvasApi("GET", "/api/features").catch(() => null);
@@ -42,6 +43,13 @@ export async function applyLocalDefaults(): Promise<void> {
 				console.log("[open-ai-canvas] registration made usable on this machine (no verification channel)");
 			}
 		}
+	}
+
+	// 4. 渠道地址自愈：宿主每次启动的随机端口都不同，写进渠道的 URL 会随重启失效。
+	//    放到这里是因为它是「一次就绪后该做的事」：失败（未登录/非管理员）也保留重试机会。
+	if (pinOrigin) {
+		const repinned = await reconcileBridgeChannelOrigin(pinOrigin).catch(() => false);
+		if (repinned) console.log("[open-ai-canvas] bridge channel baseUrl repinned to the stable origin");
 	}
 
 	applied = true;
