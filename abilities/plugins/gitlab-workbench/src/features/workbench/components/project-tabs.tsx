@@ -397,7 +397,7 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
                     <span aria-hidden="true" className="icon-[solar--close-circle-linear] size-4" />
                 </button>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-1">
                 {error ? <p className="m-0 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
                 {detail?.message ? (
                     <pre className="m-0 mb-3 max-h-40 overflow-y-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground">

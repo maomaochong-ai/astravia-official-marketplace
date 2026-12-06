@@ -363,17 +363,26 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
                     {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
                     <span className="flex-1" />
-                    {state.connection.kind === "ready" ? (
-                        <ProjectPicker
-                            deps={deps}
-                            project={project}
-                            hosts={[...new Set([...(project ? [project.host] : []), ...state.connection.hosts])]}
-                            onPick={(target) => {
-                                setProject(target);
-                                setSelected(null);
-                            }}
-                        />
-                    ) : null}
+                    {(() => {
+                        // 不依赖连接状态：从别的项目切回来时 connection 可能还是 unknown，
+                        // 但实例列表已经存在，选择器必须照常可用。
+                        const readyHosts = state.connection.kind === "ready" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid"
+                            ? state.connection.hosts
+                            : [];
+                        const hosts = [...new Set([...(project ? [project.host] : []), ...readyHosts, ...state.settings.instances].filter(Boolean))];
+                        if (!hosts.length) return null;
+                        return (
+                            <ProjectPicker
+                                deps={deps}
+                                project={project}
+                                hosts={hosts}
+                                onPick={(target) => {
+                                    setProject(target);
+                                    setSelected(null);
+                                }}
+                            />
+                        );
+                    })()}
                     {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
                 </div>
                 <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>

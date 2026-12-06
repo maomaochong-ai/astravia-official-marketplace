@@ -5,6 +5,8 @@ import { pipelineTone } from "../../../domain/gitlab-types";
 import { fetchIssueCounts } from "../../../domain/issues";
 import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, listMergeRequests, listPipelines } from "../../../domain/merge-requests";
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
+import { listProjectPipelines } from "../../../domain/pipelinese";
+import { type CommitRow, listCommits } from "../../../domain/project-extras";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
@@ -40,6 +42,10 @@ interface Overview {
     branchMr: MergeRequestRow | null;
     pipeline: { id: number; status: string; ref?: string; web_url?: string } | null;
     items: MergeRequestRow[];
+    /** 最近的提交（活动面板的「刚才有人动了什么」）。 */
+    commits: CommitRow[];
+    /** 最近的流水线（比单条状态更能说明当前是否健康）。 */
+    pipelines: Array<{ id: number; status: string; ref?: string; web_url?: string }>;
 }
 
 /**
@@ -54,6 +60,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     const { cwd, active } = useActivityTabSafe();
     const probe = useProjectProbe(deps.probes, cwd);
     const [overview, setOverview] = useState<Overview | null>(null);
+    const linkInstances = deps.store.getSettings().instances;
     const [error, setError] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
 
@@ -103,6 +110,11 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
             ]);
             const latest = pipelines[0] ?? null;
             const detail = latest ? await fetchPipeline(deps.client, host, path, latest.id).catch(() => null) : null;
+            // 活动面板要「有用」而不是只报数字：把最近提交与最近流水线一起带出来。
+            const [recentCommits, recentPipelines] = await Promise.all([
+                listCommits(deps.client, host, path, { page: 1, perPage: 5, ref: branch?.name }).catch(() => null),
+                listProjectPipelines(deps.client, host, path, { perPage: 4 }).catch(() => null),
+            ]);
             setOverview({
                 project,
                 openMergeRequests: open ? (open.total ?? open.items.length) : null,
@@ -112,6 +124,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 branchMr: branchMrs?.items[0] ?? null,
                 pipeline: latest ? { id: latest.id, status: latest.status, ref: latest.ref ?? ref, web_url: latest.web_url } : (detail?.pipeline ?? null),
                 items: open?.items ?? [],
+                commits: recentCommits?.items ?? [],
+                pipelines: recentPipelines?.items ?? [],
             });
             // 只有部分读失败时说清楚是哪一类，而不是让六个数字一起变成“→”。
             setError(
@@ -314,6 +328,84 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 ) : null}
 
                 {/* 没有打开的合并请求时整块不渲染：一句「没有」占掉半屏没有信息量。 */}
+                {/* 快捷入口：常用的四个页面，省掉「先去打开工作台再切 tab」。 */}
+                {overview ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-1 px-1">
+                        {(
+                            [
+                                ["mergeRequests", "icon-[solar--git-pull-request-linear]", `/-/merge_requests`],
+                                ["issues", "icon-[solar--clipboard-list-linear]", `/-/issues`],
+                                ["pipelines", "icon-[solar--play-circle-linear]", `/-/pipelines`],
+                                ["files", "icon-[solar--folder-with-files-linear]", `/-/tree/${encodeURIComponent(overview.branch?.name ?? overview.project?.default_branch ?? "main")}`],
+                            ] as const
+                        ).map(([key, icon, suffix]) => (
+                            <button
+                                key={key}
+                                type="button"
+                                onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}${suffix}`)}
+                                className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                            >
+                                <span aria-hidden="true" className={`${icon} size-3 shrink-0 text-muted-foreground`} />
+                                {t(`tab.${key}`)}
+                            </button>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => deps.openProject(target)}
+                            className="ml-auto inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                        >
+                            <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-3 shrink-0 text-muted-foreground" />
+                            {t("project.openInWorkbench")}
+                        </button>
+                    </div>
+                ) : null}
+
+                {overview?.commits.length ? (
+                    <>
+                        <SectionHeading title={t("project.recentCommits")} count={overview.commits.length} />
+                        <div className="flex flex-col gap-0.5">
+                            {overview.commits.map((commit) => (
+                                <button
+                                    key={commit.id}
+                                    type="button"
+                                    onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}/-/commit/${commit.id}`)}
+                                    className="flex items-start gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-accent/45"
+                                >
+                                    <span aria-hidden="true" className="mt-0.5 icon-[solar--git-commit-linear] size-3.5 shrink-0 text-muted-foreground" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[12px] text-foreground">{commit.title}</span>
+                                        <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                                            <span className="font-mono">{commit.shortId}</span>
+                                            {commit.authorName ? <span className="truncate">· {commit.authorName}</span> : null}
+                                            {commit.authoredAt ? <span className="shrink-0">· {relativeTime(commit.authoredAt, locale)}</span> : null}
+                                        </span>
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    </>
+                ) : null}
+
+                {overview?.pipelines.length ? (
+                    <>
+                        <SectionHeading title={t("project.recentPipelines")} count={overview.pipelines.length} />
+                        <div className="flex flex-col gap-0.5">
+                            {overview.pipelines.map((row) => (
+                                <button
+                                    key={row.id}
+                                    type="button"
+                                    onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}/-/pipelines/${row.id}`)}
+                                    className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-accent/45"
+                                >
+                                    <StatusPill tone={pipelineTone(row.status)} label={t(`pipeline.status.${row.status}`)} />
+                                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">#{row.id}</span>
+                                    {row.ref ? <span className="min-w-0 shrink-0 truncate text-[10px] text-muted-foreground">{row.ref}</span> : null}
+                                </button>
+                            ))}
+                        </div>
+                    </>
+                ) : null}
+
                 {overview?.items.length ? (
                     <>
                         <SectionHeading

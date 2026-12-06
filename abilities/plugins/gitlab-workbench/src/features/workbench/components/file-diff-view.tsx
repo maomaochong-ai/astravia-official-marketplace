@@ -13,7 +13,7 @@ export function FileDiffView({ file, defaultOpen }: { file: FileDiff; defaultOpe
     const stat = diffStat(hunks);
 
     return (
-        <details open={defaultOpen} className="group rounded-lg bg-muted/40">
+        <details open={defaultOpen} className="group overflow-hidden rounded-lg bg-muted/40">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-1.5 text-[11px]">
                 <span aria-hidden="true" className="icon-[solar--document-text-linear] size-3.5 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate text-foreground" title={`${file.old_path} → ${file.new_path}`}>

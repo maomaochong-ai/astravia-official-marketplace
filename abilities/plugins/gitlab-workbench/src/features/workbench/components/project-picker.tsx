@@ -9,9 +9,8 @@ const SEARCH_DEBOUNCE_MS = 250;
 /**
  * Pick the project every tab talks to.
  *
- * "Recent" alone is not a picker: on a fresh install nothing has been opened yet, so the list was
- * empty and the panel looked like it could not see any repository at all. This searches the instance
- * instead, and keeps recents as shortcuts.
+ * 「最近打开」不是选择器：新装的机器上它永远是空的，面板看起来就像「识别不到仓库」。所以这里直接
+ * 查实例；而且**实例是逐个试的**——配置里有一台检查失败，不能把另外几台能读到的仓库一起藏起来。
  */
 export function ProjectPicker({
     deps,
@@ -29,38 +28,67 @@ export function ProjectPicker({
     const [query, setQuery] = useState("");
     const [host, setHost] = useState(project?.host ?? hosts[0] ?? "");
     const [items, setItems] = useState<ProjectRow[]>([]);
+    const [errors, setErrors] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const box = useRef<HTMLDivElement | null>(null);
+
+    /** 去重后仍保持配置顺序：先试用户当前这台，再试其余。 */
+    const candidates = useMemo(() => {
+        const seen = new Set<string>();
+        const list: string[] = [];
+        for (const entry of [project?.host ?? "", ...hosts, host]) {
+            const value = entry.trim().toLowerCase();
+            if (value && !seen.has(value)) {
+                seen.add(value);
+                list.push(value);
+            }
+        }
+        return list;
+    }, [project?.host, hosts, host]);
 
     useEffect(() => {
         if (project?.host) setHost(project.host);
     }, [project?.host]);
 
-    const load = useCallback(
+    /**
+     * 一次尝试所有实例：任一台返回了项目就用它的结果，并把这台设为当前实例。
+     * 全部失败时保留第一条错误信息，而不是给一个空白列表。
+     */
+    const refresh = useCallback(
         async (needle: string) => {
-            if (!host) return;
+            if (!candidates.length) return;
             setLoading(true);
-            setError(null);
+            const failures: Record<string, string> = {};
             try {
-                const page = await listProjects(deps.client, host, { search: needle });
-                setItems(page.items);
-            } catch (reason) {
+                for (const entry of candidates) {
+                    try {
+                        const page = await listProjects(deps.client, entry, { search: needle });
+                        if (page.items.length || entry === candidates[0]) {
+                            setItems(page.items);
+                            setErrors(failures);
+                            setHost(entry);
+                            if (page.items.length) return;
+                        }
+                    } catch (reason) {
+                        failures[entry] = reason instanceof Error ? reason.message : String(reason);
+                    }
+                }
+                // 没有任何一台给出项目：保留最后一台的可读状态。
                 setItems([]);
-                setError(reason instanceof Error ? reason.message : String(reason));
+                setErrors(Object.keys(failures).length ? failures : {});
             } finally {
                 setLoading(false);
             }
         },
-        [deps.client, host],
+        [candidates, deps.client],
     );
 
     // 打开时先列一次；输入时去抖，避免每敲一个字就打一次 API。
     useEffect(() => {
         if (!open) return;
-        const timer = setTimeout(() => void load(query), query ? SEARCH_DEBOUNCE_MS : 0);
+        const timer = setTimeout(() => void refresh(query), query ? SEARCH_DEBOUNCE_MS : 0);
         return () => clearTimeout(timer);
-    }, [open, query, load]);
+    }, [open, query, refresh]);
 
     useEffect(() => {
         if (!open) return;
@@ -91,15 +119,16 @@ export function ProjectPicker({
     );
 
     const label = project ? project.path : t("picker.project.select");
+    const failedHosts = Object.keys(errors);
 
     return (
-        <div ref={box} className="relative shrink-0">
+        <div ref={box} className="relative min-w-0 flex-1">
             <button
                 type="button"
                 onClick={() => setOpen((value) => !value)}
                 aria-expanded={open}
                 aria-haspopup="listbox"
-                className="flex h-8 max-w-[22rem] items-center gap-1.5 rounded-md bg-muted/60 px-2 text-[12px] text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-7 w-full max-w-[22rem] items-center gap-1.5 rounded-md bg-muted/60 px-2 text-[12px] text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                 title={project ? `${project.host}:${project.path}` : t("picker.project.select")}
             >
                 <span aria-hidden="true" className="icon-[solar--folder-with-files-linear] size-3.5 shrink-0 text-muted-foreground" />
@@ -111,9 +140,9 @@ export function ProjectPicker({
                 <div
                     role="listbox"
                     aria-label={t("picker.project.select")}
-                    className="absolute right-0 z-50 mt-1 flex w-[min(26rem,80vw)] flex-col gap-1.5 rounded-xl border border-border/60 bg-popover p-2 shadow-lg"
+                    className="absolute left-0 z-50 mt-1 flex w-[min(26rem,80vw)] flex-col gap-1.5 rounded-xl border border-border/60 bg-popover p-2 shadow-lg"
                 >
-                    {hosts.length > 1 ? (
+                    {candidates.length > 1 ? (
                         <select
                             value={host}
                             onChange={(event) => {
@@ -123,21 +152,32 @@ export function ProjectPicker({
                             aria-label={t("picker.project.instance")}
                             className="h-7 rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
                         >
-                            {hosts.map((entry) => (
+                            {candidates.map((entry) => (
                                 <option key={entry} value={entry}>
-                                    {entry}
+                                    {errors[entry] ? `⚠ ${entry}` : entry}
                                 </option>
                             ))}
                         </select>
                     ) : null}
-                    <input
-                        autoFocus
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                        placeholder={t("picker.project.search")}
-                        aria-label={t("picker.project.search")}
-                        className="h-7 w-full rounded-md bg-muted/60 px-2 text-[12px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                    />
+                    <div className="flex items-center gap-1">
+                        <input
+                            autoFocus
+                            value={query}
+                            onChange={(event) => setQuery(event.target.value)}
+                            placeholder={t("picker.project.search")}
+                            aria-label={t("picker.project.search")}
+                            className="h-7 min-w-0 flex-1 rounded-md bg-muted/60 px-2 text-[12px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => void refresh(query)}
+                            aria-label={t("view.refresh")}
+                            title={t("view.refresh")}
+                            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-3.5 ${loading ? "animate-spin" : ""}`} />
+                        </button>
+                    </div>
 
                     <div className="max-h-72 min-h-16 overflow-y-auto">
                         {loading && !items.length ? (
@@ -168,13 +208,17 @@ export function ProjectPicker({
                                 })}
                             </ul>
                         ) : (
-                            <p className="m-0 px-1 py-1 text-[11px] text-muted-foreground">{error ?? t("picker.project.empty")}</p>
+                            <p className="m-0 px-1 py-1 text-[11px] leading-relaxed text-muted-foreground">
+                                {failedHosts.length
+                                    ? t("picker.project.failed", { hosts: failedHosts.join(", ") })
+                                    : t("picker.project.empty")}
+                            </p>
                         )}
                     </div>
 
                     {!query && recents.length ? (
                         <div className="border-t border-border/50 pt-1">
-                            <p className="m-0 px-1 pb-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{t("picker.project.recent")}</p>
+                            <p className="m-0 px-1 pb-0.5 text-[10px] tracking-wide text-muted-foreground uppercase">{t("picker.project.recent")}</p>
                             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                                 {recents.slice(0, 5).map((entry) => (
                                     <li key={`${entry.host}:${entry.path}`}>

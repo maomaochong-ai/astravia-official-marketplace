@@ -44,6 +44,10 @@ export interface FakeProject {
     pipelines?: Record<number, Json[]>;
     /** `/pipelines/:id/jobs`。 */
     jobs?: Record<number, Json[]>;
+    /** `/repository/blobs/:sha/raw` 的正文。 */
+    blobRaw?: string;
+    /** `/repository/files/:path/raw` 的正文。 */
+    fileRaw?: string;
     /** `/repository/commits/:sha` 的返回体。 */
     commitDetail?: Json;
     /** `/repository/commits/:sha/diff` 的返回体。 */
@@ -269,6 +273,14 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 const id = Number(segments[3]);
                 if (segments[4] === "jobs") return ok(project.jobs?.[id] ?? []);
                 return ok(project.pipelineDetail?.[id] ?? { id, status: "success" });
+            }
+
+            // 文件正文：`blobs/<sha>/raw` 不带路径，反向代理拦截 `%2F` 的实例只能用这一条。
+            if (segments[2] === "repository" && segments[3] === "blobs" && segments[5] === "raw") {
+                return project.blobRaw === undefined ? { stdout: "", stderr: "404 Not Found", exitCode: 1 } : { stdout: project.blobRaw, stderr: "", exitCode: 0 };
+            }
+            if (segments[2] === "repository" && segments[3] === "files" && segments[5] === "raw") {
+                return project.fileRaw === undefined ? { stdout: "", stderr: "404 Not Found", exitCode: 1 } : { stdout: project.fileRaw, stderr: "", exitCode: 0 };
             }
 
             // 提交详情与它的 diff 是两个端点（`/commits/:sha` 与 `/commits/:sha/diff`）。

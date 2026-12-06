@@ -50,10 +50,22 @@ export interface FileText {
     binary: boolean;
 }
 
-export async function readRepositoryFile(client: GlabClient, host: string, path: string, filePath: string, ref?: string): Promise<FileText> {
-    // `raw` returns the bytes as text; encode every segment so subfolders survive.
+export async function readRepositoryFile(
+    client: GlabClient,
+    host: string,
+    path: string,
+    filePath: string,
+    ref?: string,
+    blobId?: string,
+): Promise<FileText> {
+    const project = await client.projectRef(host, path);
+    // 两种读法：
+    // - `blobs/<sha>/raw`：路径不出现在 URL 里，任何实例都能读（推荐，目录树里带 sha）；
+    // - `files/<path%2Fencoded>/raw`：标准做法，但反向代理拒绝 `%2F` 的实例一律 404（实测）。
     const encoded = filePath.split("/").map(encodeURIComponent).join("%2F");
-    const text = await client.raw(`projects/${await client.projectRef(host, path)}/repository/files/${encoded}/raw`, { host, fields: { ref: ref || "" } });
+    const bySha = blobId ? (() => client.raw(`projects/${project}/repository/blobs/${blobId}/raw`, { host })) : null;
+    const byPath = () => client.raw(`projects/${project}/repository/files/${encoded}/raw`, { host, fields: { ref: ref || undefined } });
+    const text = bySha ? await bySha().catch(() => byPath()) : await byPath();
     const binary = /\u0000/.test(text.slice(0, 2000));
     if (binary) return { content: "", truncated: false, binary: true };
     if (text.length > MAX_FILE_BYTES) return { content: text.slice(0, MAX_FILE_BYTES), truncated: true, binary: false };

@@ -85,3 +85,15 @@ describe("project picker", () => {
         expect(onPick).toHaveBeenCalledWith({ host: "gitlab.com", path: "acme/checkout" });
     });
 });
+
+describe("project picker across instances", () => {
+    it("still lists the projects of a working instance when another one fails", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:acme/checkout"] = { todos: [], mergeRequests: [] };
+        // 第一台（当前项目所在）没有任何项目：不能因此把第二台也藏起来。
+        render(<ProjectPicker deps={depsFor(fake)} project={{ host: "broken.example.com", path: "x/y" }} hosts={["broken.example.com", "gitlab.com"]} onPick={() => undefined} />);
+
+        await userEvent.click(screen.getByRole("button", { name: /x\/y|choose a project/i }));
+        await waitFor(() => expect(screen.getByText("checkout")).toBeTruthy());
+    });
+});

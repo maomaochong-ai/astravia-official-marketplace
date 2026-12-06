@@ -4,6 +4,7 @@ import { type FileText, type TreeEntry, listBranches, listTree, readRepositoryFi
 import { EmptyState } from "../../../shared/components/empty-state";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { publicHost, webBase } from "../../../domain/web-links";
 import { RefSelect } from "./list-toolbar";
 
 /**
@@ -19,6 +20,8 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
     const [file, setFile] = useState<{ path: string; text: FileText } | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
+    const [fileError, setFileError] = useState<string | null>(null);
+    const [fileLoading, setFileLoading] = useState(false);
     const [branches, setBranches] = useState<string[]>([]);
     const [ref, setRef] = useState(refName ?? "");
 
@@ -56,13 +59,19 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
         void load("");
     }, [load]);
 
-    const openFile = async (path: string) => {
+    const openFile = async (path: string, blobId?: string) => {
         setFile({ path, text: { content: t("files.loading"), truncated: false, binary: false } });
+        setFileError(null);
+        setFileLoading(true);
         try {
-            const text = await readRepositoryFile(deps.client, host, project, path, ref || undefined);
+            const text = await readRepositoryFile(deps.client, host, project, path, ref || undefined, blobId);
             setFile({ path, text });
         } catch (reason) {
-            setFile({ path, text: { content: reason instanceof Error ? reason.message : String(reason), truncated: false, binary: false } });
+            // 失败不要伪装成「文件内容就是这句话」：单独留一条错误，正文区仍可重试。
+            setFile({ path, text: { content: "", truncated: false, binary: false } });
+            setFileError(reason instanceof Error ? reason.message : String(reason));
+        } finally {
+            setFileLoading(false);
         }
     };
 
@@ -101,29 +110,46 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
             </div>
 
             {file ? (
-                <div className="flex min-h-0 flex-col gap-1">
+                <div className="flex min-h-0 flex-1 flex-col gap-1">
                     <div className="flex items-center gap-2 px-1.5">
                         <button
                             type="button"
-                            onClick={() => setFile(null)}
+                            onClick={() => {
+                                setFile(null);
+                                setFileError(null);
+                            }}
                             className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
                             {t("files.back")}
                         </button>
-                        <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{file.path}</span>
+                        <span className="min-w-0 flex-1 truncate text-[11px] text-foreground" title={file.path}>
+                            {file.path}
+                        </span>
                         <button
                             type="button"
-                            onClick={() => deps.openExternal(`https://${host}/${project}/-/blob/${refName ?? "HEAD"}/${file.path}`)}
+                            onClick={() => deps.openExternal(`${webBase(publicHost(host, deps.store.getSettings().instances))}/${project}/-/blob/${ref || "HEAD"}/${file.path}`)}
                             className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
                             {t("common.openInGitlab")}
                         </button>
                     </div>
-                    {file.text.binary ? (
+                    {fileError ? (
+                        <EmptyState
+                            tone="warning"
+                            title={t("files.loadFailed.title")}
+                            actions={
+                                <button type="button" onClick={() => void openFile(file.path)} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">
+                                    {t("view.refresh")}
+                                </button>
+                            }
+                        >
+                            {fileError}
+                        </EmptyState>
+                    ) : file.text.binary ? (
                         <EmptyState title={t("files.binary")}>{t("files.binaryBody")}</EmptyState>
                     ) : (
-                        <pre className="m-0 max-h-[60vh] overflow-auto rounded-lg bg-background/70 p-2 font-mono text-[11px] leading-relaxed">
-                            {file.text.content}
+                        <pre className="m-0 min-h-0 flex-1 overflow-auto rounded-lg bg-background/70 p-2 font-mono text-[11px] leading-relaxed">
+                            {fileLoading ? t("files.loading") : file.text.content}
                             {file.text.truncated ? `\n… ${t("files.truncated")}` : ""}
                         </pre>
                     )}
@@ -145,7 +171,7 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
                                         setDir(entry.path);
                                         void load(entry.path);
                                     } else {
-                                        void openFile(entry.path);
+                                        void openFile(entry.path, entry.id);
                                     }
                                 }}
                                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent/45"
