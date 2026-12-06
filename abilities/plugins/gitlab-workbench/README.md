@@ -19,9 +19,27 @@ An Astravia plugin that turns GitLab into a to-do list and hands any item to the
 
 ## Getting connected
 
+### Signing in from the plugin
+
+Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
+
+- **Missing CLI** → *Let the AI install it* (a prompt with the platform's install command), or *Copy the command*.
+- **Installed, not signed in** → a **login dialog inside the plugin**: it opens the instance's token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, takes the token, runs `glab auth login --hostname <host> --token …`, then verifies with a real request and refreshes the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
+
+Self-hosted instances usually cannot finish the browser OAuth callback (VPN, internal DNS, an `issuer` that points at an internal address), which is why the token path is the primary one rather than a fallback.
+
+The settings button lives only in the host page header; panels do not carry a second copy.
+
 ### After installing, retry works
 
-Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself: `glab` on `PATH`, then `where` / `which`, then the known install locations (`%LOCALAPPDATA%\Microsoft\WinGet\Links`, `C:\Program Files\GitLab CLI\bin`, …). The answer is cached per runner and dropped by **Retry**, which is why the panel comes to life right after a retry instead of asking for an app restart.
+Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself:
+
+1. `glab` on `PATH` (works once the app restarts);
+2. `where glab.exe` / `which glab`;
+3. `%LOCALAPPDATA%` (asked from the shell, since the renderer has no environment) → the winget/scoop locations under it;
+4. the usual system directories.
+
+The host's `command.run` only allows command names declared in `plugin.json`, so an absolute path is never handed to it directly — it is executed through `cmd /c` / `sh -c`, which is why `cmd` and `sh` are declared. The resolved answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing instead of asking for an app restart.
 
 The plugin never asks for a token of its own and never installs system software silently. What it does instead, when `glab` is missing or signed out, is hand the job to the AI in the current conversation:
 
@@ -107,7 +125,7 @@ Free instances expose approve, unapprove, reset and the approval state; approval
 | --- | --- |
 | `ui.slot.workspace-view`, `ui.slot.activity-tab` | The GitLab page and the project tab |
 | `ui.slot.tool-call` | Optional: renders `gitlab_inbox` as a list in the transcript. Without it the host's default tool row is used and nothing else changes. |
-| `agent.command.run` (`glab`, `git`) | Read GitLab through `glab`, detect clones with `git` |
+| `agent.command.run` (`glab`, `git`, `where`, `which`, `cmd`, `sh`) | Read GitLab through `glab`; resolve a just-installed `glab` through the shell; detect clones with `git` |
 | `agent.session.write` | Put a hand-off brief into the conversation input |
 | `agent.tools.register`, `agent.toolHandler.execute` | The `gitlab_inbox` tool |
 | `storage.read`, `storage.write` | Settings, clone map, last snapshot |
