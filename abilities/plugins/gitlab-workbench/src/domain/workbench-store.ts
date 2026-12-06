@@ -142,6 +142,9 @@ export class WorkbenchStore {
     /** Reads every configured instance and rebuilds the inbox. */
     async refresh(): Promise<void> {
         if (this.blocked) return;
+        // 每次刷新都重新解析一次 glab：上一次可能是在命令未授权 / PATH 未更新时失败的，
+        // 而失败的结论会留在解析缓存里。不重解析就会出现「文件明明在、面板却说没装」。
+        this.gh.forgetExecutable();
         const hosts = configuredHosts(this.state.settings);
         this.setState({ refreshing: true });
         try {

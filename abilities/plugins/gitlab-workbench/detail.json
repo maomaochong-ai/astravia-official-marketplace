@@ -138,7 +138,31 @@
       "title": "Learn more",
       "items": [
         {
-          "label": "How the plugin finds your clone and your instance",
+          "label": "GitLab REST API reference",
+          "href": "https://docs.gitlab.com/api/rest/"
+        },
+        {
+          "label": "GitLab CLI (glab) install guide",
+          "href": "https://gitlab.com/gitlab-org/cli#installation"
+        },
+        {
+          "label": "Create a personal access token",
+          "href": "https://docs.gitlab.com/user/profile/personal_access_tokens/"
+        },
+        {
+          "label": "Merge request approvals API",
+          "href": "https://docs.gitlab.com/api/merge_request_approvals/"
+        },
+        {
+          "label": "Pipelines and jobs API",
+          "href": "https://docs.gitlab.com/api/pipelines/"
+        },
+        {
+          "label": "Self-managed GitLab: OAuth and OIDC setup",
+          "href": "https://docs.gitlab.com/administration/auth/oidc/"
+        },
+        {
+          "label": "How this plugin finds your clone and instance",
           "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/gitlab-workbench/README.md"
         }
       ]

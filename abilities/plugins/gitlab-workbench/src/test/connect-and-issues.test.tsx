@@ -100,16 +100,15 @@ describe("connect panel", () => {
     it("offers sign-in and retry when the CLI is installed but signed out", async () => {
         render(<ConnectPanel need="not-authenticated" host="gitlab.example.com" {...props} />);
         // 登录走插件内弹窗，不再让人自己去终端跑 glab auth login。
-        expect(screen.getByRole("button", { name: en["login.open"] })).toBeTruthy();
+        await userEvent.click(await screen.findByRole("button", { name: en["login.open"] }));
+        expect(props.onLogin).toHaveBeenCalled();
         await userEvent.click(screen.getByRole("button", { name: en["connect.retry"] }));
         expect(props.onRetry).toHaveBeenCalled();
-        await userEvent.click(screen.getByRole("button", { name: en["login.open"] }));
-        expect(props.onLogin).toHaveBeenCalled();
     });
 
-    it("shows the real error for an unreachable instance", () => {
+    it("shows the real error for an unreachable instance", async () => {
         render(<ConnectPanel need="error" message="Could not resolve host" {...props} />);
-        expect(screen.getByText(/Could not resolve host/)).toBeTruthy();
+        expect(await screen.findByText(/Could not resolve host/)).toBeTruthy();
     });
 });
 
@@ -199,5 +198,29 @@ describe("inbox rows", () => {
         render(<InboxList items={items} selectedKey={null} onSelect={vi.fn()} onMarkHandled={onMarkHandled} />);
         await userEvent.click(screen.getByRole("button", { name: en["inbox.markHandled"] }));
         expect(onMarkHandled).toHaveBeenCalledWith(expect.objectContaining({ key: items[0]!.key }));
+    });
+});
+
+describe("panel trust", () => {
+    it("shows 'glab is ready' when its own probe succeeds, even if the store still says not installed", async () => {
+        // 这正是用户截图里的矛盾：底部有版本号，标题却说没装。
+        const deps = {
+            client: {
+                describeExecutable: async () => ({ file: "C:/x/glab.exe", version: "1.135.0 (97b6c4d)" }),
+                probeCommands: async () => [{ name: "glab", state: "ok" }],
+                diagnose: async () => ({ ok: true, detail: "glab 1.135.0" }),
+            },
+            store: { requestSettings: vi.fn() },
+            insertPrompt: vi.fn(),
+            notify: vi.fn(),
+            version: "0.2.1",
+        } as unknown as WorkbenchDeps;
+        const onRetry = vi.fn();
+        render(<ConnectPanel need="not-installed" host="gitlab.example.com" deps={deps} onLogin={vi.fn()} onRetry={onRetry} />);
+        expect(await screen.findByText(en["connect.ready.title"])).toBeTruthy();
+        // 自证成功会请宿主重查一次，状态才会收敛。
+        expect(onRetry).toHaveBeenCalled();
+        // 不再出现过长的安装说明
+        expect(screen.queryByText(en["connect.not-installed.body"])).toBeNull();
     });
 });

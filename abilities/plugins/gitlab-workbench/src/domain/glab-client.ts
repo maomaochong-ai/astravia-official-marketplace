@@ -373,7 +373,9 @@ export class GlabClient {
                     : mode.kind === "env-path"
                       ? await this.runWithDirPath(mode.dir, ["--version"], 8_000)
                       : await this.run(mode.file, ["--version"], { timeoutMs: 8_000 });
-            const version = result.stdout.trim().split(/\r?\n/)[0] ?? "";
+            // `glab --version` 输出形如 "glab 1.135.0 (97b6c4d)"，前缀由界面自己加，去掉以免重复。
+            const raw = result.stdout.trim().split(/\r?\n/)[0] ?? "";
+            const version = raw.replace(/^glab\s+/i, "").trim();
             return { file, version };
         } catch {
             return { file, version: "" };

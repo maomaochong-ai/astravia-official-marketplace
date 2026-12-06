@@ -138,6 +138,30 @@
       "title": "了解更多",
       "items": [
         {
+          "label": "GitLab REST API 参考",
+          "href": "https://docs.gitlab.com/api/rest/"
+        },
+        {
+          "label": "GitLab CLI（glab）安装指南",
+          "href": "https://gitlab.com/gitlab-org/cli#installation"
+        },
+        {
+          "label": "创建个人访问令牌",
+          "href": "https://docs.gitlab.com/user/profile/personal_access_tokens/"
+        },
+        {
+          "label": "合并请求审批 API",
+          "href": "https://docs.gitlab.com/api/merge_request_approvals/"
+        },
+        {
+          "label": "流水线与作业 API",
+          "href": "https://docs.gitlab.com/api/pipelines/"
+        },
+        {
+          "label": "自建实例的 OAuth / OIDC 配置",
+          "href": "https://docs.gitlab.com/administration/auth/oidc/"
+        },
+        {
           "label": "插件如何找到你的克隆与实例",
           "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/gitlab-workbench/README.md"
         }
