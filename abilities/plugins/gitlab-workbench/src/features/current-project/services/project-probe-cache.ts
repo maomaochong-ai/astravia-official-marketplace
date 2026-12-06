@@ -195,6 +195,14 @@ export class ProjectProbeCache {
         return { kind: "project", target, matched: false };
     }
 
+    /** 这个目录（或它的上层）是不是某个配置项目的克隆。 */
+    async isProjectDir(cwd: string): Promise<boolean> {
+        // 先用已有结论；没有就直接解析，不依赖 UI 是否已经触发过探测。
+        const known = this.peek(cwd);
+        const result = known && known.kind !== "git-unavailable" ? known : await this.resolve(cwd);
+        return result.kind === "project";
+    }
+
     /** 这台服务器上能不能真的读到这个项目（`projectRef` 退回编码路径不算命中）。 */
     private async resolves(host: string, path: string): Promise<boolean> {
         const resolved = await this.glab.projectRef(host, path).catch(() => null);

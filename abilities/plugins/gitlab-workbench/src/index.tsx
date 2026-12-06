@@ -2,6 +2,7 @@ import { definePlugin } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { GlabClient } from "./domain/glab-client";
 import { DEFAULT_HOST } from "./domain/instance";
+import { planHandoff } from "./domain/handoff-target";
 import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
 import { ProjectPanel } from "./features/current-project/components/project-panel";
 import { ProjectProbeCache } from "./features/current-project/services/project-probe-cache";
@@ -102,6 +103,12 @@ export default definePlugin({
             ctx.permissions.has("fs.read") ? ctx.fs : undefined,
         );
 
+        // 宿主没有「发给指定会话」的接口，只能记住普通对话在哪、需要时先切回去。
+        let activeCwd: string | null = null;
+        const conversationSub = ctx.conversation.on((event) => {
+            if (event.type === "conversation-changed") activeCwd = event.conversation.cwd;
+        });
+
         const deps: WorkbenchDeps = {
             store,
             probes,
@@ -112,7 +119,30 @@ export default definePlugin({
             },
             setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
             openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
-            insertPrompt: (text) => ctx.conversation.insertText(text),
+            insertPrompt: (text) => {
+                void (async () => {
+                    const settings = store.getSettings();
+                    const activeIsProject = activeCwd ? await probes.isProjectDir(activeCwd) : false;
+                    const plan = planHandoff({
+                        activeCwd,
+                        activeIsProject,
+                        chatCwd: settings.chatCwd || null,
+                        target: settings.handoffTarget,
+                    });
+                    if (plan.kind === "learn-chat") {
+                        // 当前就在普通对话里：记下它，下次从项目会话交棒时回得来。
+                        void store.saveSettings({ ...settings, chatCwd: plan.cwd }).catch((error: unknown) => log.warn("Could not remember the chat folder", { error }));
+                    }
+                    if (plan.kind === "start-chat") {
+                        try {
+                            await ctx.conversation.createSession(plan.cwd);
+                        } catch (error) {
+                            log.warn("Could not switch to the ordinary conversation", { error });
+                        }
+                    }
+                    ctx.conversation.insertText(text);
+                })();
+            },
             version: ctx.plugin.version,
             login: (host) => {
                 store.requestLogin(host);
@@ -125,6 +155,7 @@ export default definePlugin({
         };
 
         const disposables = [
+            conversationSub,
             ctx.ui.registerWorkspaceView({
                 id: VIEW_ID,
                 label: "%view.label%",

@@ -37,6 +37,7 @@ export function SettingsDialog({
     const [poll, setPoll] = useState(String(settings.pollMinutes));
     const [notify, setNotify] = useState(settings.notifyNew);
     const [glabPath, setGlabPath] = useState(settings.glabPath);
+    const [handoffToChat, setHandoffToChat] = useState(settings.handoffTarget !== "current");
     const [saving, setSaving] = useState(false);
     const [checks, setChecks] = useState<Record<string, HostCheck | "pending">>({});
     const [loginHost, setLoginHost] = useState<string | null>(null);
@@ -350,6 +351,17 @@ export function SettingsDialog({
                     <label className="flex items-center gap-1.5 text-[12px] text-foreground">
                         <input type="checkbox" checked={notify} onChange={(event) => setNotify(event.target.checked)} />
                         {t("settings.notify")}
+                    </label>
+                    <label className="flex items-center gap-1.5 text-[12px] text-foreground" title={t("settings.handoffHint")}>
+                        <input
+                            type="checkbox"
+                            checked={handoffToChat}
+                            onChange={(event) => {
+                                setHandoffToChat(event.target.checked);
+                                void onSave({ ...settings, instances, handoffTarget: event.target.checked ? "chat" : "current" });
+                            }}
+                        />
+                        {t("settings.handoff")}
                     </label>
                 </div>
             </div>

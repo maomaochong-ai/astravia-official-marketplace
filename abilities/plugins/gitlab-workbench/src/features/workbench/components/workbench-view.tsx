@@ -1,6 +1,6 @@
 import { Button } from "@astravia-org/ui";
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { InboxItem } from "../../../domain/inbox";
 import { type RemoteTarget, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, fetchMergeRequest, fetchMergeRequestDiffs, listMergeRequests } from "../../../domain/merge-requests";
@@ -40,6 +40,7 @@ import { WriteConfirmDialog } from "./write-confirm-dialog";
 type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "commits" | "files" | "members" | "milestones";
 
 const FRESH_ON_OPEN_MS = 60_000;
+const DETAIL_WIDTH_KEY = "gitlab-workbench.detailWidth";
 const PER_PAGE = 25;
 const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "commits", "files", "members", "milestones"];
 
@@ -79,6 +80,46 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [openMember, setOpenMember] = useState<MemberRow | null>(null);
     const [openMilestone, setOpenMilestone] = useState<{ title: string; body: string; url?: string; due?: string | null } | null>(null);
     const [openMilestoneId, setOpenMilestoneId] = useState<number | null>(null);
+    // 右栏宽度可拖：固定百分比在宽屏上浪费、在窄屏上挤跑列表。
+    const [detailWidth, setDetailWidth] = useState<number>(() => {
+        try {
+            const raw = window.localStorage.getItem(DETAIL_WIDTH_KEY);
+            const parsed = raw ? Number(raw) : Number.NaN;
+            return Number.isFinite(parsed) ? Math.min(760, Math.max(320, parsed)) : 440;
+        } catch {
+            return 440;
+        }
+    });
+    const splitRef = useRef<HTMLDivElement | null>(null);
+
+    const startResize = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+        event.preventDefault();
+        const container = splitRef.current;
+        if (!container) return;
+        const rect = container.getBoundingClientRect();
+        const move = (moveEvent: PointerEvent) => {
+            const next = Math.min(760, Math.max(320, rect.right - moveEvent.clientX));
+            setDetailWidth(next);
+        };
+        const up = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+        };
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+    }, []);
+
+    // 宽度变化后落盘（拖拽结束时也会写一次，这里覆盖键盘/程序改动）。
+    useEffect(() => {
+        try {
+            window.localStorage.setItem(DETAIL_WIDTH_KEY, String(Math.round(detailWidth)));
+        } catch {
+            // 无痕窗口等场景下 localStorage 不可用：仅本次会话生效。
+        }
+    }, [detailWidth]);
+
+    /** 双击分割线回到默认宽度。 */
+    const resetResize = () => setDetailWidth(440);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -411,7 +452,33 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             <div className="mt-2 min-h-0 flex-1">
                 <div className="mx-auto flex h-full w-full max-w-6xl gap-3 px-4 pb-6">
                     <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${detail ? "rounded-2xl border border-border/40 bg-muted/10" : ""}`}>{listColumn}</div>
-                    {detail ? <aside className="min-h-0 w-[min(480px,46%)] shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-background">{detail}</aside> : null}
+                    {detail ? (
+                        <>
+                            <div
+                                ref={splitRef}
+                                role="separator"
+                                aria-orientation="vertical"
+                                aria-label={t("view.resize")}
+                                aria-valuenow={Math.round(detailWidth)}
+                                aria-valuemin={320}
+                                aria-valuemax={760}
+                                tabIndex={0}
+                                onPointerDown={startResize}
+                                onDoubleClick={resetResize}
+                                onKeyDown={(event) => {
+                                    if (event.key === "ArrowLeft") setDetailWidth((width) => Math.min(760, width + 24));
+                                    if (event.key === "ArrowRight") setDetailWidth((width) => Math.max(320, width - 24));
+                                }}
+                                title={t("view.resizeHint")}
+                                className="group flex w-2 shrink-0 cursor-col-resize items-center justify-center rounded-full hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
+                            >
+                                <span aria-hidden="true" className="h-8 w-0.5 rounded-full bg-border group-hover:bg-muted-foreground/40" />
+                            </div>
+                            <aside style={{ width: detailWidth }} className="min-h-0 shrink-0 overflow-hidden rounded-2xl border border-border/40 bg-background">
+                                {detail}
+                            </aside>
+                        </>
+                    ) : null}
                 </div>
             </div>
 

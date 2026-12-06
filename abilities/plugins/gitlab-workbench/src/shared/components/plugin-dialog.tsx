@@ -8,7 +8,20 @@ import { useEffect } from "react";
  * Panel tabs cannot open window-level dialogs, and a native `dialog` element keeps focus and the
  * Escape key for free without pulling in the host's portal layer.
  */
-export function PluginDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function PluginDialog({
+    title,
+    onClose,
+    children,
+    footer,
+    wide,
+}: {
+    title: string;
+    onClose: () => void;
+    children: ReactNode;
+    footer?: ReactNode;
+    /** 宽版：diff、代码这类内容在 512px 里读不了。 */
+    wide?: boolean;
+}) {
     const { t } = useTranslation();
 
     useEffect(() => {
@@ -26,7 +39,7 @@ export function PluginDialog({ title, onClose, children, footer }: { title: stri
                 aria-modal="true"
                 aria-label={title}
                 onMouseDown={(event) => event.stopPropagation()}
-                className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl"
+                className={`flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl ${wide ? "max-w-6xl" : "max-w-lg"}`}
             >
                 <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>

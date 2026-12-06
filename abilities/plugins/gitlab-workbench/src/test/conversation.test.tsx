@@ -87,7 +87,7 @@ describe("file diff view", () => {
 
     it("says why a file shows no lines instead of rendering an empty box", () => {
         render(<FileDiffView file={{ ...file, diff: "" }} />);
-        expect(screen.getByText(/too large/)).toBeTruthy();
+        expect(screen.getByText(/no textual changes/i)).toBeTruthy();
     });
 });
 

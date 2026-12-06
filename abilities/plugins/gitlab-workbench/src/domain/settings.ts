@@ -25,6 +25,10 @@ export const SettingsSchema = z.object({
     recentProjects: z.array(z.string()).max(RECENT_PROJECT_LIMIT).catch([]),
     /** Last instance the user signed in to, so the next dialog opens on it. */
     lastLoginHost: z.string().catch(""),
+    /** 普通对话（非项目克隆）的 cwd：从项目会话里交棒时回到这里。 */
+    chatCwd: z.string().catch(""),
+    /** 「交给 AI」默认落到普通对话，还是就地插入当前会话。 */
+    handoffTarget: z.enum(["chat", "current"]).catch("chat"),
     /** Parent folders scanned for local clones. */
     codeRoots: z.array(z.string()).catch([]),
     /**
@@ -46,6 +50,8 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     notifyNew: true,
     recentProjects: [],
     lastLoginHost: "",
+    chatCwd: "",
+    handoffTarget: "chat",
     codeRoots: [],
     glabPath: "",
 };
