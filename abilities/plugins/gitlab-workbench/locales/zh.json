@@ -42,6 +42,7 @@
   "connect.copyFailed": "复制失败，请手动执行：{{command}}",
   "connect.error.body": "{{message}} 检查实例地址和网络——自建实例常常在 VPN 后面。",
   "connect.error.title": "GitLab 没有应答",
+  "connect.foundButBlocked": "已经找到 glab 却执行不了——多半是插件的 `glab` 命令被关掉了。设置 → 能力 → 插件 → GitLab 工作台 → 命令：把 glab 打开。",
   "connect.handedOff": "已把请求放进对话输入框，确认后发送。",
   "connect.not-authenticated.body": "glab 已安装，但还没有 {{host}} 的登录。可以让 AI 帮你登录，或自己执行 glab auth login --hostname {{host}}。凭据留在 CLI 里。",
   "connect.not-authenticated.title": "尚未登录 {{host}}",

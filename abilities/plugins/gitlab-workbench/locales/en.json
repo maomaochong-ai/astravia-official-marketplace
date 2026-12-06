@@ -42,6 +42,7 @@
   "connect.copyFailed": "Could not copy. Run it yourself: {{command}}",
   "connect.error.body": "{{message}} Check the instance address and your network — self-hosted instances are often behind a VPN.",
   "connect.error.title": "GitLab did not answer",
+  "connect.foundButBlocked": "glab was found but cannot be executed — most likely the plugin's `glab` command is switched off. Settings → Abilities → Plugins → GitLab Workbench → Commands: enable glab.",
   "connect.handedOff": "The request is in the conversation input; review it and send.",
   "connect.not-authenticated.body": "glab is installed but has no session for {{host}}. Let the AI sign in for you, or run glab auth login --hostname {{host}} yourself. Credentials stay with the CLI.",
   "connect.not-authenticated.title": "Not signed in to {{host}}",
