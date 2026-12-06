@@ -184,6 +184,25 @@ export class GlabClient {
         }
     }
 
+    /**
+     * 登录之后的真实检查：这个账号能不能读到项目。
+     *
+     * `glab auth status` 只说明本地存了凭据，不说明凭据还有效、网络能通、账号有项目权限。
+     * 自建实例常挂在 VPN 后面，这一步能立刻把「没登录」「token 过期」「网络不通」分开。
+     */
+    async verifyAccess(host?: string): Promise<{ projects: number; error?: GlabError }> {
+        try {
+            const { headers } = await this.apiWithHeaders<unknown[]>("projects", {
+                host,
+                fields: { membership: "true", per_page: 1, simple: "true" },
+            });
+            const total = Number(headers["x-total"] ?? "");
+            return { projects: Number.isFinite(total) ? total : 0 };
+        } catch (error) {
+            return { projects: 0, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };
+        }
+    }
+
     /** `glab repo clone <path> <target> --hostname <host>`。宿主把单条命令限制在约两分钟。 */
     async cloneRepo(projectPath: string, target: string, host?: string): Promise<void> {
         const args = ["repo", "clone", projectPath, target, "--hostname", normalizeHost(host ?? this.defaultHost) ?? DEFAULT_HOST];

@@ -43,6 +43,16 @@ npm run build      # 产出 dist/ 与 release/*.astraviapkg
 本目录的 `node_modules` 指向同一仓库内相邻插件的依赖（同一套版本），正式构建由 CI 的
 `npm ci` 完成。
 
+## 权限分级
+
+`src/index.tsx` 里 `REQUIRED` 缺一个就告警；`OPTIONAL`（含 `ui.slot.tool-call`）缺了只写日志并降级，
+**不要**把可选贡献点放进告警：装插件时授权过一轮，之后新增的权限不会自动获得。
+
+## 连接引导
+
+`domain/connect-guide.ts` 生成「让 AI 装/登录」的提示词。改平台命令或验证步骤只改这一处；
+不要把任何具体实例地址写进代码或测试。
+
 ## 对话里的呈现
 
 `gitlab_inbox` 在对话中以卡片渲染（`features/conversation/`）。改工具输出字段时同步改那里：

@@ -15,20 +15,22 @@ import "./style.css";
 const VIEW_ID = "gitlab";
 const log = logger.child("gitlab");
 
-/** Permissions the plugin cannot work without; anything else degrades one feature. */
-const DECLARED = [
+/**
+ * 会拖垮主界面的权限：缺任何一个都要说清楚。
+ *
+ * 其余贡献点（例如对话内卡片 `ui.slot.tool-call`）是可选增强：装插件时授权过一轮，之后插件
+ * 新增的权限不会自动获得，把这种情况当「插件坏了」去弹警告只会让人困惑。它们改为静默降级。
+ */
+const REQUIRED = [
     "ui.slot.workspace-view",
     "ui.slot.activity-tab",
-    "ui.slot.tool-call",
     "agent.command.run",
-    "agent.session.write",
-    "agent.tools.register",
-    "agent.toolHandler.execute",
     "storage.read",
     "storage.write",
-    "fs.read",
-    "shell.openExternal",
 ] as const;
+
+/** 缺了只丢一个功能，不能因此报警。 */
+const OPTIONAL = ["ui.slot.tool-call", "agent.session.write", "agent.tools.register", "agent.toolHandler.execute", "fs.read", "shell.openExternal"] as const;
 
 /** Keeps data for this session only, used when storage was not granted. */
 function memoryStorage(): TextStorage {
@@ -54,7 +56,9 @@ export default definePlugin({
         const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
         const client = new GlabClient((file, args, options) => ctx.command.run(file, args, options), DEFAULT_HOST);
 
-        const missing = DECLARED.filter((permission) => !ctx.permissions.has(permission));
+        const missing = REQUIRED.filter((permission) => !ctx.permissions.has(permission));
+        const notGranted = OPTIONAL.filter((permission) => !ctx.permissions.has(permission));
+        if (notGranted.length) log.info("Optional permissions not granted; those features stay off", { notGranted });
         if (missing.length) {
             log.warn("Permissions not granted", { missing });
             ctx.ui.notify({ variant: "warning", durationMs: 0, message: t("permissions.missing", { list: missing.join(", ") }) });
@@ -120,13 +124,22 @@ export default definePlugin({
                 initiallyVisible: false,
             }),
             ctx.agent.registerTool(gitlabInboxTool(store)),
-            // The inbox tool answers with JSON; in the conversation it should look like a list.
-            ctx.ui.registerToolCallSlot({
-                id: "gitlab-inbox-card",
-                toolName: "gitlab_inbox",
-                component: (props) => <InboxToolCall {...props} deps={deps} />,
-            }),
         ];
+        // The inbox tool answers with JSON; in the conversation it should look like a list.
+        // Without `ui.slot.tool-call` the transcript keeps the host's default row — degraded, not broken.
+        if (ctx.permissions.has("ui.slot.tool-call")) {
+            try {
+                disposables.push(
+                    ctx.ui.registerToolCallSlot({
+                        id: "gitlab-inbox-card",
+                        toolName: "gitlab_inbox",
+                        component: (props) => <InboxToolCall {...props} deps={deps} />,
+                    }),
+                );
+            } catch (error) {
+                log.warn("Could not register the conversation card", { error });
+            }
+        }
 
         if (!ctx.permissions.has("agent.command.run")) store.block(t("permissions.command"));
 

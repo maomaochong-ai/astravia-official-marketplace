@@ -19,7 +19,7 @@ export function SettingsDialog({
     settings: WorkbenchSettings;
     onClose: () => void;
     onSave: (next: WorkbenchSettings) => Promise<void>;
-    onCheck: (host: string) => Promise<boolean>;
+    onCheck: (host: string) => Promise<{ ok: boolean; detail: string }>;
 }) {
     const { t } = useTranslation();
     const [instances, setInstances] = useState(settings.instances.join("\n"));
@@ -28,7 +28,7 @@ export function SettingsDialog({
     const [poll, setPoll] = useState(String(settings.pollMinutes));
     const [notify, setNotify] = useState(settings.notifyNew);
     const [saving, setSaving] = useState(false);
-    const [checks, setChecks] = useState<Record<string, boolean>>({});
+    const [checks, setChecks] = useState<Record<string, { ok: boolean; detail: string }>>({});
 
     const save = async () => {
         setSaving(true);
@@ -87,17 +87,22 @@ export function SettingsDialog({
                         <button
                             key={host}
                             type="button"
-                            onClick={() => void onCheck(host).then((ok) => setChecks((previous) => ({ ...previous, [host]: ok })))}
+                            onClick={() => void onCheck(host).then((result) => setChecks((previous) => ({ ...previous, [host]: result })))}
                             className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
                         >
                             <span
                                 aria-hidden="true"
-                                className={`size-1.5 rounded-full ${checks[host] === undefined ? "bg-muted-foreground/40" : checks[host] ? "bg-emerald-500" : "bg-red-500"}`}
+                                className={`size-1.5 rounded-full ${checks[host] === undefined ? "bg-muted-foreground/40" : checks[host]!.ok ? "bg-emerald-500" : "bg-red-500"}`}
                             />
                             {host}
                         </button>
                     ))}
                     <span className="text-[11px] text-muted-foreground">{t("settings.checkLogin")}</span>
+                    {Object.entries(checks).map(([host, check]) => (
+                        <span key={host} className={`text-[11px] ${check.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                            {host}: {check.detail}
+                        </span>
+                    ))}
                 </div>
 
                 <label className="flex flex-col gap-1">

@@ -24,6 +24,8 @@ export interface FakeProject {
     mergeRequests: Json[];
     /** `/merge_requests/:iid` 的详情，缺省用列表里的那条。 */
     details?: Record<number, Json>;
+    /** `/issues` 的条目，按 `state` / `scope` 过滤。 */
+    issues?: Json[];
     /** `/merge_requests/:iid/pipelines`。 */
     pipelines?: Record<number, Json[]>;
     /** `/pipelines/:id/jobs`。 */
@@ -35,6 +37,15 @@ export interface FakeProject {
 }
 
 const ok = (stdout: unknown) => ({ stdout: JSON.stringify(stdout), stderr: "", exitCode: 0 });
+
+/** `glab api -i` 的输出形状：状态行 + 响应头 + 空行 + JSON 正文。 */
+function withHeaders(page: unknown[], total: number, args: string[]) {
+    const perPage = Number(value(args, "per_page") ?? 20);
+    const pageNumber = Number(value(args, "page") ?? 1);
+    const next = page.length >= perPage ? pageNumber + 1 : "";
+    const head = ["HTTP/1.1 200 OK", `x-total: ${total}`, `x-next-page: ${next}`, "", ""].join("\r\n");
+    return { stdout: head + JSON.stringify(page), stderr: "", exitCode: 0 };
+}
 
 function value(args: string[], name: string): string | undefined {
     const index = args.findIndex((arg) => arg === `-f` || arg === `-F`);
@@ -145,12 +156,44 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             const rawPath = (args[1] ?? "").split("?")[0] ?? "";
             const segments = rawPath.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));
 
+            // `POST /todos/:id/mark_as_done`：把那条从待办里去掉。
+            if (segments[0] === "todos" && segments[1] !== undefined && segments[2] === "mark_as_done") {
+                const id = Number(segments[1]);
+                let removed = false;
+                for (const project of Object.values(fake.projects)) {
+                    const before = project.todos.length;
+                    project.todos = project.todos.filter((todo) => (todo as { id?: number }).id !== id);
+                    removed = removed || project.todos.length !== before;
+                }
+                return removed ? ok({ id }) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
+            }
+
+            // `/projects?membership=true`：账号能看到的项目。`-i` 时才带响应头，
+            // 与真实 glab 的输出形状一致（状态行 + 头 + 空行 + JSON）。
+            if (segments.length === 1 && segments[0] === "projects") {
+                const visible = Object.entries(fake.projects)
+                    .filter(([key]) => key.startsWith(`${host}:`))
+                    .map(([key]) => ({ path_with_namespace: key.slice(host.length + 1) }));
+                const page = paginate(visible, args);
+                const body = JSON.stringify(page);
+                if (!args.includes("-i")) return ok(page);
+                const headers = [
+                    "HTTP/1.1 200 OK",
+                    `x-total: ${visible.length}`,
+                    `x-next-page: ${page.length >= Number(value(args, "per_page") ?? 20) ? Number(value(args, "page") ?? 1) + 1 : ""}`,
+                    "",
+                    "",
+                ].join("\r\n");
+                return { stdout: headers + body, stderr: "", exitCode: 0 };
+            }
+
             // `/todos`：跨项目，但**按实例**——不同 host 的凭据看到的是不同的待办。
             if (segments[0] === "todos") {
                 const all = Object.entries(fake.projects)
                     .filter(([key]) => key.startsWith(`${host}:`))
                     .flatMap(([, project]) => project.todos);
-                return ok(paginate(all, args));
+                const page = paginate(all, args);
+                return args.includes("-i") ? withHeaders(page, all.length, args) : ok(page);
             }
 
             // `/projects/<id>/...`
@@ -161,8 +204,30 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
 
             if (segments[2] === undefined) return ok(project.project ?? { path_with_namespace: projectPath, default_branch: "main" });
 
+            if (segments[2] === "issues" && segments[3] === undefined) {
+                const all = project.issues ?? [];
+                const state = value(args, "state");
+                const scope = value(args, "scope");
+                const filtered = all.filter((item) => {
+                    const issue = item as Record<string, unknown>;
+                    if (state && state !== "all" && issue.state !== state) return false;
+                    if (scope === "assigned_to_me") {
+                        const assignees = Array.isArray(issue.assignees) ? (issue.assignees as Array<{ username?: string }>) : [];
+                        if (!assignees.some((who) => who.username === viewer)) return false;
+                    }
+                    return true;
+                });
+                const issuePage = paginate(filtered, args);
+                return args.includes("-i") ? withHeaders(issuePage, filtered.length, args) : ok(issuePage);
+            }
+            if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === "notes") {
+                return ok([]);
+            }
+
             if (segments[2] === "merge_requests" && segments[3] === undefined) {
-                return ok(paginate(filterMergeRequests(project.mergeRequests, args, viewer), args));
+                const filtered = filterMergeRequests(project.mergeRequests, args, viewer);
+                const mrPage = paginate(filtered, args);
+                return args.includes("-i") ? withHeaders(mrPage, filtered.length, args) : ok(mrPage);
             }
             if (segments[2] === "merge_requests" && segments[3] !== undefined) {
                 const iid = Number(segments[3]);

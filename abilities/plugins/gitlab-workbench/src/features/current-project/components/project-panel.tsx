@@ -2,8 +2,10 @@ import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
 import { type MergeRequestRow, type ProjectFacts, fetchProject, listMergeRequests } from "../../../domain/merge-requests";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { pipelineTone } from "../../../domain/gitlab-types";
+import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useProjectProbe } from "../hooks/use-project-probe";
 
@@ -68,20 +70,46 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     }, [active, host, load]);
 
     if (probe === undefined && cwd) {
-        return <div className="p-3"><EmptyState title={t("project.loading")} /></div>;
+        return <div className="p-2"><InboxSkeleton rows={3} /></div>;
     }
     if (!cwd) {
-        return <div className="p-3"><EmptyState title={t("project.noFolder.title")}>{t("project.noFolder.body")}</EmptyState></div>;
+        return (
+            <div className="p-3">
+                <EmptyState
+                    title={t("project.noFolder.title")}
+                    actions={
+                        <button type="button" onClick={() => deps.store.requestSettings()} className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent">
+                            {t("connect.openSettings")}
+                        </button>
+                    }
+                >
+                    {t("project.noFolder.body")}
+                </EmptyState>
+            </div>
+        );
     }
     if (!target && probe?.kind === "git-unavailable") {
         return (
             <div className="p-3">
                 <EmptyState
+                    tone="warning"
                     title={t("project.noGit.title")}
-                    action={
-                        <button type="button" onClick={() => deps.probes.retry(cwd)} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">
-                            {t("project.noGit.retry")}
-                        </button>
+                    actions={
+                        <>
+                            <button type="button" onClick={() => deps.probes.retry(cwd)} className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90">
+                                {t("project.noGit.retry")}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    deps.insertPrompt(diagnoseRemotePrompt(cwd));
+                                    deps.notify(t("handoff.inserted"));
+                                }}
+                                className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent"
+                            >
+                                {t("project.askAi")}
+                            </button>
+                        </>
                     }
                 >
                     {t("project.noGit.body")}
@@ -90,7 +118,36 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
         );
     }
     if (!target) {
-        return <div className="p-3"><EmptyState title={t("project.notProject.title")}>{t("project.notProject.body")}</EmptyState></div>;
+        return (
+            <div className="p-3">
+                <EmptyState
+                    title={t("project.notProject.title")}
+                    actions={
+                        <>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    deps.insertPrompt(diagnoseRemotePrompt(cwd));
+                                    deps.notify(t("handoff.inserted"));
+                                }}
+                                className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+                            >
+                                {t("project.askAi")}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => deps.store.requestSettings()}
+                                className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent"
+                            >
+                                {t("connect.openSettings")}
+                            </button>
+                        </>
+                    }
+                >
+                    {t("project.notProject.body")}
+                </EmptyState>
+            </div>
+        );
     }
 
     return (

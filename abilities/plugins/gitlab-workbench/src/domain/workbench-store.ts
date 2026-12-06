@@ -1,5 +1,6 @@
 import { GlabClient, GlabError, type GlabErrorCode } from "./glab-client";
 import { buildInbox, type InboxItem } from "./inbox";
+import { markTodosDone } from "./todos-write";
 import { fetchInboxSources } from "./inbox-queries";
 import { projectKey } from "./instance";
 import type { GitlabTodo } from "./gitlab-types";
@@ -36,6 +37,8 @@ export interface WorkbenchState {
     focusItem: InboxItem | null;
     /** A project to open in the workbench. */
     focusProject: string | null;
+    /** 某个界面请求打开设置（活动栏无法直接弹窗）。 */
+    settingsRequested: boolean;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -65,6 +68,7 @@ export class WorkbenchStore {
         snapshot: null,
         focusItem: null,
         focusProject: null,
+        settingsRequested: false,
     };
 
     private readonly listeners = new Set<() => void>();
@@ -179,6 +183,34 @@ export class WorkbenchStore {
 
     focus(item: InboxItem | null): void {
         this.setState({ focusItem: item });
+    }
+
+    /** 活动栏等自身无法弹窗的界面用它请求打开设置。 */
+    requestSettings(): void {
+        this.setState({ settingsRequested: true });
+    }
+
+    clearSettingsRequest(): void {
+        if (this.state.settingsRequested) this.setState({ settingsRequested: false });
+    }
+
+    /**
+     * 把一条待办标记为已处理。
+     *
+     * 先本地移除再发请求：列表里少一行是用户立刻能看到的反馈；失败时把数据拉回来的同时
+     * 抛给调用方，由它提示「有几条没同步成功」。
+     */
+    async markHandled(item: InboxItem): Promise<{ done: number; failed: number }> {
+        const { done, failed } = await markTodosDone(this.gh, item.host, item.todoIds);
+        const snapshot = this.state.snapshot;
+        if (snapshot) {
+            this.setState({
+                snapshot: { ...snapshot, items: snapshot.items.filter((entry) => entry.key !== item.key) },
+            });
+            this.options.onAttentionCount?.(snapshot.items.length - 1);
+        }
+        if (failed) await this.refresh();
+        return { done, failed };
     }
 
     openProject(key: string | null): void {

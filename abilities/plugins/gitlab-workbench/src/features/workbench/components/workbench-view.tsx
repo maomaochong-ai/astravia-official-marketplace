@@ -7,15 +7,18 @@ import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-r
 import { projectKey } from "../../../domain/instance";
 import { planWrite, runWrite, type WriteAction } from "../../../domain/write-actions";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { DetailSkeleton, InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
 import { InboxList } from "./inbox-list";
+import { ConnectPanel } from "./connect-panel";
+import { IssuesPanel } from "./issues-panel";
 import { MergeRequestDetailPane, type PendingWrite } from "./merge-request-detail-pane";
 import { SettingsDialog } from "./settings-dialog";
 import { WriteConfirmDialog } from "./write-confirm-dialog";
 
-type TabId = "inbox" | "project";
+type TabId = "inbox" | "project" | "issues";
 
 /** Cached data younger than this is used without hitting the network again. */
 const FRESH_ON_OPEN_MS = 60_000;
@@ -41,6 +44,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [activeMr, setActiveMr] = useState<MergeRequestRow | null>(null);
     const [pendingWrite, setPendingWrite] = useState<PendingWrite | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const openSettings = () => setSettingsOpen(true);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -66,6 +70,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         setTab("project");
         deps.store.focus(null);
     }, [state.focusItem, deps.store]);
+
+    // The activity tab cannot open a dialog itself; it asks the store instead.
+    useEffect(() => {
+        if (!state.settingsRequested) return;
+        deps.store.clearSettingsRequest();
+        setSettingsOpen(true);
+    }, [state.settingsRequested, deps.store]);
 
     const loadProject = useCallback(async (page = 1) => {
         if (!project) return;
@@ -157,21 +168,20 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     const body = useMemo(() => {
         if (needsSetup) {
+            const kind = state.connection.kind;
             return (
-                <EmptyState
-                    title={t(`connect.${state.connection.kind}.title`)}
-                    action={
-                        <button type="button" onClick={() => setSettingsOpen(true)} className="rounded-md bg-primary px-2.5 py-1 text-[12px] text-primary-foreground">
-                            {t("connect.openSettings")}
-                        </button>
-                    }
-                >
-                    {t(`connect.${state.connection.kind}.body`)}
-                </EmptyState>
+                <ConnectPanel
+                    need={kind === "command-disabled" ? "command-disabled" : kind === "not-authenticated" ? "not-authenticated" : kind === "not-installed" ? "not-installed" : "error"}
+                    host={state.settings.instances[0]}
+                    message={kind === "error" ? state.connection.message : undefined}
+                    deps={deps}
+                    onOpenSettings={openSettings}
+                    onRetry={() => void deps.store.refresh()}
+                />
             );
         }
         if (tab === "inbox") {
-            if (!state.loaded) return <EmptyState title={t("inbox.loading")} />;
+            if (!state.loaded) return <InboxSkeleton />;
             if (!attention.length) {
                 return (
                     <EmptyState title={t("inbox.empty.title")} action={<button type="button" onClick={() => void deps.store.refresh()} className="rounded-md bg-muted px-2.5 py-1 text-[12px]">{t("view.refresh")}</button>}>
@@ -179,7 +189,21 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     </EmptyState>
                 );
             }
-            return <InboxList items={attention} selectedKey={selected?.key ?? null} onSelect={openItem} />;
+            return (
+                <InboxList
+                    items={attention}
+                    selectedKey={selected?.key ?? null}
+                    onSelect={openItem}
+                    onMarkHandled={(item: InboxItem) => {
+                        void deps.store
+                            .markHandled(item)
+                            .then(({ failed }: { failed: number }) => {
+                                if (failed) deps.notify(t("inbox.markFailed"));
+                            })
+                            .catch((error: unknown) => deps.notify(t("inbox.markFailed"), error));
+                    }}
+                />
+            );
         }
         if (!project) {
             return <EmptyState title={t("project.pick.title")}>{t("project.pick.body")}</EmptyState>;
@@ -263,7 +287,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         t,
         locale,
         deps.store,
+        deps,
         loadProject,
+        openSettings,
     ]);
 
     return (
@@ -278,7 +304,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             </div>
 
             <div role="tablist" aria-label={t("view.title")} className="mt-1.5 flex shrink-0 items-center gap-0.5 border-b border-border/30 px-4 pb-0">
-                {(["inbox", "project"] as const).map((id) => (
+                {(["inbox", "project", "issues"] as const).map((id) => (
                     <button
                         key={id}
                         type="button"
@@ -291,6 +317,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     >
                         {t(`tab.${id}`)}
                         {id === "inbox" && attention.length ? <span className="ml-1 tabular-nums opacity-70">{attention.length}</span> : null}
+                        {id === "issues" && !project ? null : null}
                     </button>
                 ))}
             </div>
@@ -307,12 +334,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                             onWrite={(pending) => setPendingWrite(pending)}
                             onClose={() => setActiveMr(null)}
                         />
-                    ) : selected ? (
+                    ) : tab === "issues" && project ? (
+                <div className="h-full overflow-y-auto">
+                    <IssuesPanel deps={deps} host={project.host} project={project.path} />
+                </div>
+            ) : selected ? (
                         <div className="p-4 text-[12px] text-muted-foreground">
                             {t("view.selectedHint", { item: itemLabel({ host: selected.host, path: selected.project }, { iid: selected.iid ?? 0 } ) })}
                         </div>
                     ) : (
-                        <div className="p-4 text-[12px] text-muted-foreground">{t("view.pickHint")}</div>
+                        <DetailSkeleton />
                     )}
                 </div>
             </div>
@@ -322,7 +353,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     settings={state.settings}
                     onClose={() => setSettingsOpen(false)}
                     onSave={(next) => deps.store.saveSettings(next)}
-                    onCheck={(host) => deps.client.isAuthenticated(host)}
+                    onCheck={async (host) => {
+                        const signedIn = await deps.client.isAuthenticated(host).catch(() => false);
+                        if (!signedIn) return { ok: false, detail: t("settings.checkNotLoggedIn") };
+                        const access = await deps.client.verifyAccess(host);
+                        if (access.error) return { ok: false, detail: access.error.message };
+                        return { ok: true, detail: t("settings.checkProjects", { count: access.projects }) };
+                    }}
                 />
             ) : null}
             {pendingWrite && project ? (

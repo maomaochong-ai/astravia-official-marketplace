@@ -31,6 +31,8 @@ export interface InboxItem {
     body: string | null;
     /** 该项目上的待办条数：同一 MR 上三条提醒合成一条，角标仍要说清「攒了几条」。 */
     reminders: number;
+    /** 组成这一行的待办 id，用来一次性标记为已处理。 */
+    todoIds: number[];
 }
 
 /** `action_name` → 分组。GitLab 的值是固定的，未知值落到 `other` 而不是丢。 */
@@ -87,6 +89,7 @@ export function toInboxItem(todo: GitlabTodo, host: string): InboxItem | null {
         since: todo.updated_at ?? todo.created_at ?? null,
         body: todo.body?.trim() || null,
         reminders: 1,
+        todoIds: [todo.id],
     };
 }
 
@@ -113,6 +116,7 @@ export function buildInbox(todos: readonly GitlabTodo[], host: string): InboxIte
             // 分组按「最该做的那件」算：评审请求胜过一条普通提及。
             group: GROUP_ORDER.indexOf(item.group) < GROUP_ORDER.indexOf(existing.group) ? item.group : existing.group,
             body: item.body ?? existing.body,
+            todoIds: [...existing.todoIds, ...item.todoIds],
         });
     }
     return sortInbox([...byKey.values()]);
