@@ -139,6 +139,8 @@
   "items.empty.body": "换个状态，或清空搜索。",
   "items.empty.issue": "这里没有 Issue",
   "items.empty.mr": "这里没有合并请求",
+  "items.empty.opened": "没有开放中的事项",
+  "items.empty.viewClosed": "查看已关闭",
   "items.filter.anyLabel": "全部标签",
   "items.filter.anyone": "不限",
   "items.filter.assignee": "负责人",

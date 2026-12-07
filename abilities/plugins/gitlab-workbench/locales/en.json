@@ -139,6 +139,8 @@
   "items.empty.body": "Try another state, or clear the search.",
   "items.empty.issue": "No issues here",
   "items.empty.mr": "No merge requests here",
+  "items.empty.opened": "Nothing open here",
+  "items.empty.viewClosed": "See closed",
   "items.filter.anyLabel": "Any label",
   "items.filter.anyone": "Anyone",
   "items.filter.assignee": "Assignee",
