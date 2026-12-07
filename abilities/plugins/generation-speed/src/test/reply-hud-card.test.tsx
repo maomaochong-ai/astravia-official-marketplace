@@ -180,6 +180,30 @@ describe("reply HUD card: speed row", () => {
 		expect(dialog.textContent).toContain("≈480");
 	});
 
+	it("settles on the final numbers once the session ends instead of showing dashes", async () => {
+		// 宿主漏了 turn 终态：turn.status 仍是 running，但会话已经结束。
+		// 这一行必须给出这一轮最终的读数，不能停在「— 读数已停更」。
+		hostStreaming = false;
+		snapshot = makeSnapshot({
+			sampledAt: Date.now(),
+			phase: "between-calls",
+			call: makeCall({ status: "done", endedAt: 6_000, tokensPerSecond: 95 }),
+			turn: makeTurn({ status: "running", endedAt: null, tokensPerSecond: 88, outputTokens: 118 }),
+		});
+		render(<TurnSpeedCard />);
+
+		expect(screen.queryByText("No live reading")).toBeNull();
+		expect(screen.queryByText("Running tools")).toBeNull();
+		expect(screen.getByText("88.0 tok/s")).toBeTruthy();
+		expect(screen.getByRole("button").textContent).toContain("118 output tokens");
+
+		await userEvent.click(screen.getByRole("button", { name: /88\.0 tok\/s/ }));
+		const dialog = await screen.findByRole("dialog");
+		expect(dialog.textContent).toContain("Turn ended");
+		// 详情页的大号读数同样是这一轮的结算值。
+		expect(dialog.textContent).toContain("88.0");
+	});
+
 	it("settles on the turn average with real tokens after the turn completes", () => {
 		snapshot = makeSnapshot({ turn: makeTurn() });
 		render(<TurnSpeedCard />);

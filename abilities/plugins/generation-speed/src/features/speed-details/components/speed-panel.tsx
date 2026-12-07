@@ -37,18 +37,25 @@ export function SpeedPanel({
 	const live = readout.state === "live" && !stale;
 	const running = turn?.status === "running" && !stale;
 	// 大号速度：生成中看最近 2 秒（始终估算），轮次结束后看整轮平均，其余看本次调用平均。
+	// 停更时同样退到结算值：详情页在会话结束后应当显示最终数字，而不是一片横杠。
 	const hero = live
 		? { value: readout.tokensPerSecond, approximate: true, caption: t("details.liveSpeed") }
 		: turn && !running
 			? { value: turn.tokensPerSecond, approximate: turn.estimated, caption: t("details.turnAverage") }
-			: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
+			: stale
+				? {
+						value: turn?.tokensPerSecond ?? call.tokensPerSecond,
+						approximate: turn ? turn.estimated : call.estimated,
+						caption: turn ? t("details.turnAverage") : t("details.callAverage"),
+					}
+				: { value: call.tokensPerSecond, approximate: call.estimated, caption: t("details.callAverage") };
 	const heroText = formatSpeed(hero.value, hero.approximate).replace(/ tok\/s$/, "");
 	// 轮次已有终态就是终态，哪怕这次调用漏了结束事件；只有「还在跑」才需要停更文案。
 	const status =
 		turn && turn.status !== "running"
 			? t(`turnStatus.${turn.status}`)
 			: stale
-				? t("readout.stale")
+				? t("readout.ended")
 				: running
 					? t(`phase.${snapshot.phase}`)
 					: t("turnStatus.completed");
