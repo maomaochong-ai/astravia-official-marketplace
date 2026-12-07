@@ -35,6 +35,7 @@ function depsFor(fake: ReturnType<typeof createFakeGlab>): WorkbenchDeps {
         openExternal: () => undefined,
         setHeader: () => undefined,
         openWorkbench: () => undefined,
+        openActivityTab: () => undefined,
         insertPrompt: () => undefined,
         openProject: () => undefined,
         login: () => undefined,

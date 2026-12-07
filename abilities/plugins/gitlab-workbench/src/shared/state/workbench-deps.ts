@@ -14,6 +14,8 @@ export interface WorkbenchDeps {
     openExternal: (url: string) => void;
     setHeader: (header: { right?: React.ReactNode } | null) => void;
     openWorkbench: () => void;
+    /** 反过来：从侧栏视图跳回这个会话的活动面板标签（两处互相可达）。 */
+    openActivityTab: () => void;
     /** Puts text into the current conversation's input without sending it. */
     insertPrompt: (text: string) => void;
     /** Opens the workbench with one project selected. */

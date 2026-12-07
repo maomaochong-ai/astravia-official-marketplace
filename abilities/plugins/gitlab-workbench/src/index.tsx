@@ -125,6 +125,7 @@ export default definePlugin({
             },
             setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
             openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
+            openActivityTab: () => ctx.ui.openActivityTab("project", { width: "max" }),
             insertPrompt: (text) => {
                 void (async () => {
                     const settings = store.getSettings();

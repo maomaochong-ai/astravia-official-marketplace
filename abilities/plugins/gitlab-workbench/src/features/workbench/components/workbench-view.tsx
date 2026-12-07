@@ -28,6 +28,8 @@ import { PipelinePanel } from "./pipeline-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
 import { ProjectItems } from "../../current-project/components/project-items";
 import { IssueDetailPane } from "./issue-detail-pane";
+import { GlobalItems } from "./global-items";
+import { ItemDialog } from "../../current-project/components/item-dialog";
 import { ProjectPicker } from "./project-picker";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
 
@@ -40,12 +42,20 @@ import { WriteConfirmDialog } from "./write-confirm-dialog";
  * 「提交」与「文件」合并成「代码」：看某次提交改了哪个文件本来就要来回跳。成员与里程碑在侧栏里
  * 没有可做的动作，删掉——用「在 GitLab 打开」覆盖。
  */
-type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "code";
+/**
+ * 顶层入口对齐 GitHub 插件：收件箱 / 看板 / 仓库 / 我的。
+ *
+ * 原来把「合并请求 / Issue / 流水线 / 代码」放在顶层，那是「按对象类型浏览」；GitHub 的四个
+ * 入口按「我在哪、要不要动手」分，本项目的对象浏览收进「仓库」。
+ */
+type TabId = "inbox" | "board" | "repo" | "mine";
+type RepoTabId = "mergeRequests" | "issues" | "pipelines" | "code";
 
 const FRESH_ON_OPEN_MS = 60_000;
 
 const PER_PAGE = 25;
-const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "code"];
+const TABS: readonly TabId[] = ["inbox", "board", "repo", "mine"];
+const REPO_TABS: readonly RepoTabId[] = ["mergeRequests", "issues", "pipelines", "code"];
 
 type PendingWrite =
     | { kind: "comment"; body: string }
@@ -71,6 +81,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const { t, locale } = useTranslation();
     const state = useStoreState(deps.store);
     const [tab, setTab] = useState<TabId>("inbox");
+    const [repoTab, setRepoTab] = useState<RepoTabId>("mergeRequests");
     const [selected, setSelected] = useState<InboxItem | null>(null);
     const [project, setProject] = useState<RemoteTarget | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
@@ -83,6 +94,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [openIssue, setOpenIssue] = useState<IssueRow | null>(null);
     /** 「代码」tab 内部再分文件与历史：两者看的是同一份仓库。 */
     const [codeMode, setCodeMode] = useState<"files" | "commits">("files");
+    /** 看板/我的 点刷新时递增，让 GlobalItems 重新取数。 */
+    const [refreshTick, setRefreshTick] = useState(0);
+    /** 从列表点开的条目：用弹窗读，不再跳走。 */
+    const [itemDialog, setItemDialog] = useState<{ host: string; project: string; kind: "mr" | "issue"; iid: number } | null>(null);
     /** 关掉抽屉：四种详情各自的清空动作统一收在一处，Esc 与点遮罩都走它。 */
     const closeDetail = useCallback(() => {
         setOpenMr(null);
@@ -111,7 +126,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         const [host, ...rest] = state.focusProject.split(":");
         setProject({ host, path: rest.join(":") });
         // 用户选的第 4 条：先落收件箱（跨项目、按紧急度）；没有待办才看本项目的 MR。
-        setTab((deps.store.getState().snapshot?.items?.length ?? 0) > 0 ? "inbox" : "mergeRequests");
+        if ((deps.store.getState().snapshot?.items?.length ?? 0) > 0) {
+            setTab("inbox");
+        } else {
+            setTab("repo");
+            setRepoTab("mergeRequests");
+        }
         deps.store.openProject(null);
     }, [state.focusProject, deps.store]);
 
@@ -119,7 +139,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (!state.focusItem) return;
         setSelected(state.focusItem);
         setProject({ host: state.focusItem.host, path: state.focusItem.project });
-        setTab("mergeRequests");
+        setTab("repo");
+            setRepoTab("mergeRequests");
         deps.store.focus(null);
     }, [state.focusItem, deps.store]);
 
@@ -192,7 +213,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const openItem = (item: InboxItem) => {
         setSelected(item);
         setProject({ host: item.host, path: item.project });
-        setTab("mergeRequests");
+        setTab("repo");
+            setRepoTab("mergeRequests");
     };
 
     const attention = state.snapshot?.items ?? [];
@@ -297,7 +319,18 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 </div>
             );
         }
-        if (tab === "issues") {
+        if (tab === "board" || tab === "mine") {
+            return (
+                <GlobalItems
+                    deps={deps}
+                    hosts={pickerHosts}
+                    scope={tab === "mine" ? "created_by_me" : "assigned_to_me"}
+                    refreshKey={refreshTick}
+                    onOpen={(host, project, kind, iid) => setItemDialog({ host, project, kind, iid })}
+                />
+            );
+        }
+        if (tab === "repo" && repoTab === "issues") {
             // 与活动面板同一份实现：`layout="page"` 表示「空间够、状态分段内联、点开交给抽屉」。
             return (
                 <ProjectItems
@@ -306,12 +339,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     active
                     layout="page"
                     kind="issue"
-                    onOpen={(iid) => void openIssueByIid(iid)}
+                    onOpen={(_kind, iid) => void openIssueByIid(iid)}
                 />
             );
         }
-        if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
-        if (tab === "code") {
+        if (tab === "repo" && repoTab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
+        if (tab === "repo" && repoTab === "code") {
             return (
                 <div className="flex flex-col gap-2">
                     <div role="tablist" aria-label={t("tab.code")} className="flex items-center gap-0.5 self-start rounded-lg bg-muted/50 p-0.5">
@@ -343,15 +376,27 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 active
                 layout="page"
                 kind="mr"
-                onOpen={(iid: number) => {
-                    // 抽屉要整行数据（标题/分支/作者），而列表只交回 iid：直接按 iid 取那一条。
-                    void fetchMergeRequest(deps.client, project.host, project.path, iid)
-                        .then((row) => setOpenMr(row))
-                        .catch((error: unknown) => deps.notify(t("mr.loadFailed", { message: error instanceof Error ? error.message : String(error) })));
-                }}
+                onOpen={(_kind, iid) => setItemDialog({ host: project.host, project: project.path, kind: "mr", iid })}
             />
         );
-    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, openCommit, codeMode]);
+    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, repoTab, attention, selected, project, locale, t, deps, openCommit, codeMode, pickerHosts, refreshTick]);
+
+    const repoTabsBar = (
+        <div role="tablist" aria-label={t("tab.repo")} className="flex items-center gap-0.5 self-start rounded-lg bg-muted/50 p-0.5">
+            {REPO_TABS.map((id) => (
+                <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={repoTab === id}
+                    onClick={() => setRepoTab(id)}
+                    className={`h-6 rounded-md px-2 text-[11px] ${repoTab === id ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                    {t(`repoTab.${id}`)}
+                </button>
+            ))}
+        </div>
+    );
 
     /**
      * 选中的地址读不到就换一个已配置的实例。
@@ -416,7 +461,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
 
     const detail = useMemo(() => {
         if (!project) return null;
-        if (tab === "mergeRequests" && openMr) {
+        if (tab === "repo" && openMr) {
             return (
                 <MergeRequestDetailPane
                     deps={deps}
@@ -428,10 +473,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 />
             );
         }
-        if (tab === "issues" && openIssue) {
+        if (tab === "repo" && openIssue) {
             return <IssueDetailPane deps={deps} target={{ host: project.host, path: project.path }} issue={openIssue} onClose={() => setOpenIssue(null)} />;
         }
-        if (tab === "code" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
+        if (tab === "repo" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
         return null;
     }, [tab, openMr, openIssue, openCommit, project, deps]);
 
@@ -447,6 +492,15 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
+                        <button
+                            type="button"
+                            onClick={deps.openActivityTab}
+                            title={t("view.backToPanel")}
+                            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            <span aria-hidden="true" className="icon-[solar--sidebar-minimalistic-linear] size-3.5" />
+                            {t("view.backToPanel")}
+                        </button>
                         {pickerHosts.length ? (
                             <ProjectPicker
                                 deps={deps}
@@ -483,7 +537,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             </div>
 
             <div className="mt-3 min-h-0 flex-1">
-                <div className="mx-auto h-full w-full max-w-4xl overflow-y-auto px-6 pb-10">{listColumn}</div>
+                <div className="mx-auto flex h-full w-full max-w-4xl flex-col gap-2 px-6 pb-10">
+                    {tab === "repo" && project ? <div className="shrink-0">{repoTabsBar}</div> : null}
+                    <div className="min-h-0 flex-1 overflow-y-auto">{listColumn}</div>
+                </div>
             </div>
 
             {/* 详情：覆盖式抽屉。常驻分栏会把可用宽度永久切一半，而大部分时间只看列表。 */}
@@ -513,6 +570,16 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         <div className="min-h-0 flex-1">{detail}</div>
                     </aside>
                 </div>
+            ) : null}
+
+            {itemDialog ? (
+                <ItemDialog
+                    deps={deps}
+                    target={{ host: itemDialog.host, path: itemDialog.project }}
+                    kind={itemDialog.kind}
+                    iid={itemDialog.iid}
+                    onClose={() => setItemDialog(null)}
+                />
             ) : null}
 
             {loginHost !== null ? (

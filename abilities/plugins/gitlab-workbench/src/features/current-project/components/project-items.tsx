@@ -1,22 +1,12 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_ITEM_FILTER, type ItemFilter, type ItemKind, type StateCounts, extraFilterCount, fetchStateCounts, parseSearch, statesFor } from "../../../domain/item-filter";
-import { type IssueRow, fetchIssue, listIssues } from "../../../domain/issues";
+import { type IssueRow, listIssues } from "../../../domain/issues";
 import { type LabelRow, listLabels } from "../../../domain/labels";
-import {
-    type MergeRequestDetail,
-    type MergeRequestRow,
-    fetchMergeRequestDetail,
-    fetchMergeRequestDiscussions,
-    fetchMergeRequestDiffs,
-    fetchPipeline,
-    listMergeRequests,
-} from "../../../domain/merge-requests";
+import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import type { RemoteTarget } from "../../../domain/instance";
 import { pipelineTone } from "../../../domain/gitlab-types";
 import { type MemberRow, listMembers } from "../../../domain/project-extras";
-import { fixPipelinePrompt, issuePrompt, replyPrompt, reviewPrompt } from "../../../domain/handoff-prompts";
-import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { SelectMenu } from "../../../shared/components/select-menu";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { StatusPill } from "../../../shared/components/status-pill";
@@ -29,25 +19,11 @@ const SEARCH_DEBOUNCE_MS = 250;
 
 type Row = MergeRequestRow | IssueRow;
 
-interface ExpandInfo {
-    detail: MergeRequestDetail | null;
-    failedJobs: string[];
-    notes: Array<{ id: number; body?: string; author?: { username?: string } }>;
-    files: Array<{ path: string; additions: number; deletions: number }>;
-    /** Issue 的正文（MR 没有）。 */
-    description?: string | null;
-}
-
-/** 展开一条时取到的补充信息，按 `host:path!iid` 缓存：来回点不再打接口。 */
-const EXPAND_CACHE = new Map<string, ExpandInfo>();
-
 /**
  * 一个项目的事项列表 —— 活动面板与侧栏共用这一份实现。
  *
- * 两种排布，同一份筛选模型（`item-filter.ts`）：
- * - `layout="inline"`（活动面板，对话时看）：只有搜索框 + 一个筛选按钮，点一条**就地展开**，
- *   不弹模态、不跳走——这是「边看边交互」的唯一形态。
- * - `layout="page"`（侧栏，深入处理）：状态分段内联展开显示，点一条交给上层打开详情抽屉。
+ * 只负责「筛 + 列 + 交出去」：点一条由调用方决定是打开弹窗（活动面板）还是打开抽屉（侧栏）。
+ * 详情、动作、AI 提示词都在弹窗/抽屉里，避免同一个交互有两套实现。
  */
 export function ProjectItems({
     deps,
@@ -65,10 +41,10 @@ export function ProjectItems({
     layout?: "inline" | "page";
     /** `page` 排布下类型由所在 tab 决定，不给用户切。 */
     kind?: ItemKind;
-    onOpen?: (iid: number) => void;
+    onOpen?: (kind: ItemKind, iid: number) => void;
     /** 只显示前 N 条（活动面板首屏用）。 */
     limit?: number;
-    /** 外部（统计卡）要求切换筛选：`at` 变化即重新应用，同一动作可重复触发。 */
+    /** 外部（统计卡）要求切换筛选：`at` 变化即重新应用。 */
     filterRequest?: { kind: ItemKind; mine: boolean; at: number } | null;
 }) {
     const { t, locale } = useTranslation();
@@ -81,8 +57,6 @@ export function ProjectItems({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [expanded, setExpanded] = useState<number | null>(null);
-    const [expandedInfo, setExpandedInfo] = useState<ExpandInfo | null>(null);
     const popover = useRef<HTMLDivElement | null>(null);
 
     const activeKind = kind ?? filter.kind;
@@ -114,13 +88,11 @@ export function ProjectItems({
                 search: parsed.text.trim() || undefined,
                 labels: effectiveLabels || undefined,
                 assigneeUsername: effectiveAssignee || undefined,
-                // 作者：搜索里的 `author:` 词法优先，其次是下拉里选的。
                 authorUsername: effectiveAuthor || filter.author || undefined,
                 orderBy: filter.orderBy,
                 sort: filter.sort,
                 perPage: PER_PAGE,
             };
-            markFetched(key);
             if (activeKind === "issue") {
                 const result = await listIssues(deps.client, target.host, target.path, {
                     ...common,
@@ -132,6 +104,7 @@ export function ProjectItems({
                 const result = await listMergeRequests(deps.client, target.host, target.path, common);
                 setItems(result.items);
             }
+            markFetched(key);
         } catch (reason) {
             setError(reason);
             setItems([]);
@@ -161,7 +134,7 @@ export function ProjectItems({
     }, [load, filter.search]);
 
     // 条数随「搜索 / 我的 / 标签 / 负责人」变化，状态分段本身不参与。
-    // 三态计数是三次请求，所以跟着搜索一起防抖：不然每敲一个字打三次。
+    // 三态计数是三次请求，跟着搜索一起防抖。
     useEffect(() => {
         let live = true;
         const timer = setTimeout(
@@ -215,72 +188,17 @@ export function ProjectItems({
         return () => document.removeEventListener("mousedown", onDown);
     }, [filtersOpen]);
 
-    /**
-     * 就地展开：只多取「这条到底卡在哪」需要的两样东西（详情里的批准、失败 job 名）。
-     * 结果按条目缓存，来回点不会重复打接口。
-     */
-    const toggleExpand = (iid: number) => {
-        if (expanded === iid) {
-            setExpanded(null);
-            setExpandedInfo(null);
-            return;
-        }
-        setExpanded(iid);
-        const key = `${target.host}:${target.path}!${iid}`;
-        const cached = EXPAND_CACHE.get(key);
-        if (cached) {
-            setExpandedInfo(cached);
-            return;
-        }
-        setExpandedInfo(null);
-
-        // 展开要看的是「这条到底说什么、卡在哪」：正文 + 最新讨论 + 变更文件。
-        const pipelineId = (items.find((row) => row.iid === iid) as MergeRequestRow | undefined)?.head_pipeline?.id;
-        const failedJobsOf = async (): Promise<string[]> => {
-            if (!pipelineId) return [];
-            const snapshot = await fetchPipeline(deps.client, target.host, target.path, pipelineId).catch(() => null);
-            return (snapshot?.jobs ?? []).filter((job: { status: string }) => job.status === "failed").map((job: { name: string }) => job.name);
-        };
-
-        if (activeKind === "issue") {
-            void fetchIssue(deps.client, target.host, target.path, iid)
-                .then((issue) => {
-                    const info: ExpandInfo = { detail: null, failedJobs: [], notes: issue.notes.slice(-2), files: [], description: issue.description };
-                    EXPAND_CACHE.set(key, info);
-                    setExpandedInfo(info);
-                })
-                .catch(() => setExpandedInfo({ detail: null, failedJobs: [], notes: [], files: [] }));
-            return;
-        }
-
-        void Promise.all([
-            fetchMergeRequestDetail(deps.client, target.host, target.path, iid).catch(() => null),
-            failedJobsOf(),
-            fetchMergeRequestDiscussions(deps.client, target.host, target.path, iid).catch(() => []),
-            fetchMergeRequestDiffs(deps.client, target.host, target.path, iid).catch(() => []),
-        ]).then(([detail, failedJobs, notes, diffs]) => {
-            const info: ExpandInfo = {
-                detail,
-                failedJobs,
-                notes: notes.filter((note) => !note.system).slice(-2).map((note) => ({ id: note.id, body: note.body, author: note.author })),
-                files: diffs.slice(0, 3).map((file) => ({ path: file.new_path, additions: countAdded(file.diff), deletions: countRemoved(file.diff) })),
-                description: detail?.description ?? null,
-            };
-            EXPAND_CACHE.set(key, info);
-            setExpandedInfo(info);
-        });
-    };
-
     const states = statesFor(activeKind).map((value) => ({
         value,
         label: t(`mr.state.${value}`),
         count: value === "opened" ? (counts?.opened ?? null) : value === "merged" ? (counts?.merged ?? null) : value === "closed" ? (counts?.closed ?? null) : (counts?.all ?? null),
     }));
+
     // 标签下拉 = 项目标签接口 + 已加载条目上出现的标签：老实例的 /labels 可能返回不全。
     const labelOptions = useMemo(() => {
         const seen = new Set(labels.map((label) => label.name));
         for (const item of items) {
-            for (const name of item.labels ?? []) seen.add(typeof name === "string" ? name : (name as { name?: string }).name ?? "");
+            for (const name of item.labels ?? []) seen.add(typeof name === "string" ? name : ((name as { name?: string }).name ?? ""));
         }
         return [...seen].filter(Boolean).sort((a, b) => a.localeCompare(b));
     }, [labels, items]);
@@ -288,60 +206,9 @@ export function ProjectItems({
     const extra = extraFilterCount(filter);
     const shown = limit ? items.slice(0, limit) : items;
 
-    const rowOf = (iid: number) => items.find((item) => item.iid === iid);
-    const latestBodies = (info: ExpandInfo | null) => (info?.notes ?? []).map((note) => `${note.author?.username ?? "?"}：${(note.body ?? "").slice(0, 120)}`);
-
-    const handAnalyze = (iid: number) => {
-        const row = rowOf(iid);
-        if (activeKind === "issue") {
-            deps.insertPrompt(issuePrompt({ target, issue: { iid, title: row?.title ?? "" } }));
-            deps.notify(t("handoff.inserted"));
-            return;
-        }
-        const mr = row as MergeRequestRow | undefined;
-        deps.insertPrompt(
-            reviewPrompt({
-                target,
-                mr: { iid, title: mr?.title ?? "", source_branch: mr?.source_branch ?? "?", target_branch: mr?.target_branch ?? "?" },
-                pipeline: mr?.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status } : undefined,
-            }),
-        );
-        deps.notify(t("handoff.inserted"));
-    };
-
-    const handFixCi = (iid: number, info: ExpandInfo | null) => {
-        const row = rowOf(iid) as MergeRequestRow | undefined;
-        deps.insertPrompt(
-            fixPipelinePrompt({
-                target,
-                mr: row ? { iid, title: row.title, source_branch: row.source_branch, target_branch: row.target_branch } : undefined,
-                pipeline: { id: row?.head_pipeline?.id ?? 0, status: row?.head_pipeline?.status ?? "failed", ref: row?.source_branch },
-                failedJobs: (info?.failedJobs ?? []).map((name) => ({ name, status: "failed" })),
-            }),
-        );
-        deps.notify(t("handoff.inserted"));
-    };
-
-    const handReply = (iid: number, info: ExpandInfo | null) => {
-        const row = rowOf(iid);
-        deps.insertPrompt(replyPrompt({ target, item: { iid, title: row?.title ?? "" }, kind: activeKind, latest: latestBodies(info) }));
-        deps.notify(t("handoff.inserted"));
-    };
-
-    const copyLink = (url: string | undefined) => {
-        // 链接也过一遍域名改写：API 返回的可能是内网 IP。
-        const fixed = rewriteWebUrl(url, publicHost(target.host, deps.store.getSettings().instances));
-        if (!fixed) return;
-        void navigator.clipboard?.writeText(fixed).then(
-            () => deps.notify(t("common.copied")),
-            () => deps.openExternal(fixed),
-        );
-    };
-
     return (
         <section className="flex flex-col gap-1.5" aria-label={t("items.title")}>
             <div className="flex items-center gap-1">
-                {/* page 排布：状态分段内联；inline 排布空间不够，收进筛选弹层。 */}
                 {page ? (
                     <div className="flex items-center gap-0.5 rounded-lg bg-muted/50 p-0.5">
                         {states.map((entry) => (
@@ -372,7 +239,7 @@ export function ProjectItems({
                         {extra ? <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-primary text-[8px] font-semibold text-primary-foreground">{extra}</span> : null}
                     </button>
                     {filtersOpen ? (
-                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 w-64 rounded-xl border border-border/60 bg-popover p-2 shadow-xl">
+                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 w-64 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl">
                             {!kind ? (
                                 <FilterRow label={t("items.filter.state")}>
                                     <SelectMenu
@@ -490,16 +357,12 @@ export function ProjectItems({
                         const iid = item.iid;
                         const author = "author" in item ? item.author?.username : undefined;
                         const pipeline = "head_pipeline" in item ? item.head_pipeline : null;
-                        const isOpen = expanded === iid;
                         return (
-                            <li key={`${activeKind}-${iid}`} className="rounded-lg border border-transparent has-[button:focus-visible]:border-border/40">
+                            <li key={`${activeKind}-${iid}`}>
                                 <button
                                     type="button"
-                                    onClick={() => (page ? onOpen?.(iid) : toggleExpand(iid))}
-                                    aria-expanded={page ? undefined : isOpen}
-                                    className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left backdrop-blur-sm transition-colors ${
-                                        isOpen ? "bg-accent/45" : "bg-card/20 hover:bg-accent/40"
-                                    }`}
+                                    onClick={() => onOpen?.(activeKind, iid)}
+                                    className="flex w-full items-start gap-2 rounded-lg bg-card/20 px-2 py-1.5 text-left backdrop-blur-sm transition-colors hover:bg-accent/40"
                                 >
                                     <span
                                         aria-hidden="true"
@@ -515,125 +378,13 @@ export function ProjectItems({
                                         </span>
                                     </span>
                                     {pipeline ? <StatusPill tone={pipelineTone(pipeline.status)} label={t(`pipeline.status.${pipeline.status}`)} /> : null}
-                                    {!page ? (
-                                        <span aria-hidden="true" className={`mt-0.5 shrink-0 icon-[solar--alt-arrow-down-linear] size-3 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                                    ) : null}
+                                    <span aria-hidden="true" className="mt-0.5 shrink-0 icon-[solar--alt-arrow-right-linear] size-3 text-muted-foreground" />
                                 </button>
-
-                                {/* 就地展开：正文 + 最新讨论 + 变更文件 + 动作。不弹模态、不跳走。 */}
-                                {!page && isOpen ? (
-                                    <div className="mb-1 ml-6 flex flex-col gap-1.5 rounded-lg border border-border/40 bg-muted/25 px-2 py-1.5 text-[11px]">
-                                        {"source_branch" in item ? (
-                                            <p className="m-0 flex flex-wrap items-center gap-1 text-muted-foreground">
-                                                <span className="font-mono text-foreground">{item.source_branch}</span>
-                                                <span aria-hidden="true">→</span>
-                                                <span className="font-mono">{item.target_branch}</span>
-                                                {expandedInfo?.detail ? (
-                                                    <span className="ml-auto shrink-0">
-                                                        {t("mr.approvalsCountShort", {
-                                                            approved: expandedInfo.detail.approvals?.approved_by?.length ?? 0,
-                                                            required: expandedInfo.detail.approvals?.approvals_required ?? 0,
-                                                        })}
-                                                    </span>
-                                                ) : null}
-                                            </p>
-                                        ) : null}
-
-                                        {!expandedInfo ? (
-                                            <p className="m-0 text-muted-foreground">{t("mr.loading")}</p>
-                                        ) : (
-                                            <>
-                                                {expandedInfo.description ? (
-                                                    <p className="m-0 line-clamp-3 leading-relaxed text-foreground/85">{expandedInfo.description}</p>
-                                                ) : null}
-                                                {expandedInfo.failedJobs.length ? (
-                                                    <p className="m-0 truncate text-destructive" title={expandedInfo.failedJobs.join(", ")}>
-                                                        {t("mr.failedJobs", { jobs: expandedInfo.failedJobs.join(", ") })}
-                                                    </p>
-                                                ) : null}
-                                                {expandedInfo.files.length ? (
-                                                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0 font-mono text-[10px] text-muted-foreground">
-                                                        {expandedInfo.files.map((file) => (
-                                                            <li key={file.path} className="flex items-center gap-1.5">
-                                                                <span className="min-w-0 flex-1 truncate" title={file.path}>
-                                                                    {file.path}
-                                                                </span>
-                                                                <span className="shrink-0 text-emerald-600 dark:text-emerald-400">+{file.additions}</span>
-                                                                <span className="shrink-0 text-red-600 dark:text-red-400">−{file.deletions}</span>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                ) : null}
-                                                {expandedInfo.notes.length ? (
-                                                    <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                                                        {expandedInfo.notes.map((note) => (
-                                                            <li key={note.id} className="rounded bg-background/60 px-1.5 py-1">
-                                                                <span className="text-[10px] text-muted-foreground">@{note.author?.username ?? "?"}</span>
-                                                                <span className="ml-1 text-[11px] text-foreground/85">{(note.body ?? "").slice(0, 160)}</span>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                ) : null}
-                                            </>
-                                        )}
-
-                                        {/* 动作：主路径都在宿主内。外跳只剩「复制链接」。 */}
-                                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                            {activeKind === "mr" ? (
-                                                <button type="button" onClick={() => handAnalyze(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
-                                                    {t("mr.action.review")}
-                                                </button>
-                                            ) : (
-                                                <button type="button" onClick={() => handAnalyze(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
-                                                    {t("items.action.analyzeIssue")}
-                                                </button>
-                                            )}
-                                            {activeKind === "mr" && (expandedInfo?.failedJobs.length || pipeline?.status === "failed") ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handFixCi(iid, expandedInfo)}
-                                                    className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
-                                                >
-                                                    {t("mr.action.fixPipeline")}
-                                                </button>
-                                            ) : null}
-                                            {expandedInfo?.notes.length ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handReply(iid, expandedInfo)}
-                                                    className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
-                                                >
-                                                    {t("items.action.draftReply")}
-                                                </button>
-                                            ) : null}
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    deps.store.openProject(`${target.host}:${target.path}`);
-                                                    deps.openWorkbench();
-                                                }}
-                                                className="rounded-md px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                                            >
-                                                {t("items.deepDive")}
-                                            </button>
-                                            {item.web_url ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyLink(item.web_url)}
-                                                    className="rounded-md px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                                                >
-                                                    {t("common.copyLink")}
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                    </div>
-                                ) : null}
                             </li>
                         );
                     })}
                 </ul>
             ) : (
-                // 侧栏里空态是一行字，不是 200px 的整块：撑满是「页面级空态」的尺寸。
                 <p className="m-0 flex items-center gap-1.5 px-1 py-1 text-[11px] text-muted-foreground">
                     <span aria-hidden="true" className="icon-[solar--check-circle-linear] size-3.5 shrink-0 text-emerald-500" />
                     {t(activeKind === "mr" ? "items.empty.mr" : "items.empty.issue")}
@@ -659,15 +410,6 @@ export function ProjectItems({
             ) : null}
         </section>
     );
-}
-
-/** 从 unified diff 里数出这一行是加还是减。 */
-function countAdded(diff: string): number {
-    return diff.split("\n").filter((line) => line.startsWith("+") && !line.startsWith("+++")).length;
-}
-
-function countRemoved(diff: string): number {
-    return diff.split("\n").filter((line) => line.startsWith("-") && !line.startsWith("---")).length;
 }
 
 function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {

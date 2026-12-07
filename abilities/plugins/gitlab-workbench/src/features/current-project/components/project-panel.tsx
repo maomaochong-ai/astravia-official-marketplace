@@ -11,6 +11,7 @@ import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { publicHost, webBase } from "../../../domain/web-links";
 import { ProjectItems } from "./project-items";
+import { ItemDialog } from "./item-dialog";
 import { ProjectStatsCard } from "./project-stats-card";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { relativeTime } from "../../../shared/formatters/relative-time";
@@ -61,6 +62,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     const [overview, setOverview] = useState<Overview | null>(null);
     /** 统计卡点数字后交给事项区的筛选（`at` 让同一动作可以重复触发）。 */
     const [itemRequest, setItemRequest] = useState<{ kind: "mr" | "issue"; mine: boolean; at: number } | null>(null);
+    /** 点开的条目：用弹窗读，比 GitLab 网页多出「讨论 / 变更 / 流水线 / AI 动作」。 */
+    const [openItem, setOpenItem] = useState<{ kind: "mr" | "issue"; iid: number } | null>(null);
     const linkInstances = deps.store.getSettings().instances;
     const [error, setError] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
@@ -332,8 +335,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 ) : null}
 
                 {/* 没有打开的合并请求时整块不渲染：一句「没有」占掉半屏没有信息量。 */}
-                <ProjectItems deps={deps} target={target} active={active} limit={3} filterRequest={itemRequest} />
+                <ProjectItems deps={deps} target={target} active={active} limit={3} filterRequest={itemRequest} onOpen={(kind, iid) => setOpenItem({ kind, iid })} />
             </div>
+
+            {openItem ? <ItemDialog deps={deps} target={target} kind={openItem.kind} iid={openItem.iid} onClose={() => setOpenItem(null)} /> : null}
         </div>
     );
 }
