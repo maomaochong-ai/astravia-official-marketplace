@@ -1,6 +1,7 @@
 import type { Disposable, PluginContext } from "@astravia-org/plugin-sdk";
 import { collectContext } from "../domain/memory-context";
 import { MEMORY_BLOCK_PRIORITY } from "../domain/memory-prompt";
+import { isMemoryScenario } from "../domain/memory-scenarios";
 import type { MemoryServices } from "../domain/memory-services";
 
 /**
@@ -14,6 +15,8 @@ export function registerPromptProvider(ctx: PluginContext, services: MemoryServi
         timeoutMs: 3000,
         context: { conversation: "messages" },
         async handler({ plugin, session, conversation, trigger }) {
+            // Provider 没有 scope_use：工具没注册的场景也不该注入「你有记忆工具」的说明。
+            if (!isMemoryScenario(session.scenario)) return [];
             await services.loadAll();
             const settings = services.memories.getSettings();
             if (!settings.enabled) return [];
