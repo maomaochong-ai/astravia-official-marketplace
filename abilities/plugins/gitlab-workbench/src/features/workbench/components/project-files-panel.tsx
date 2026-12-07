@@ -141,7 +141,12 @@ export function ProjectFilesPanel({ deps, host, project, refName }: { deps: Work
                         </button>
                         <button
                             type="button"
-                            onClick={() => deps.openExternal(`${webBase(publicHost(host, deps.store.getSettings().instances))}/${project}/-/blob/${ref || "HEAD"}/${file.path}`)}
+                            onClick={() => {
+                                // 分支名里的 `/` 不编码会被当成路径分隔符 → GitLab 直接 404。
+                                const branch = (ref || "HEAD").split("/").map(encodeURIComponent).join("/");
+                                const filePath = file.path.split("/").map(encodeURIComponent).join("/");
+                                deps.openExternal(`${webBase(publicHost(host, deps.store.getSettings().instances))}/${project}/-/blob/${branch}/${filePath}`);
+                            }}
                             className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                         >
                             {t("common.openInGitlab")}

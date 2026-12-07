@@ -41,6 +41,14 @@ interface DetailState {
  * sections; the diff is rendered from GitLab's unified text rather than a file list, because the
  * line that broke is the useful part.
  */
+/**
+ * 上一次取到的详情，按 `host:project!iid` 存。
+ *
+ * 打开详情要发三次请求（详情 / diff / 讨论），每次都从骨架屏开始会让人以为点空了。先铺缓存，
+ * 后台再刷新一次。
+ */
+const DETAIL_CACHE = new Map<string, { detail: MergeRequestDetail | null; files: FileDiff[]; notes: DiscussionNote[] }>();
+
 export function MergeRequestDetailPane({
     deps,
     host,
@@ -57,18 +65,28 @@ export function MergeRequestDetailPane({
     onClose: () => void;
 }) {
     const { t, locale } = useTranslation();
-    const [state, setState] = useState<DetailState>({ detail: null, files: [], notes: [], error: null, loading: true });
+    const cacheKey = `${host}:${project}!${mr.iid}`;
+    const [state, setState] = useState<DetailState>(() => {
+        const cached = DETAIL_CACHE.get(cacheKey);
+        return cached
+            ? { detail: cached.detail, files: cached.files, notes: cached.notes, error: null, loading: false }
+            : { detail: null, files: [], notes: [], error: null, loading: true };
+    });
 
     useEffect(() => {
         let live = true;
-        setState({ detail: null, files: [], notes: [], error: null, loading: true });
+        const cached = DETAIL_CACHE.get(cacheKey);
+        // 有缓存就直接显示，后台再刷新；没有才回骨架屏。
+        setState((current) => ({ ...current, error: null, loading: !cached }));
         void Promise.all([
             fetchMergeRequestDetail(deps.client, host, project, mr.iid),
             fetchMergeRequestDiffs(deps.client, host, project, mr.iid).catch(() => []),
             fetchMergeRequestDiscussions(deps.client, host, project, mr.iid).catch(() => []),
         ])
             .then(([detail, files, notes]) => {
-                if (live) setState({ detail, files, notes, error: null, loading: false });
+                if (!live) return;
+                DETAIL_CACHE.set(cacheKey, { detail, files, notes });
+                setState({ detail, files, notes, error: null, loading: false });
             })
             .catch((error: unknown) => {
                 if (live) setState({ detail: null, files: [], notes: [], error, loading: false });
@@ -76,7 +94,7 @@ export function MergeRequestDetailPane({
         return () => {
             live = false;
         };
-    }, [deps.client, host, project, mr.iid]);
+    }, [deps.client, host, project, mr.iid, cacheKey]);
 
     const detail = state.detail;
     const pipelineStatus = mr.head_pipeline?.status ?? null;

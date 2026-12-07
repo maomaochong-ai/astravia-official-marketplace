@@ -53,10 +53,11 @@ describe("project stats card", () => {
         expect(onOpen).toHaveBeenCalledWith("https://gitlab.com/group/proj/-/forks");
     });
 
-    it("keeps a placeholder instead of a fake zero while a number is unknown", () => {
+    it("shows zero rather than a dash when a number is unknown", () => {
         render(<ProjectStatsCard project={null} baseUrl="" openMergeRequests={null} assignedToMe={null} openIssues={null} onOpen={vi.fn()} locale="en" />);
-        // 未知的数字显示「—」，而不是伪装成 0。
-        expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
+        // 用户要的是「没有就是 0」：横杠读起来像「坏了」，0 读起来像「确实没有」。
+        expect(screen.queryByText("—")).toBeNull();
+        expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(3);
     });
 });
 

@@ -47,7 +47,7 @@ describe("hand-off prompts", () => {
         expect(prompt).toContain("group/sub/proj!128");
         expect(prompt).toContain("feature/offline → main");
         expect(prompt).toContain("Pipeline #9042: failed");
-        expect(prompt).toContain("do not commit, push, merge");
+        expect(prompt).toContain("提交、推送、合并");
     });
 
     it("tells the AI which jobs failed, and says so when none is named", () => {
@@ -59,7 +59,7 @@ describe("hand-off prompts", () => {
         });
         expect(withJob).toContain("e2e");
         const without = fixPipelinePrompt({ target, pipeline: { id: 2, status: "failed" }, failedJobs: [] });
-        expect(without).toContain("No failed job is reported");
+        expect(without).toContain("没有报告具体失败的 job");
     });
 
     it("reports conflicts when triaging", () => {

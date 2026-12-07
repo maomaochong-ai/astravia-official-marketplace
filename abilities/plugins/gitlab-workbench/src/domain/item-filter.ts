@@ -13,6 +13,8 @@ export interface ItemFilter {
     labels: string;
     /** 负责人用户名；空表示不限。 */
     assignee: string;
+    /** 作者用户名；空表示不限。 */
+    author: string;
     mine: boolean;
     orderBy: "updated_at" | "created_at";
     sort: "desc" | "asc";
@@ -24,6 +26,7 @@ export const DEFAULT_ITEM_FILTER: ItemFilter = {
     search: "",
     labels: "",
     assignee: "",
+    author: "",
     mine: false,
     orderBy: "updated_at",
     sort: "desc",
@@ -31,7 +34,13 @@ export const DEFAULT_ITEM_FILTER: ItemFilter = {
 
 /** 除类型与状态之外还额外生效的筛选数量——用于在按钮上显示「已筛」。 */
 export function extraFilterCount(filter: ItemFilter): number {
-    return Number(Boolean(filter.labels)) + Number(Boolean(filter.assignee)) + Number(filter.mine) + Number(filter.orderBy !== "updated_at" || filter.sort !== "desc");
+    return (
+        Number(Boolean(filter.labels)) +
+        Number(Boolean(filter.assignee)) +
+        Number(Boolean(filter.author)) +
+        Number(filter.mine) +
+        Number(filter.orderBy !== "updated_at" || filter.sort !== "desc")
+    );
 }
 
 /**
@@ -92,6 +101,7 @@ export async function fetchStateCounts(client: GlabClient, host: string, path: s
                     search: filter.search.trim() || undefined,
                     labels: filter.labels || undefined,
                     assignee_username: filter.assignee || undefined,
+                    author_username: filter.mine ? undefined : filter.author || undefined,
                     per_page: 1,
                 },
             });

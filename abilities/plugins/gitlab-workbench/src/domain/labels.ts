@@ -10,14 +10,16 @@ export async function listLabels(client: GlabClient, host: string, path: string)
     try {
         const body = await client.api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/labels`, {
             host,
-            fields: { per_page: 100, order_by: "name" },
+            // 不传 `order_by`：排序在前端做，少一个参数就少一处版本差异。
+            fields: { per_page: 100 },
         });
         return (Array.isArray(body) ? body : [])
             .map((entry) => ({
                 name: typeof entry.name === "string" ? entry.name : "",
                 color: typeof entry.color === "string" ? entry.color : undefined,
             }))
-            .filter((label) => label.name !== "");
+            .filter((label) => label.name !== "")
+            .sort((a, b) => a.name.localeCompare(b.name));
     } catch {
         return [];
     }

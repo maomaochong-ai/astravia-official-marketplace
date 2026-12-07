@@ -83,7 +83,7 @@ export function ProjectStatsCard({
                     <button
                         key={metric.key}
                         type="button"
-                        title={metric.value === null ? metric.label : `${metric.label}: ${metric.value.toLocaleString(locale)}`}
+                        title={`${metric.label}: ${(metric.value ?? 0).toLocaleString(locale)}`}
                         onClick={() => (metric.href ? onOpen(metric.href) : undefined)}
                         className="flex flex-col items-start gap-0.5 rounded-xl bg-background/70 px-2.5 py-2 text-left transition-colors hover:bg-background"
                     >
@@ -91,7 +91,7 @@ export function ProjectStatsCard({
                             <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />
                             <span className="truncate">{metric.label}</span>
                         </span>
-                        <span className="text-[15px] leading-tight font-semibold tabular-nums">{metric.value === null ? "—" : compactNumber(metric.value, locale)}</span>
+                        <span className="text-[15px] leading-tight font-semibold tabular-nums">{compactNumber(metric.value ?? 0, locale)}</span>
                     </button>
                 ))}
             </div>

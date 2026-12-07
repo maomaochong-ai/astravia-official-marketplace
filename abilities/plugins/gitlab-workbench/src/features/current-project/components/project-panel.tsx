@@ -240,7 +240,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     }
 
     return (
-        <div className="relative flex h-full min-h-0 flex-col">
+        <div className="relative flex h-full min-h-0 flex-col bg-background/65 backdrop-blur-xl supports-[backdrop-filter]:bg-background/55">
             <header className="flex items-center gap-1 px-3 pt-3 pb-2">
                 <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
                 {/* 这里只报告「当前这个克隆属于哪个项目」。换项目是工作台里的事，不在活动面板做下拉。 */}
@@ -398,7 +398,6 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </>
                 ) : null}
 
-                <SectionHeading title={t("items.title")} count={undefined} />
                 <ProjectItems deps={deps} target={target} active={active} />
 
 

@@ -7,8 +7,11 @@ import type { RemoteTarget } from "./instance";
  * branch, what the pipeline said. They all end with the same boundary — draft, do not publish — so
  * an accidental push never comes from a template.
  */
-const RULES = `Work inside this repository only. Read the existing code and conventions before changing anything.
-Produce a draft and explain it; do not commit, push, merge, approve, comment or edit the remote until I confirm.`;
+/**
+ * 交给 AI 时的边界。中文为主——这些提示词是给用户自己看的，母语更省心。
+ */
+const RULES = `只在这个仓库里动手。改任何东西之前，先读相关代码和仓库已有的写法。
+先给草稿并说明理由；提交、推送、合并、批准、评论、改远端都要等我确认。`;
 
 export interface PipelineLine {
     id: number;
@@ -17,13 +20,18 @@ export interface PipelineLine {
     web_url?: string;
 }
 
+/** 评审：要能直接贴到 MR 里的意见。 */
 export function reviewPrompt(input: { target: RemoteTarget; mr: { iid: number; title: string; source_branch: string; target_branch: string }; pipeline?: PipelineLine }): string {
     return [
-        `Review merge request ${label(input.target, input.mr)} — "${input.mr.title}".`,
+        `审查 ${label(input.target, input.mr)}「${input.mr.title}」，我要的是一份能直接贴进评论区的评审意见。`,
         branchLine(input.mr),
         input.pipeline ? pipelineLine(input.pipeline) : null,
         "",
-        "Read the diff, judge it against the surrounding code and the stated intent, and list concrete findings: what is wrong, where, and the smallest fix. Say when it looks good instead of inventing nits.",
+        "1. 先看这次改动要解决的问题，再看实现是否真的解决了它；偏题或没解决的问题直接说出来。",
+        "2. 按顺序检查：边界与空值 → 并发与失败重试 → 权限与注入面 → 是否补了对应测试 → 是否符合相邻文件的写法。",
+        "3. 每条意见给三样东西：文件:行号、为什么是问题（一句话说清后果）、具体怎么改。",
+        "4. 按「必须改 / 建议改 / 可以忽略」分三组，必须改的排前面。",
+        "5. 没问题的部分用一句话说明你看过了，不要为了凑条数编问题。",
         "",
         RULES,
     ]
@@ -31,6 +39,7 @@ export function reviewPrompt(input: { target: RemoteTarget; mr: { iid: number; t
         .join("\n");
 }
 
+/** 修流水线：先定位第一条真实报错，再改。 */
 export function fixPipelinePrompt(input: {
     target: RemoteTarget;
     mr?: { iid: number; title: string; source_branch: string; target_branch: string };
@@ -39,24 +48,29 @@ export function fixPipelinePrompt(input: {
 }): string {
     const jobs = input.failedJobs.filter((job) => job.status === "failed");
     return [
-        input.mr ? `Pipeline ${input.pipeline.id} failed on ${label(input.target, input.mr)} — "${input.mr.title}".` : `Pipeline ${input.pipeline.id} failed on ${input.target.path}.`,
-        input.mr ? branchLine(input.mr) : `Branch: ${input.pipeline.ref ?? "unknown"}`,
+        input.mr ? `流水线 #${input.pipeline.id} 在 ${label(input.target, input.mr)}「${input.mr.title}」上失败了，先定位再修。` : `流水线 #${input.pipeline.id} 在 ${input.target.path} 上失败了，先定位再修。`,
+        input.mr ? branchLine(input.mr) : `分支：${input.pipeline.ref ?? "未知"}`,
         pipelineLine(input.pipeline),
-        jobs.length ? `Failed jobs:\n${jobs.map((job) => `- ${job.name}${job.failure_reason ? ` (${job.failure_reason})` : ""}: ${job.web_url ?? ""}`).join("\n")}` : "No failed job is reported; the pipeline failed without a job that names itself.",
+        jobs.length ? `失败的 job：\n${jobs.map((job) => `- ${job.name}${job.failure_reason ? `（${job.failure_reason}）` : ""}: ${job.web_url ?? ""}`).join("\n")}` : "没有报告具体失败的 job，需要从流水线日志里找。",
         "",
-        "Reproduce the failure locally, find the root cause rather than the symptom, and fix it. Then run the same command CI ran so we know it passes.",
+        "1. 先看失败 job 的日志尾部，指出第一条真正的报错（忽略紧跟其后的连锁噪音）。",
+        "2. 判断是这次改动引入的，还是本来就有问题：前者直接修，后者先告诉我，不要顺手改无关代码。",
+        "3. 修完在本地跑 CI 跑过的同一条命令，把通过的结果贴出来。",
         "",
         RULES,
     ].join("\n");
 }
 
+/** 判断阻塞点：给结论，不罗列可能性。 */
 export function triagePrompt(input: { target: RemoteTarget; mr: { iid: number; title: string; source_branch: string; target_branch: string; head_pipeline?: { id: number; status: string } | null } }): string {
     return [
-        `Triage ${label(input.target, input.mr)} — "${input.mr.title}".`,
+        `判断 ${label(input.target, input.mr)}「${input.mr.title}」现在卡在哪，我要一个明确结论。`,
         branchLine(input.mr),
         input.mr.head_pipeline ? pipelineLine({ id: input.mr.head_pipeline.id, status: input.mr.head_pipeline.status, ref: input.mr.source_branch }) : null,
         "",
-        "Say what blocks this merge request, in the order a reviewer would care about, and what you would do first. Keep it short.",
+        "1. 列出当前的阻塞项，按「合并前必须解决 / 可以后补」分组；没有阻塞就直说可以合。",
+        "2. 每项写清是谁在等谁：等审批、等 CI、等回复，还是等改动。",
+        "3. 给出你现在会做的第一件事，以及预计需要谁配合。",
         "",
         RULES,
     ]
@@ -78,13 +92,13 @@ export function branchStepPrompt(input: {
     const head = (() => {
         switch (step) {
             case "commit-and-mr":
-                return `这个分支（${branch}）有 ${changed} 个文件没提交，帮我整理成一个提交并开合并请求。`;
+                return `这个分支（${branch}）有 ${changed} 个文件没提交，帮我整理成一个提交并发起 MR。`;
             case "pull":
                 return `这个分支（${branch}）比远端落后 ${behind} 个提交，帮我把更新拉下来并处理冲突。`;
             case "push-and-mr":
-                return `这个分支（${branch}）还没推送到远端，${ahead > 0 ? `本地领先 ${ahead} 个提交，` : ""}帮我推送并开合并请求。`;
+                return `这个分支（${branch}）还没推送到远端，${ahead > 0 ? `本地领先 ${ahead} 个提交，` : ""}帮我推送并发起 MR。`;
             case "create-mr":
-                return `这个分支（${branch}）已经有上游了，帮我把它开成到 ${defaultBranch ?? "默认分支"} 的合并请求。`;
+                return `这个分支（${branch}）已经有上游了，帮我把它开成到 ${defaultBranch ?? "默认分支"} 的 MR。`;
         }
     })();
     return [
@@ -92,8 +106,8 @@ export function branchStepPrompt(input: {
         `项目：${target.path}。`,
         "",
         "先看 git status 与最近的提交，把要提交的内容按逻辑分组；提交信息说清「改了什么、为什么」，不要罗列文件名。",
-        "合并请求的描述包含：动机、做法、验证方式（跑了什么命令）、风险点。",
-        "推送、创建合并请求之前先给我看一遍要执行的动作。",
+        "MR 描述包含：动机、做法、验证方式（跑了什么命令）、风险点。",
+        "推送、创建 MR 之前先给我看一遍要执行的动作。",
         "",
         RULES,
     ].join("\n");

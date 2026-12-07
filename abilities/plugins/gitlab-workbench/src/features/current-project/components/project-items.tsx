@@ -14,6 +14,8 @@ import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 const PER_PAGE = 20;
+/** 面板里所有下拉共用一个类名，避免看起来像两套控件。 */
+const SELECT_CLASS = "h-6 w-full rounded-md border border-border/50 bg-muted/50 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const SEARCH_DEBOUNCE_MS = 250;
 
 type Row = MergeRequestRow | IssueRow;
@@ -52,7 +54,8 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                 search: parsed.text.trim() || undefined,
                 labels: effectiveLabels || undefined,
                 assigneeUsername: effectiveAssignee || undefined,
-                authorUsername: effectiveAuthor || undefined,
+                // 作者：搜索里的 `author:` 词法优先，其次是下拉里选的。
+                authorUsername: effectiveAuthor || filter.author || undefined,
                 orderBy: filter.orderBy,
                 sort: filter.sort,
                 perPage: PER_PAGE,
@@ -81,6 +84,7 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
         filter.kind,
         filter.state,
         filter.mine,
+        filter.author,
         filter.orderBy,
         filter.sort,
         parsed.text,
@@ -154,6 +158,15 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
         label: t(`mr.state.${value}`),
         count: value === "opened" ? (counts?.opened ?? null) : value === "merged" ? (counts?.merged ?? null) : value === "closed" ? (counts?.closed ?? null) : (counts?.all ?? null),
     }));
+    // 标签下拉 = 项目标签接口 + 已加载条目上出现的标签：老实例的 /labels 可能返回不全。
+    const labelOptions = useMemo(() => {
+        const seen = new Set(labels.map((label) => label.name));
+        for (const item of items) {
+            for (const name of item.labels ?? []) seen.add(typeof name === "string" ? name : (name as { name?: string }).name ?? "");
+        }
+        return [...seen].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    }, [labels, items]);
+
     const extra = extraFilterCount(filter);
 
     return (
@@ -200,7 +213,7 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                                         }));
                                     }}
                                     aria-label={t("items.filter.kind")}
-                                    className="h-6 w-full rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
+                                    className={SELECT_CLASS}
                                 >
                                     <option value="mr">{t("items.kind.mr")}</option>
                                     <option value="issue">{t("items.kind.issue")}</option>
@@ -211,12 +224,12 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                                     value={filter.labels}
                                     onChange={(event) => setFilter((current) => ({ ...current, labels: event.target.value }))}
                                     aria-label={t("items.filter.label")}
-                                    className="h-6 w-full rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
+                                    className={SELECT_CLASS}
                                 >
                                     <option value="">{t("items.filter.anyLabel")}</option>
-                                    {labels.map((label) => (
-                                        <option key={label.name} value={label.name}>
-                                            {label.name}
+                                    {labelOptions.map((name) => (
+                                        <option key={name} value={name}>
+                                            {name}
                                         </option>
                                     ))}
                                 </select>
@@ -226,7 +239,22 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                                     value={filter.assignee}
                                     onChange={(event) => setFilter((current) => ({ ...current, assignee: event.target.value }))}
                                     aria-label={t("items.filter.assignee")}
-                                    className="h-6 w-full rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
+                                    className={SELECT_CLASS}
+                                >
+                                    <option value="">{t("items.filter.anyone")}</option>
+                                    {members.map((member) => (
+                                        <option key={member.username} value={member.username}>
+                                            @{member.username}
+                                        </option>
+                                    ))}
+                                </select>
+                            </FilterRow>
+                            <FilterRow label={t("items.filter.author")}>
+                                <select
+                                    value={filter.author}
+                                    onChange={(event) => setFilter((current) => ({ ...current, author: event.target.value }))}
+                                    aria-label={t("items.filter.author")}
+                                    className={SELECT_CLASS}
                                 >
                                     <option value="">{t("items.filter.anyone")}</option>
                                     {members.map((member) => (
@@ -248,7 +276,7 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                                         }));
                                     }}
                                     aria-label={t("items.filter.sort")}
-                                    className="h-6 w-full rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
+                                    className={SELECT_CLASS}
                                 >
                                     <option value="updated_at:desc">{t("items.sort.updatedDesc")}</option>
                                     <option value="updated_at:asc">{t("items.sort.updatedAsc")}</option>
@@ -279,6 +307,7 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                     {parsed.assignee ? <Chip label={`assignee:${parsed.assignee}`} /> : null}
                     {filter.labels ? <Chip label={filter.labels} /> : null}
                     {filter.assignee ? <Chip label={`@${filter.assignee}`} /> : null}
+                    {filter.author ? <Chip label={`author:${filter.author}`} /> : null}
                     {filter.mine ? <Chip label={t("items.mine")} /> : null}
                     <button type="button" onClick={() => setFilter({ ...DEFAULT_ITEM_FILTER, kind: filter.kind, state: filter.state })} className="ml-auto hover:text-foreground">
                         {t("items.clear")}
