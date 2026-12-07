@@ -324,7 +324,24 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                     })}
                 </ul>
             ) : (
-                <EmptyState title={t(filter.kind === "mr" ? "items.empty.mr" : "items.empty.issue")}>{t("items.empty.body")}</EmptyState>
+                // 与 GitHub 插件一致：没有事项也把这一块留在原地，并给出下一步动作，
+                // 而不是缩成一句「没有」或者整块消失。
+                <EmptyState
+                    title={t(filter.state === "opened" ? "items.empty.opened" : filter.kind === "mr" ? "items.empty.mr" : "items.empty.issue")}
+                    actions={
+                        filter.state === "opened" ? (
+                            <button
+                                type="button"
+                                onClick={() => setFilter((current) => ({ ...current, state: "closed" }))}
+                                className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                            >
+                                {t("items.empty.viewClosed")}
+                            </button>
+                        ) : undefined
+                    }
+                >
+                    {t("items.empty.body")}
+                </EmptyState>
             )}
         </section>
     );

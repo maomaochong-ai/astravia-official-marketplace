@@ -1,10 +1,12 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ProjectRow, listProjects } from "../../../domain/projects";
-import { type RemoteTarget, projectKey } from "../../../domain/instance";
+import { type RemoteTarget, isHostLike, normalizeHost, parseProjectKey } from "../../../domain/instance";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 const SEARCH_DEBOUNCE_MS = 250;
+/** 打开下拉时先用上一次的结果铺出来，再在后台刷新——空白等两秒比旧数据更难用。 */
+const PROJECT_CACHE = new Map<string, ProjectRow[]>();
 
 /**
  * Pick the project every tab talks to.
@@ -43,8 +45,9 @@ export function ProjectPicker({
         const seen = new Set<string>();
         const list: string[] = [];
         for (const entry of [project?.host ?? "", ...hosts, host]) {
-            const value = entry.trim().toLowerCase();
-            if (value && !seen.has(value)) {
+            // `normalizeHost` 顺手挡掉旧数据：`https`、`//host`、带协议的整条地址都不会进请求。
+            const value = normalizeHost(entry);
+            if (value && isHostLike(value) && !seen.has(value)) {
                 seen.add(value);
                 list.push(value);
             }
@@ -65,25 +68,49 @@ export function ProjectPicker({
         async (needle: string) => {
             const order = candidateKey ? candidateKey.split("|") : [];
             if (!order.length) return;
+            const cacheKey = `${order[0] ?? ""}|${needle}`;
+            const cached = PROJECT_CACHE.get(cacheKey);
+            if (cached) {
+                setItems(cached);
+                setHost(order[0]!);
+                setErrors({});
+                return;
+            }
             setLoading(true);
             const failures: Record<string, string> = {};
             try {
-                for (const entry of order) {
+                // 只查当前这一台：多实例是下拉里切换的事，不该用一次点击把每台都打一遍。
+                const primary = order[0]!;
+                try {
+                    const page = await listProjects(deps.client, primary, { search: needle });
+                    if (page.items.length || order.length === 1) {
+                        setItems(page.items);
+                        setErrors({});
+                        setHost(primary);
+                        PROJECT_CACHE.set(cacheKey, page.items);
+                        return;
+                    }
+                    // 主实例能连但一条都没有（常见于没登录、或账号在该实例没项目）：
+                    // 不要把其余实例的仓库一起藏起来，继续试。
+                    failures[primary] = "";
+                } catch (reason) {
+                    failures[primary] = reason instanceof Error ? reason.message : String(reason);
+                }
+                // 当前这台不可用（没登录 / 域名打不开）时才退到其余实例。
+                for (const entry of order.slice(1)) {
                     try {
                         const page = await listProjects(deps.client, entry, { search: needle });
-                        if (page.items.length || entry === order[0]) {
-                            setItems(page.items);
-                            setErrors(failures);
-                            setHost(entry);
-                            if (page.items.length) return;
-                        }
+                        setItems(page.items);
+                        setErrors(failures);
+                        setHost(entry);
+                        PROJECT_CACHE.set(`${entry}|${needle}`, page.items);
+                        return;
                     } catch (reason) {
                         failures[entry] = reason instanceof Error ? reason.message : String(reason);
                     }
                 }
-                // 没有任何一台给出项目：保留最后一台的可读状态。
                 setItems([]);
-                setErrors(Object.keys(failures).length ? failures : {});
+                setErrors(failures);
             } finally {
                 setLoading(false);
             }
@@ -119,11 +146,9 @@ export function ProjectPicker({
         () =>
             deps.store
                 .getSettings()
-                .recentProjects.map((key) => {
-                    const [keyHost, ...rest] = key.split(":");
-                    return { host: keyHost, path: rest.join(":") };
-                })
-                .filter((entry) => entry.path !== "" && (host === "" || entry.host === host)),
+                .recentProjects.map((key) => parseProjectKey(key))
+                .filter((entry): entry is RemoteTarget => entry !== null)
+                .filter((entry) => host === "" || entry.host === host),
         [deps.store, host, open],
     );
 
@@ -157,6 +182,7 @@ export function ProjectPicker({
                             onChange={(event) => {
                                 setHost(event.target.value);
                                 setQuery("");
+                                setItems([]);
                             }}
                             aria-label={t("picker.project.instance")}
                             className="h-7 rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none"
@@ -260,7 +286,7 @@ export function ProjectPicker({
                                                 setOpen(false);
                                             }}
                                             className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left hover:bg-accent/60"
-                                            title={projectKey(entry.host, entry.path)}
+                                            title={`${entry.host}:${entry.path}`}
                                         >
                                             <span aria-hidden="true" className="icon-[solar--history-linear] size-3 shrink-0 text-muted-foreground" />
                                             <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{entry.path}</span>

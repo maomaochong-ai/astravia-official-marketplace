@@ -38,6 +38,7 @@ const OPTIONAL = [
     "ui.slot.tool-call",
     "ui.slot.turn-card",
     "agent.session.write",
+    "agent.session.read",
     "agent.tools.register",
     "agent.toolHandler.execute",
     "fs.read",
@@ -104,10 +105,15 @@ export default definePlugin({
         );
 
         // 宿主没有「发给指定会话」的接口，只能记住普通对话在哪、需要时先切回去。
+        // `conversation.on` 要 agent.session.read：没有这个权限时它抛错，而抛在 activate 里会让
+        // 整个插件加载失败（界面上就是「装好了但什么都不显示」），所以这里必须降级而不是冒泡。
         let activeCwd: string | null = null;
-        const conversationSub = ctx.conversation.on((event) => {
-            if (event.type === "conversation-changed") activeCwd = event.conversation.cwd;
-        });
+        const conversationSub =
+            ctx.permissions.has("agent.session.read")
+                ? ctx.conversation.on((event) => {
+                      if (event.type === "conversation-changed") activeCwd = event.conversation.cwd;
+                  })
+                : { dispose: () => undefined };
 
         const deps: WorkbenchDeps = {
             store,

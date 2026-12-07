@@ -1,7 +1,7 @@
 {
   "id": "gitlab-workbench",
   "name": "%name%",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -19,6 +19,7 @@
     "ui.slot.turn-card",
     "agent.command.run",
     "agent.session.write",
+        "agent.session.read",
     "agent.tools.register",
     "agent.toolHandler.execute",
     "storage.read",

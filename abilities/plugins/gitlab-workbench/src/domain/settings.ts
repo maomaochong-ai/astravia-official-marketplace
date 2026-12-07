@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_HOST, normalizeHost } from "./instance";
+import { DEFAULT_HOST, canonicalProjectKey, isHostLike, normalizeHost } from "./instance";
 
 export const RECENT_PROJECT_LIMIT = 8;
 
@@ -58,7 +58,47 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
 
 export function parseSettings(raw: unknown): WorkbenchSettings {
     const parsed = SettingsSchema.safeParse({ ...DEFAULT_SETTINGS, ...(typeof raw === "object" && raw !== null ? raw : {}) });
-    return parsed.success ? parsed.data : DEFAULT_SETTINGS;
+    return parsed.success ? healSettings(parsed.data) : DEFAULT_SETTINGS;
+}
+
+/**
+ * 把历史写坏的设置修正回可用形态。
+ *
+ * 用户磁盘上的配置是一次性写入、长期读出的，所以修在这里：实例名去掉协议与路径、丢弃空值；
+ * 最近项目与项目目录的键统一成 `host:path`（旧版本写进过整条 URL，会让界面上出现名为
+ * 「https」的实例、路径以 `//` 开头）。
+ */
+export function healSettings(settings: WorkbenchSettings): WorkbenchSettings {
+    const seen = new Set<string>();
+    const instances: string[] = [];
+    for (const entry of settings.instances) {
+        const host = normalizeHost(entry);
+        if (host && isHostLike(host) && !seen.has(host)) {
+            seen.add(host);
+            instances.push(host);
+        }
+    }
+
+    const recents: string[] = [];
+    for (const key of settings.recentProjects) {
+        const canonical = canonicalProjectKey(key);
+        if (canonical && !recents.includes(canonical)) recents.push(canonical);
+    }
+
+    const paths: Record<string, string> = {};
+    for (const [key, folder] of Object.entries(settings.projectPaths)) {
+        const canonical = canonicalProjectKey(key);
+        if (canonical && folder) paths[canonical] = folder;
+    }
+
+    const chatCwd = settings.chatCwd.trim();
+    return {
+        ...settings,
+        instances,
+        recentProjects: recents.slice(0, RECENT_PROJECT_LIMIT),
+        projectPaths: paths,
+        chatCwd,
+    };
 }
 
 /** Hosts to talk to: the configured ones, or the default instance when nothing is configured. */

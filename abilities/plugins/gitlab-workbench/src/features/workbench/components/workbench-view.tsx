@@ -2,7 +2,7 @@ import { Button } from "@astravia-org/ui";
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { InboxItem } from "../../../domain/inbox";
-import { type RemoteTarget, projectKey } from "../../../domain/instance";
+import { type RemoteTarget, isHostLike, parseProjectKey, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, fetchMergeRequest, fetchMergeRequestDiffs, listMergeRequests } from "../../../domain/merge-requests";
 import { listProjects } from "../../../domain/projects";
 import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones } from "../../../domain/project-extras";
@@ -247,7 +247,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             state.connection.kind === "ready" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid"
                 ? state.connection.hosts
                 : [];
-        return [...new Set([...(project ? [project.host] : []), ...connected, ...state.settings.instances].filter(Boolean))];
+        return [...new Set([...(project ? [project.host] : []), ...connected, ...state.settings.instances].filter((entry) => Boolean(entry) && isHostLike(entry)))];
     }, [project?.host, state.connection, state.settings.instances]);
 
     const listColumn = useMemo(() => {
@@ -371,10 +371,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
      */
     useEffect(() => {
         if (project || state.connection.kind !== "ready") return;
-        const [recentKey] = state.settings.recentProjects;
-        if (recentKey) {
-            const [host, ...rest] = recentKey.split(":");
-            if (rest.length) setProject({ host, path: rest.join(":") });
+        // 最近项目可能是旧版本写坏的键：解析不出来就跳过，别把它当成一个叫「https」的实例。
+        const recent = state.settings.recentProjects.map((key) => parseProjectKey(key)).find((entry): entry is RemoteTarget => entry !== null);
+        if (recent) {
+            setProject(recent);
             return;
         }
         const host = state.connection.hosts[0];

@@ -40,6 +40,23 @@ export function normalizeHost(raw: string, keepPort = true): string | null {
     return port && /^\d+$/.test(port) && keepPort ? `${name}:${port}` : name;
 }
 
+/**
+ * 这个字符串像不像一台主机。
+ *
+ * `normalizeHost` 只做变形，不判断合法性：`"https"` 会被原样保留，于是旧数据里的协议名会被当成
+ * 一台实例，请求打到 `https://https/api/v4/…`。这里补一道形状检查：要么带点（域名/IP）、要么带
+ * 端口、要么是本机名。
+ */
+export function isHostLike(host: string): boolean {
+    const value = host.trim().toLowerCase();
+    if (!value) return false;
+    if (!/^[a-z0-9.:[\]-]+$/.test(value)) return false;
+    if (value === "localhost" || value === "::1") return true;
+    if (value.startsWith("[")) return true;
+    if (value.includes(":")) return true;
+    return value.includes(".");
+}
+
 /** `host` without its port — what a URL is built from. */
 export function hostName(host: string): string {
     return host.split(":")[0] ?? host;
@@ -113,6 +130,38 @@ export function splitProjectPath(path: string): { namespace: string | null; name
 /** GitLab 的路径比较不区分大小写；同一路径必须以同一个键进缓存。 */
 export function projectKey(host: string, path: string): string {
     return `${normalizeHost(host) ?? host}:${normalizeProjectPath(path).toLowerCase()}`;
+}
+
+/**
+ * `host:path` 键 → 项目目标，脏数据也尽量救回来。
+ *
+ * 旧版本曾把整条 URL 写进最近项目（`https://host/group/proj`），按下第一个冒号切会得到
+ * host=`https`、path=`//host/group/proj`——界面上就出现实例叫「https」、路径以 `//` 开头、
+ * 请求打到 `https://https/api/v4/…`。这里统一按「URL → URL 解析，否则首冒号切分」还原。
+ */
+export function parseProjectKey(key: string): RemoteTarget | null {
+    const trimmed = key.trim();
+    if (!trimmed) return null;
+
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
+        const url = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/]+@)?([^/]+)\/(.+)$/i.exec(trimmed);
+        if (!url) return null;
+        const host = normalizeHost(url[1]!);
+        const path = normalizeProjectPath(url[2]!);
+        return host && path ? { host, path } : null;
+    }
+
+    const at = trimmed.indexOf(":");
+    if (at <= 0) return null;
+    const host = normalizeHost(trimmed.slice(0, at));
+    const path = normalizeProjectPath(trimmed.slice(at + 1));
+    return host && path ? { host, path } : null;
+}
+
+/** 键的规范形态：`parseProjectKey` 失败时返回 null，调用方应当丢弃。 */
+export function canonicalProjectKey(key: string): string | null {
+    const target = parseProjectKey(key);
+    return target ? projectKey(target.host, target.path) : null;
 }
 
 /** 组（或用户命名空间）的键：`group` / `group/subgroup`。 */

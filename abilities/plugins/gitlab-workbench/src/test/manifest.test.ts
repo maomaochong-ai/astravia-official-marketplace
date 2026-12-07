@@ -39,6 +39,7 @@ describe("plugin identity", () => {
             "ui.slot.turn-card",
             "agent.command.run",
             "agent.session.write",
+        "agent.session.read",
             "agent.tools.register",
             "agent.toolHandler.execute",
             "storage.read",
