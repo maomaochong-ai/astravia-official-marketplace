@@ -109,7 +109,7 @@ export function MergeRequestDetailPane({
     };
 
     return (
-        <section className="flex h-full min-h-0 flex-col bg-background/80 backdrop-blur-2xl" aria-label={t("mr.detail")}>
+        <section className="flex h-full min-h-0 flex-col bg-background" aria-label={t("mr.detail")}>
             <header className="flex shrink-0 items-start gap-2 border-b border-border/50 px-4 py-3">
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

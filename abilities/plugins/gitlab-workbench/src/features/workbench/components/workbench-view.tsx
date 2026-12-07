@@ -17,32 +17,33 @@ import { useStoreState } from "../../../shared/state/use-store-state";
 import { ConnectPanel } from "./connect-panel";
 import { FileDiffView } from "./file-diff-view";
 import { InboxList } from "./inbox-list";
-import { IssuesPanel } from "./issues-panel";
 import { LoginDialog } from "./login-dialog";
 import { MergeRequestDetailPane } from "./merge-request-detail-pane";
 import {
     CommitDetailPane,
     CommitsPanel,
-    MemberDetailPane,
-    MembersPanel,
-    MergeRequestsPanel,
-    MilestoneDetailPane,
-    MilestonesPanel,
 } from "./project-tabs";
 import { PipelinePanel } from "./pipeline-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
+import { ProjectItems } from "../../current-project/components/project-items";
 import { ProjectPicker } from "./project-picker";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
 
 import { SettingsDialog } from "./settings-dialog";
 import { WriteConfirmDialog } from "./write-confirm-dialog";
 
-type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "commits" | "files" | "members" | "milestones";
+/**
+ * 五个一级入口。
+ *
+ * 「提交」与「文件」合并成「代码」：看某次提交改了哪个文件本来就要来回跳。成员与里程碑在侧栏里
+ * 没有可做的动作，删掉——用「在 GitLab 打开」覆盖。
+ */
+type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "code";
 
 const FRESH_ON_OPEN_MS = 60_000;
 
 const PER_PAGE = 25;
-const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "commits", "files", "members", "milestones"];
+const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "code"];
 
 type PendingWrite =
     | { kind: "comment"; body: string }
@@ -77,16 +78,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [pendingIid, setPendingIid] = useState<number | null>(null);
     const [openMr, setOpenMr] = useState<MergeRequestRow | null>(null);
     const [openCommit, setOpenCommit] = useState<CommitRow | null>(null);
-    const [openMember, setOpenMember] = useState<MemberRow | null>(null);
-    const [openMilestone, setOpenMilestone] = useState<{ title: string; body: string; url?: string; due?: string | null } | null>(null);
-    const [openMilestoneId, setOpenMilestoneId] = useState<number | null>(null);
+    /** 「代码」tab 内部再分文件与历史：两者看的是同一份仓库。 */
+    const [codeMode, setCodeMode] = useState<"files" | "commits">("files");
     /** 关掉抽屉：四种详情各自的清空动作统一收在一处，Esc 与点遮罩都走它。 */
     const closeDetail = useCallback(() => {
         setOpenMr(null);
         setOpenCommit(null);
-        setOpenMember(null);
-        setOpenMilestone(null);
-        setOpenMilestoneId(null);
     }, []);
 
     useEffect(() => {
@@ -280,25 +277,67 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 </div>
             );
         }
-        if (tab === "issues") return <IssuesPanel deps={deps} host={project.host} project={project.path} />;
-        if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
-        if (tab === "files") return <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />;
-        if (tab === "commits") return <CommitsPanel deps={deps} project={project} onOpen={setOpenCommit} selectedId={openCommit?.id ?? null} />;
-        if (tab === "members") return <MembersPanel deps={deps} project={project} onOpen={setOpenMember} selectedId={openMember?.id ?? null} />;
-        if (tab === "milestones")
+        if (tab === "issues") {
+            // 与活动面板同一份实现：`layout="page"` 表示「空间够、状态分段内联、点开交给抽屉」。
             return (
-                <MilestonesPanel
+                <ProjectItems
                     deps={deps}
-                    project={project}
-                    onOpen={(milestone) => {
-                        setOpenMilestoneId(milestone.id);
-                        setOpenMilestone({ title: milestone.title, body: milestone.description ?? "", url: milestone.webUrl, due: milestone.dueDate });
+                    target={{ host: project.host, path: project.path }}
+                    active
+                    layout="page"
+                    kind="issue"
+                    onOpen={(iid) => {
+                        // Issue 没有独立详情面板：点开＝让 AI 先分诊这条。
+                        deps.insertPrompt(
+                            `看一下 ${project.path}#${iid}：先读描述与讨论，说明问题出在哪、影响谁，再给一个最小修复方案；不要直接改远端。等我确认后再动手。`,
+                        );
+                        deps.notify(t("handoff.inserted"));
                     }}
-                    selectedId={openMilestoneId}
                 />
             );
-        return <MergeRequestsPanel deps={deps} project={project} onOpen={setOpenMr} />;
-    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, openCommit, openMember, openMilestoneId]);
+        }
+        if (tab === "pipelines") return <ProjectPipelinesPanel deps={deps} host={project.host} project={project.path} onWrite={(action) => setPendingWrite(action)} />;
+        if (tab === "code") {
+            return (
+                <div className="flex flex-col gap-2">
+                    <div role="tablist" aria-label={t("tab.code")} className="flex items-center gap-0.5 self-start rounded-lg bg-muted/50 p-0.5">
+                        {(["files", "commits"] as const).map((mode) => (
+                            <button
+                                key={mode}
+                                type="button"
+                                role="tab"
+                                aria-selected={codeMode === mode}
+                                onClick={() => setCodeMode(mode)}
+                                className={`h-6 rounded-md px-2 text-[11px] ${codeMode === mode ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+                            >
+                                {t(mode === "files" ? "code.files" : "code.history")}
+                            </button>
+                        ))}
+                    </div>
+                    {codeMode === "files" ? (
+                        <ProjectFilesPanel deps={deps} host={project.host} project={project.path} />
+                    ) : (
+                        <CommitsPanel deps={deps} project={project} onOpen={setOpenCommit} selectedId={openCommit?.id ?? null} />
+                    )}
+                </div>
+            );
+        }
+        return (
+            <ProjectItems
+                deps={deps}
+                target={{ host: project.host, path: project.path }}
+                active
+                layout="page"
+                kind="mr"
+                onOpen={(iid: number) => {
+                    // 抽屉要整行数据（标题/分支/作者），而列表只交回 iid：直接按 iid 取那一条。
+                    void fetchMergeRequest(deps.client, project.host, project.path, iid)
+                        .then((row) => setOpenMr(row))
+                        .catch((error: unknown) => deps.notify(t("mr.loadFailed", { message: error instanceof Error ? error.message : String(error) })));
+                }}
+            />
+        );
+    }, [needsSetup, state.connection, state.loaded, state.snapshot, tab, attention, selected, project, locale, t, deps, openCommit, codeMode]);
 
     /**
      * 选中的地址读不到就换一个已配置的实例。
@@ -358,10 +397,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     useEffect(() => {
         setOpenMr(null);
         setOpenCommit(null);
-        setOpenMember(null);
-        setOpenMilestone(null);
         setSelected(null);
-        setOpenMilestoneId(null);
     }, [tab, project?.host, project?.path]);
 
     const detail = useMemo(() => {
@@ -378,11 +414,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 />
             );
         }
-        if (tab === "commits" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
-        if (tab === "members" && openMember) return <MemberDetailPane member={openMember} locale={locale} onClose={() => setOpenMember(null)} deps={deps} project={project} />;
-        if (tab === "milestones" && openMilestone) return <MilestoneDetailPane milestone={openMilestone} deps={deps} onClose={() => setOpenMilestone(null)} />;
+        if (tab === "code" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
         return null;
-    }, [tab, openMr, openCommit, openMember, openMilestone, project, deps, locale]);
+    }, [tab, openMr, openCommit, project, deps]);
 
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
@@ -443,9 +477,23 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                         aria-modal="true"
                         aria-label={t("view.detail")}
                         onMouseDown={(event) => event.stopPropagation()}
-                        className="flex h-full w-[min(680px,94%)] min-w-0 flex-col overflow-hidden border-l border-border/60 bg-background shadow-2xl"
+                        /* 占满整块面板：deep work 要宽度，半遮的残条既不是分栏也不是全屏。 */
+                        className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background"
                     >
-                        {detail}
+                        {/* 返回列表比一条 20px 的残条更清楚自己在哪。 */}
+                        <div className="flex shrink-0 items-center gap-1 border-b border-border/40 px-2 py-1">
+                            <button
+                                type="button"
+                                onClick={closeDetail}
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                            >
+                                <span aria-hidden="true" className="icon-[solar--alt-arrow-left-linear] size-3" />
+                                {t("view.backToList")}
+                            </button>
+                            <span className="flex-1" />
+                            <span className="text-[10.5px] text-muted-foreground">{t("view.escHint")}</span>
+                        </div>
+                        <div className="min-h-0 flex-1">{detail}</div>
                     </aside>
                 </div>
             ) : null}

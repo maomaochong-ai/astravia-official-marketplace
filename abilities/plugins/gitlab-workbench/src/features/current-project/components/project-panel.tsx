@@ -1,7 +1,6 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useState } from "react";
 import { GlabError } from "../../../domain/glab-client";
-import { pipelineTone } from "../../../domain/gitlab-types";
 import { fetchIssueCounts } from "../../../domain/issues";
 import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, listMergeRequests, listPipelines } from "../../../domain/merge-requests";
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
@@ -10,15 +9,14 @@ import { type CommitRow, type ProjectTotals, fetchProjectTotals, listCommits } f
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
-import { SectionHeading } from "../../../shared/components/section-heading";
 import { publicHost, webBase } from "../../../domain/web-links";
 import { ProjectItems } from "./project-items";
 import { ProjectStatsCard } from "./project-stats-card";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
-import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { ConnectPanel } from "../../workbench/components/connect-panel";
+import { markFetched, recentlyFetched } from "../../../shared/state/project-refresh-cache";
 import { useProjectProbe } from "../hooks/use-project-probe";
 import { BranchCard } from "./branch-card";
 
@@ -82,6 +80,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
 
     const load = useCallback(async () => {
         if (!host || !path || !cwd) return;
+        // 同一项目刚被别的面板取过：跳过网络，别让多开对话打穿接口。
+        if (overview && recentlyFetched(`${host}:${path}`)) return;
         setLoading(true);
         setError(null);
         try {
@@ -116,6 +116,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 listCommits(deps.client, host, path, { page: 1, perPage: 5, ref: branch?.name }).catch(() => null),
                 listProjectPipelines(deps.client, host, path, { perPage: 4 }).catch(() => null),
             ]);
+            markFetched(`${host}:${path}`);
             setOverview({
                 project,
                 openMergeRequests: open ? (open.total ?? open.items.length) : null,
@@ -352,55 +353,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                     </div>
                 ) : null}
 
-                {overview?.commits.length ? (
-                    <>
-                        <SectionHeading title={t("project.recentCommits")} count={overview.commits.length} />
-                        <div className="flex flex-col gap-0.5">
-                            {overview.commits.map((commit) => (
-                                <button
-                                    key={commit.id}
-                                    type="button"
-                                    onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}/-/commit/${commit.id}`)}
-                                    className="flex items-start gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-accent/45"
-                                >
-                                    <span aria-hidden="true" className="mt-0.5 icon-[solar--git-commit-linear] size-3.5 shrink-0 text-muted-foreground" />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-[12px] text-foreground">{commit.title}</span>
-                                        <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                            <span className="font-mono">{commit.shortId}</span>
-                                            {commit.authorName ? <span className="truncate">· {commit.authorName}</span> : null}
-                                            {commit.authoredAt ? <span className="shrink-0">· {relativeTime(commit.authoredAt, locale)}</span> : null}
-                                        </span>
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-                    </>
-                ) : null}
-
-                {overview?.pipelines.length ? (
-                    <>
-                        <SectionHeading title={t("project.recentPipelines")} count={overview.pipelines.length} />
-                        <div className="flex flex-col gap-0.5">
-                            {overview.pipelines.map((row) => (
-                                <button
-                                    key={row.id}
-                                    type="button"
-                                    onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}/-/pipelines/${row.id}`)}
-                                    className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-left hover:bg-accent/45"
-                                >
-                                    <StatusPill tone={pipelineTone(row.status)} label={t(`pipeline.status.${row.status}`)} />
-                                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">#{row.id}</span>
-                                    {row.ref ? <span className="min-w-0 shrink-0 truncate text-[10px] text-muted-foreground">{row.ref}</span> : null}
-                                </button>
-                            ))}
-                        </div>
-                    </>
-                ) : null}
-
-                <ProjectItems deps={deps} target={target} active={active} />
-
-
+                {/* 首屏只给三条：更多的事去侧栏，别在对话里滚动。 */}
+                <ProjectItems deps={deps} target={target} active={active} limit={3} />
             </div>
         </div>
     );
