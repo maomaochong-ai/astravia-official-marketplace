@@ -15,7 +15,7 @@ import {
 import type { RemoteTarget } from "../../../domain/instance";
 import { pipelineTone } from "../../../domain/gitlab-types";
 import { type MemberRow, listMembers } from "../../../domain/project-extras";
-import { fixPipelinePrompt, replyPrompt, reviewPrompt } from "../../../domain/handoff-prompts";
+import { fixPipelinePrompt, issuePrompt, replyPrompt, reviewPrompt } from "../../../domain/handoff-prompts";
 import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { SelectMenu } from "../../../shared/components/select-menu";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
@@ -291,13 +291,19 @@ export function ProjectItems({
     const rowOf = (iid: number) => items.find((item) => item.iid === iid);
     const latestBodies = (info: ExpandInfo | null) => (info?.notes ?? []).map((note) => `${note.author?.username ?? "?"}：${(note.body ?? "").slice(0, 120)}`);
 
-    const handReview = (iid: number) => {
-        const row = rowOf(iid) as MergeRequestRow | undefined;
+    const handAnalyze = (iid: number) => {
+        const row = rowOf(iid);
+        if (activeKind === "issue") {
+            deps.insertPrompt(issuePrompt({ target, issue: { iid, title: row?.title ?? "" } }));
+            deps.notify(t("handoff.inserted"));
+            return;
+        }
+        const mr = row as MergeRequestRow | undefined;
         deps.insertPrompt(
             reviewPrompt({
                 target,
-                mr: { iid, title: row?.title ?? "", source_branch: row?.source_branch ?? "?", target_branch: row?.target_branch ?? "?" },
-                pipeline: row?.head_pipeline ? { id: row.head_pipeline.id, status: row.head_pipeline.status } : undefined,
+                mr: { iid, title: mr?.title ?? "", source_branch: mr?.source_branch ?? "?", target_branch: mr?.target_branch ?? "?" },
+                pipeline: mr?.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status } : undefined,
             }),
         );
         deps.notify(t("handoff.inserted"));
@@ -491,8 +497,8 @@ export function ProjectItems({
                                     type="button"
                                     onClick={() => (page ? onOpen?.(iid) : toggleExpand(iid))}
                                     aria-expanded={page ? undefined : isOpen}
-                                    className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
-                                        isOpen ? "bg-accent/50" : "hover:bg-accent/40"
+                                    className={`flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left backdrop-blur-sm transition-colors ${
+                                        isOpen ? "bg-accent/45" : "bg-card/20 hover:bg-accent/40"
                                     }`}
                                 >
                                     <span
@@ -574,11 +580,11 @@ export function ProjectItems({
                                         {/* 动作：主路径都在宿主内。外跳只剩「复制链接」。 */}
                                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                                             {activeKind === "mr" ? (
-                                                <button type="button" onClick={() => handReview(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
+                                                <button type="button" onClick={() => handAnalyze(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
                                                     {t("mr.action.review")}
                                                 </button>
                                             ) : (
-                                                <button type="button" onClick={() => handReview(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
+                                                <button type="button" onClick={() => handAnalyze(iid)} className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:bg-primary/90">
                                                     {t("items.action.analyzeIssue")}
                                                 </button>
                                             )}

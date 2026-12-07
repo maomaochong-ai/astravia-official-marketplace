@@ -78,6 +78,23 @@ export function triagePrompt(input: { target: RemoteTarget; mr: { iid: number; t
         .join("\n");
 }
 
+/** Issue：先读懂现象再给方案，不要直接改。 */
+export function issuePrompt(input: { target: RemoteTarget; issue: { iid: number; title: string }; description?: string | null }): string {
+    return [
+        `看 ${label(input.target, input.issue)}「${input.issue.title}」这条 Issue。`,
+        input.description ? `正文摘要：\n${input.description.slice(0, 800)}` : null,
+        "",
+        "1. 先用两句话复述问题：谁在什么场景下遇到了什么。",
+        "2. 在仓库里找到相关代码（贴出文件:行号），说明现状为什么会导致这个现象；找不到就直说找不到。",
+        "3. 给 2–3 个可能原因，每个都写上「怎么验证才能排除它」。",
+        "4. 最后给一个最小修复方案；不要直接改工作区，等我选。",
+        "",
+        RULES,
+    ]
+        .filter((line): line is string => line !== null)
+        .join("\n");
+}
+
 /** 起草回复：给一条能直接发出去的评论，不要模棱两可。 */
 export function replyPrompt(input: { target: RemoteTarget; item: { iid: number; title: string }; kind: "mr" | "issue"; latest?: string[] }): string {
     const what = input.kind === "mr" ? "合并请求" : "Issue";

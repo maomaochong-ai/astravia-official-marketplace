@@ -2,6 +2,7 @@ import { Button } from "@astravia-org/ui";
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { InboxItem } from "../../../domain/inbox";
+import { type IssueRow, listIssues } from "../../../domain/issues";
 import { type RemoteTarget, isHostLike, parseProjectKey, projectKey } from "../../../domain/instance";
 import { type MergeRequestRow, fetchMergeRequest, fetchMergeRequestDiffs, listMergeRequests } from "../../../domain/merge-requests";
 import { listProjects } from "../../../domain/projects";
@@ -26,6 +27,7 @@ import {
 import { PipelinePanel } from "./pipeline-panel";
 import { ProjectFilesPanel } from "./project-files-panel";
 import { ProjectItems } from "../../current-project/components/project-items";
+import { IssueDetailPane } from "./issue-detail-pane";
 import { ProjectPicker } from "./project-picker";
 import { ProjectPipelinesPanel } from "./project-pipelines-panel";
 
@@ -78,11 +80,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     const [pendingIid, setPendingIid] = useState<number | null>(null);
     const [openMr, setOpenMr] = useState<MergeRequestRow | null>(null);
     const [openCommit, setOpenCommit] = useState<CommitRow | null>(null);
+    const [openIssue, setOpenIssue] = useState<IssueRow | null>(null);
     /** 「代码」tab 内部再分文件与历史：两者看的是同一份仓库。 */
     const [codeMode, setCodeMode] = useState<"files" | "commits">("files");
     /** 关掉抽屉：四种详情各自的清空动作统一收在一处，Esc 与点遮罩都走它。 */
     const closeDetail = useCallback(() => {
         setOpenMr(null);
+        setOpenIssue(null);
         setOpenCommit(null);
     }, []);
 
@@ -106,7 +110,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         if (!state.focusProject) return;
         const [host, ...rest] = state.focusProject.split(":");
         setProject({ host, path: rest.join(":") });
-        setTab("mergeRequests");
+        // 用户选的第 4 条：先落收件箱（跨项目、按紧急度）；没有待办才看本项目的 MR。
+        setTab((deps.store.getState().snapshot?.items?.length ?? 0) > 0 ? "inbox" : "mergeRequests");
         deps.store.openProject(null);
     }, [state.focusProject, deps.store]);
 
@@ -210,6 +215,21 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         return [...new Set([...(project ? [project.host] : []), ...connected, ...state.settings.instances].filter((entry) => Boolean(entry) && isHostLike(entry)))];
     }, [project?.host, state.connection, state.settings.instances]);
 
+    /** 侧栏点开 Issue：列表只交回 iid，这里取回整行（标题/作者/标签）交给详情抽屉。 */
+    const openIssueByIid = useCallback(
+        async (iid: number) => {
+            if (!project) return;
+            try {
+                const page = await listIssues(deps.client, project.host, project.path, { state: "all", perPage: 100 });
+                const hit = page.items.find((row: IssueRow) => row.iid === iid);
+                if (hit) setOpenIssue(hit);
+            } catch (error) {
+                deps.notify(t("mr.loadFailed", { message: error instanceof Error ? error.message : String(error) }));
+            }
+        },
+        [deps.client, deps.notify, project, t],
+    );
+
     const listColumn = useMemo(() => {
         if (needsSetup) {
             const kind = state.connection.kind;
@@ -286,13 +306,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     active
                     layout="page"
                     kind="issue"
-                    onOpen={(iid) => {
-                        // Issue 没有独立详情面板：点开＝让 AI 先分诊这条。
-                        deps.insertPrompt(
-                            `看一下 ${project.path}#${iid}：先读描述与讨论，说明问题出在哪、影响谁，再给一个最小修复方案；不要直接改远端。等我确认后再动手。`,
-                        );
-                        deps.notify(t("handoff.inserted"));
-                    }}
+                    onOpen={(iid) => void openIssueByIid(iid)}
                 />
             );
         }
@@ -414,9 +428,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                 />
             );
         }
+        if (tab === "issues" && openIssue) {
+            return <IssueDetailPane deps={deps} target={{ host: project.host, path: project.path }} issue={openIssue} onClose={() => setOpenIssue(null)} />;
+        }
         if (tab === "code" && openCommit) return <CommitDetailPane deps={deps} project={project} commit={openCommit} onClose={() => setOpenCommit(null)} />;
         return null;
-    }, [tab, openMr, openCommit, project, deps]);
+    }, [tab, openMr, openIssue, openCommit, project, deps]);
 
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">

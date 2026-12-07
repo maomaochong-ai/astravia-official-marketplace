@@ -77,7 +77,7 @@ export function ProjectStatsCard({
     const dot = (language && LANGUAGE_COLORS[language]) || "#8b8b8b";
 
     return (
-        <section aria-label={t("stats.label")} className="flex flex-col gap-2 rounded-xl bg-muted/40 p-3">
+        <section aria-label={t("stats.label")} className="flex flex-col gap-2 rounded-xl border border-border/40 bg-card/45 p-3 backdrop-blur-md">
             {project?.description ? <p className="m-0 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{project.description}</p> : null}
             <div className="grid grid-cols-4 gap-1.5">
                 {metrics.map((metric) => (
@@ -92,7 +92,7 @@ export function ProjectStatsCard({
                             }
                             onAction(metric.key);
                         }}
-                        className="flex flex-col items-start gap-0.5 rounded-lg bg-background/70 px-2 py-1.5 text-left transition-colors hover:bg-background"
+                        className="flex flex-col items-start gap-0.5 rounded-lg border border-border/30 bg-background/55 px-2 py-1.5 text-left backdrop-blur-sm transition-colors hover:bg-background/80"
                     >
                         <span className="flex w-full items-center gap-1 text-[10px] text-muted-foreground">
                             <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />

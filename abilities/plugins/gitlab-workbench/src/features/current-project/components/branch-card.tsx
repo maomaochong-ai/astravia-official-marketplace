@@ -32,7 +32,7 @@ function branchState(status: BranchStatus): { tone: Tone; icon: string; key: str
 
 function Counter({ icon, label, value, active }: { icon: string; label: string; value: number | null; active: boolean }) {
     return (
-        <div className={`flex flex-col items-start gap-0.5 rounded-xl px-2.5 py-2 ${active ? "bg-background" : "bg-background/70"}`}>
+        <div className={`flex flex-col items-start gap-0.5 rounded-xl px-2.5 py-2 backdrop-blur-sm ${active ? "bg-background/80" : "bg-background/50"}`}>
             <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                 <span aria-hidden="true" className={`${icon} size-3`} />
                 {label}
@@ -45,7 +45,7 @@ function Counter({ icon, label, value, active }: { icon: string; label: string; 
 /** The highlighted "do this next" block. */
 function NextStep({ icon, title, body, action }: { icon: string; title: string; body: string; action?: ReactNode }) {
     return (
-        <div className="flex flex-col gap-2.5 rounded-xl bg-background p-3">
+        <div className="flex flex-col gap-2.5 rounded-xl border border-border/30 bg-background/60 p-3 backdrop-blur-sm">
             <div className="flex items-start gap-2.5">
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary">
                     <span aria-hidden="true" className={`${icon} size-3.5`} />
@@ -89,9 +89,9 @@ export function BranchCard({
     };
 
     return (
-        <section aria-label={t("branch.label")} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
+        <section aria-label={t("branch.label")} className="flex flex-col gap-2.5 rounded-xl border border-border/40 bg-card/45 p-3 backdrop-blur-md">
             <header className="flex items-start gap-2.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background text-foreground">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/60 text-foreground backdrop-blur-sm">
                     <span aria-hidden="true" className="icon-[solar--git-branch-linear] size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -205,7 +205,7 @@ function MergeRequestBlock({
     const { t } = useTranslation();
     const failed = pipeline?.status === "failed";
     return (
-        <div className="flex flex-col gap-2.5 rounded-xl bg-background p-3">
+        <div className="flex flex-col gap-2.5 rounded-xl border border-border/30 bg-background/60 p-3 backdrop-blur-sm">
             <button
                 type="button"
                 className="flex items-start gap-2 rounded-lg text-left transition-opacity hover:opacity-80"

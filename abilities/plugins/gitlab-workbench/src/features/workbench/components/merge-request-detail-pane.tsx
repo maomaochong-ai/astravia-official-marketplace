@@ -284,7 +284,7 @@ export function MergeRequestDetailPane({
 /** 抽屉里的一块：小标题 + 内容，靠底色与间距分层，不靠边框堆叠。 */
 function Card({ title, icon, hint, children }: { title: string; icon: string; hint?: string; children: React.ReactNode }) {
     return (
-        <section aria-label={title} className="rounded-xl border border-border/40 bg-muted/20 px-3 py-2.5">
+        <section aria-label={title} className="rounded-xl border border-border/40 bg-card/45 px-3 py-2.5 backdrop-blur-md">
             <h4 className="m-0 mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                 <span aria-hidden="true" className={`${icon} size-3 shrink-0`} />
                 {title}
