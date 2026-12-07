@@ -147,7 +147,6 @@
   "items.filter.sort": "排序",
   "items.filters": "筛选",
   "items.kind": "事项类型",
-  "items.kind.all": "全部",
   "items.kind.issue": "Issue",
   "items.kind.mr": "合并请求",
   "items.mine": "只看我的",
