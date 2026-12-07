@@ -37,6 +37,20 @@ describe("SpeedSparkline", () => {
 		expect(Math.round(xs.at(-1)!)).toBe(320);
 	});
 
+	it("starts at the left edge even when samples are sparse and far apart", () => {
+		// 工具执行期间没有采样点：首点距离末点 90 秒，曲线仍必须从 x=0 铺到 x=WIDTH。
+		const samples = [
+			{ at: 0, value: 30 },
+			{ at: 60_000, value: 45 },
+			{ at: 90_000, value: 12 },
+		];
+		const { container } = render(<SpeedSparkline samples={samples} label="trend" emptyText="empty" height={120} />);
+		const { polygon, polyline } = pointsOf(container);
+		expect(polyline[0].split(",")[0]).toBe("0.0");
+		expect(Math.round(Number(polyline.at(-1)!.split(",")[0]))).toBe(320);
+		expect(polygon[0]).toBe("0.0,120");
+	});
+
 	it("falls back to the placeholder when there is nothing to draw", () => {
 		const { container } = render(
 			<SpeedSparkline samples={[{ at: 1, value: 5 }]} label="trend" emptyText="Shows up while generating" height={120} />,

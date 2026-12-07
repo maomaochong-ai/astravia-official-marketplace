@@ -1,11 +1,6 @@
-import {
-	type SpeedSample,
-	SPEED_HISTORY_WINDOW_MS,
-} from "../../turn-summary/hooks/use-speed-history";
+import type { SpeedSample } from "../../turn-summary/hooks/use-speed-history";
 
 const WIDTH = 320;
-/** 横轴窗口上限：与采样侧共用同一个时长（`use-speed-history` 的真源）。 */
-const HISTORY_WINDOW_MS = SPEED_HISTORY_WINDOW_MS;
 /** 只有一个采样点时也要有一个非零跨度，否则除零。 */
 const MIN_SPAN_MS = 1_000;
 /** 少于两个点画不出线，按空态处理。 */
@@ -37,40 +32,29 @@ export function SpeedSparkline({
 		);
 	}
 
-	// 横轴跟随实际观测跨度（上限 30 秒）：采样是零星到达的，硬套一个固定窗口会让
-	// 曲线只占右侧一小段，左边空出一大片。
+	/**
+	 * 横轴铺满整条画布：跨度取**保留样本**的首尾时刻，不再按 30 秒固定窗口截一刀。
+	 *
+	 * 采样是零星到达的（工具执行期间完全没有点），按时间截窗口会把首点落在画布中段，
+	 * 左边空一大块——用户看到的就是「曲线没从卡片左侧开始」。样本上限已由
+	 * `SPEED_HISTORY_LIMIT` 控制，这里只需把它们均匀铺满。
+	 */
 	const first = samples[0].at;
 	const last = samples[samples.length - 1].at;
-	const observedSpan = last - first;
-	const span = Math.max(Math.min(observedSpan, HISTORY_WINDOW_MS), MIN_SPAN_MS);
-	const windowStart = last - span;
+	const span = Math.max(last - first, MIN_SPAN_MS);
 
-	const inWindow = samples.filter((sample) => sample.at >= windowStart);
-	if (inWindow.length < MIN_POINTS) {
-		return (
-			<div
-				className="flex items-center justify-center rounded-xl bg-muted/50 text-xs text-muted-foreground"
-				style={{ height }}
-			>
-				{emptyText}
-			</div>
-		);
-	}
-
-	// 纵轴上限取「本窗口内最大值」并不低于 10 tok/s：
+	// 纵轴上限取「最大值」并不低于 10 tok/s：
 	// 全部点都很小（窗口里几乎没新 token）时，至少给 10 一个参照标尺，
 	// 否则曲线会贴在底边、看起来像没有数据。
-	const max = Math.max(...inWindow.map((sample) => sample.value), 10);
-	const xOf = (at: number): number => ((at - windowStart) / span) * WIDTH;
+	const max = Math.max(...samples.map((sample) => sample.value), 10);
+	const xOf = (at: number): number => ((at - first) / span) * WIDTH;
 	const yOf = (value: number): number => height - 4 - (value / max) * (height - 8);
 
-	const points = inWindow.map((sample) => ({ x: xOf(sample.at), y: yOf(sample.value) }));
+	const points = samples.map((sample) => ({ x: xOf(sample.at), y: yOf(sample.value) }));
 	const line = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
 	/**
-	 * 填充区的左右两个角必须落在**首尾采样点**上，不能直接用 `0` / `WIDTH`。
-	 * 采样是零星到达的（工具执行期间没有任何点），首点常常在画布中段；把左角钉在 x=0
-	 * 会凭空画出一条从底边升到首点的斜边——那条边没有描边，看起来就是「边框线断了」，
-	 * 中间还多出一大块并不存在的面积。
+	 * 填充区的左右两个角落在首尾采样点上（首点必然是 x=0、末点必然是 x=WIDTH）。
+	 * 用 `0` / `WIDTH` 硬写也行，但保留 `head.x` / `tail.x` 能让不规则样本也同样对齐。
 	 */
 	const head = points[0];
 	const tail = points[points.length - 1];
