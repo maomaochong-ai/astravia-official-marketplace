@@ -96,19 +96,26 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
     }, [load, filter.search]);
 
     // 条数随「搜索 / 我的 / 标签 / 负责人」变化，状态分段本身不参与。
+    // 三态计数是三次请求，所以跟着搜索一起防抖：不然每敲一个字打三次。
     useEffect(() => {
         let live = true;
-        void fetchStateCounts(deps.client, target.host, target.path, {
-            ...filter,
-            state: "all",
-            search: parsed.text,
-            labels: effectiveLabels,
-            assignee: effectiveAssignee,
-        }).then((next) => {
-            if (live) setCounts(next);
-        });
+        const timer = setTimeout(
+            () => {
+                void fetchStateCounts(deps.client, target.host, target.path, {
+                    ...filter,
+                    state: "all",
+                    search: parsed.text,
+                    labels: effectiveLabels,
+                    assignee: effectiveAssignee,
+                }).then((next) => {
+                    if (live) setCounts(next);
+                });
+            },
+            parsed.text ? SEARCH_DEBOUNCE_MS : 0,
+        );
         return () => {
             live = false;
+            clearTimeout(timer);
         };
     }, [deps.client, target.host, target.path, filter.kind, filter.mine, parsed.text, effectiveLabels, effectiveAssignee]);
 

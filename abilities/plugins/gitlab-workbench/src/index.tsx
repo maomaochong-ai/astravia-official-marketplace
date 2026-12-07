@@ -155,12 +155,17 @@ export default definePlugin({
             addToSidebar: async (target) => {
                 const base = store.getSettings();
                 const known = store.projectPath(target.host, target.path);
-                let clone = known && (await client.directoryExists(known)) ? known : null;
+                // 探测失败的唯一后果是「当作没有克隆」，不能因此拒绝整个动作：git 不可用时
+                // directoryExists 会抛错，而用户此刻想要的只是把这个项目挂到侧栏。
+                const existing = known ? await client.directoryExists(known).catch(() => false) : false;
+                let clone = existing && known ? known : null;
                 if (!clone) {
                     // 没有本地克隆：落到第一个代码目录（= 用户的工作空间），再克隆一份。
-                    const root = base.codeRoots.find(Boolean);
+                    const root = base.codeRoots.find(Boolean)?.trim();
                     if (!root) throw new Error(t("picker.project.needRoot"));
-                    clone = `${root.replace(/[\\/]+$/, "")}/${target.path.split("/").pop() ?? "repo"}`;
+                    const name = (target.path.split("/").pop() ?? "repo").replace(/\.git$/i, "");
+                    const sep = root.includes("\\") ? "\\" : "/";
+                    clone = `${root.replace(/[\\/]+$/, "")}${sep}${name}`;
                     await client.cloneRepo(target.path, clone, target.host);
                     await store.setProjectPath(target.host, target.path, clone);
                 }

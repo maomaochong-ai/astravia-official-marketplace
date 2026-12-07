@@ -17,11 +17,14 @@ export function CodeView({ file, path, loading, truncated }: { file: FileText; p
     const language = languageOf(path);
     const content = file.content ?? "";
 
-    const html = useMemo(() => highlightToHtml(content, language), [content, language]);
-    const lineCount = useMemo(() => content.split("\n").length, [content]);
+    const lines = useMemo(() => content.split("\n"), [content]);
+    const lineCount = lines.length;
     const clipped = lineCount > MAX_LINES;
-    const shown = useMemo(() => (clipped ? content.split("\n").slice(0, MAX_LINES).join("\n") : content), [clipped, content]);
-    const shownHtml = useMemo(() => (clipped ? highlightToHtml(shown, language) : html), [clipped, html, language, shown]);
+    // 只高亮真正要渲染的那部分：几万行的小文件不该为了截断先整篇着色一遍。
+    const shown = useMemo(() => (clipped ? lines.slice(0, MAX_LINES).join("\n") : content), [clipped, content, lines]);
+    const shownHtml = useMemo(() => highlightToHtml(shown, language), [shown, language]);
+    // 末尾换行不该多出一个空行号。
+    const gutter = useMemo(() => (clipped ? lines.slice(0, MAX_LINES) : lines.length && lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines), [clipped, lines]);
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-1">
@@ -43,7 +46,7 @@ export function CodeView({ file, path, loading, truncated }: { file: FileText; p
                 ) : (
                     <div className="flex min-w-full font-mono text-[11px] leading-[1.55]">
                         <div aria-hidden="true" className="sticky left-0 shrink-0 select-none bg-background/80 px-2 text-right text-muted-foreground/50 tabular-nums">
-                            {shown.split("\n").map((_line, index) => (
+                            {gutter.map((_line, index) => (
                                 <div key={index}>{index + 1}</div>
                             ))}
                         </div>

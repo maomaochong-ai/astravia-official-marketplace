@@ -33,8 +33,13 @@ export function ProjectPicker({
     const [adding, setAdding] = useState<string | null>(null);
     const box = useRef<HTMLDivElement | null>(null);
 
-    /** 去重后仍保持配置顺序：先试用户当前这台，再试其余。 */
-    const candidates = useMemo(() => {
+    /**
+     * 去重后仍保持配置顺序：先试用户当前这台，再试其余。
+     *
+     * 用「拼好的字符串」当依赖：父组件每次渲染都会传一个新的 `hosts` 数组，若直接依赖数组，
+     * 这里每帧都会产出新数组 → `refresh` 每帧换引用 → 生效中的 effect 每帧重跑 → 请求风暴。
+     */
+    const candidateKey = useMemo(() => {
         const seen = new Set<string>();
         const list: string[] = [];
         for (const entry of [project?.host ?? "", ...hosts, host]) {
@@ -44,8 +49,9 @@ export function ProjectPicker({
                 list.push(value);
             }
         }
-        return list;
+        return list.join("|");
     }, [project?.host, hosts, host]);
+    const candidates = useMemo(() => (candidateKey ? candidateKey.split("|") : []), [candidateKey]);
 
     useEffect(() => {
         if (project?.host) setHost(project.host);
@@ -57,14 +63,15 @@ export function ProjectPicker({
      */
     const refresh = useCallback(
         async (needle: string) => {
-            if (!candidates.length) return;
+            const order = candidateKey ? candidateKey.split("|") : [];
+            if (!order.length) return;
             setLoading(true);
             const failures: Record<string, string> = {};
             try {
-                for (const entry of candidates) {
+                for (const entry of order) {
                     try {
                         const page = await listProjects(deps.client, entry, { search: needle });
-                        if (page.items.length || entry === candidates[0]) {
+                        if (page.items.length || entry === order[0]) {
                             setItems(page.items);
                             setErrors(failures);
                             setHost(entry);
@@ -81,7 +88,8 @@ export function ProjectPicker({
                 setLoading(false);
             }
         },
-        [candidates, deps.client],
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 依赖用稳定 key，不依赖数组本身
+        [candidateKey, deps.client],
     );
 
     // 打开时先列一次；输入时去抖，避免每敲一个字就打一次 API。

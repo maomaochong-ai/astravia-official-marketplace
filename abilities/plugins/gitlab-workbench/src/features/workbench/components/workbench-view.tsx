@@ -41,6 +41,11 @@ type TabId = "inbox" | "mergeRequests" | "issues" | "pipelines" | "commits" | "f
 
 const FRESH_ON_OPEN_MS = 60_000;
 const DETAIL_WIDTH_KEY = "gitlab-workbench.detailWidth";
+/** 列表/详情容器的左内边距（`px-4`）；拖拽宽度要把它减掉，否则右栏总比指针位置宽一截。 */
+const SPLIT_PADDING = 16;
+const DETAIL_WIDTH_DEFAULT = 440;
+const DETAIL_WIDTH_MIN = 320;
+const DETAIL_WIDTH_MAX = 760;
 const PER_PAGE = 25;
 const TABS: readonly TabId[] = ["inbox", "mergeRequests", "issues", "pipelines", "commits", "files", "members", "milestones"];
 
@@ -85,20 +90,20 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         try {
             const raw = window.localStorage.getItem(DETAIL_WIDTH_KEY);
             const parsed = raw ? Number(raw) : Number.NaN;
-            return Number.isFinite(parsed) ? Math.min(760, Math.max(320, parsed)) : 440;
+            return Number.isFinite(parsed) ? Math.min(DETAIL_WIDTH_MAX, Math.max(DETAIL_WIDTH_MIN, parsed)) : DETAIL_WIDTH_DEFAULT;
         } catch {
             return 440;
         }
     });
-    const splitRef = useRef<HTMLDivElement | null>(null);
+    const containerRef = useRef<HTMLDivElement | null>(null);
 
     const startResize = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
         event.preventDefault();
-        const container = splitRef.current;
+        const container = containerRef.current;
         if (!container) return;
         const rect = container.getBoundingClientRect();
         const move = (moveEvent: PointerEvent) => {
-            const next = Math.min(760, Math.max(320, rect.right - moveEvent.clientX));
+            const next = Math.min(DETAIL_WIDTH_MAX, Math.max(DETAIL_WIDTH_MIN, rect.right - SPLIT_PADDING - moveEvent.clientX));
             setDetailWidth(next);
         };
         const up = () => {
@@ -107,6 +112,10 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", up);
+        pointerCleanup.current = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+        };
     }, []);
 
     // 宽度变化后落盘（拖拽结束时也会写一次，这里覆盖键盘/程序改动）。
@@ -119,7 +128,11 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
     }, [detailWidth]);
 
     /** 双击分割线回到默认宽度。 */
-    const resetResize = () => setDetailWidth(440);
+    const resetResize = () => setDetailWidth(DETAIL_WIDTH_DEFAULT);
+
+    // 拖到一半切走页面时，别把 window 上的监听留在那里。
+    const pointerCleanup = useRef<(() => void) | null>(null);
+    useEffect(() => () => pointerCleanup.current?.(), []);
 
     useEffect(() => {
         void deps.store.load().then(() => {
@@ -225,6 +238,17 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
         state.connection.kind === "token-invalid" ||
         state.connection.kind === "command-disabled";
     const projectLabel = project ? projectKey(project.host, project.path).split(":")[1] : null;
+    /**
+     * 能连的实例：不要求 connection 已是 ready（从别的项目切回来它可能是 unknown），
+     * 只要有实例就给出选择器。用 useMemo 保证引用稳定——选择器会把这份列表并进请求循环。
+     */
+    const pickerHosts = useMemo(() => {
+        const connected =
+            state.connection.kind === "ready" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid"
+                ? state.connection.hosts
+                : [];
+        return [...new Set([...(project ? [project.host] : []), ...connected, ...state.settings.instances].filter(Boolean))];
+    }, [project?.host, state.connection, state.settings.instances]);
 
     const listColumn = useMemo(() => {
         if (needsSetup) {
@@ -404,26 +428,17 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
                     <h1 className="m-0 text-base font-semibold tracking-tight">{t("view.title")}</h1>
                     {projectLabel ? <span className="min-w-0 truncate text-[12px] text-muted-foreground">{projectLabel}</span> : null}
                     <span className="flex-1" />
-                    {(() => {
-                        // 不依赖连接状态：从别的项目切回来时 connection 可能还是 unknown，
-                        // 但实例列表已经存在，选择器必须照常可用。
-                        const readyHosts = state.connection.kind === "ready" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid"
-                            ? state.connection.hosts
-                            : [];
-                        const hosts = [...new Set([...(project ? [project.host] : []), ...readyHosts, ...state.settings.instances].filter(Boolean))];
-                        if (!hosts.length) return null;
-                        return (
-                            <ProjectPicker
-                                deps={deps}
-                                project={project}
-                                hosts={hosts}
-                                onPick={(target) => {
-                                    setProject(target);
-                                    setSelected(null);
-                                }}
-                            />
-                        );
-                    })()}
+                    {pickerHosts.length ? (
+                        <ProjectPicker
+                            deps={deps}
+                            project={project}
+                            hosts={pickerHosts}
+                            onPick={(target) => {
+                                setProject(target);
+                                setSelected(null);
+                            }}
+                        />
+                    ) : null}
                     {failures.length ? <span className="shrink-0 truncate text-[11px] text-amber-600 dark:text-amber-400">{t("view.partialFailure", { count: failures.length })}</span> : null}
                 </div>
                 <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{t("view.description")}</p>
@@ -450,24 +465,23 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             </div>
 
             <div className="mt-2 min-h-0 flex-1">
-                <div className="mx-auto flex h-full w-full max-w-6xl gap-3 px-4 pb-6">
+                <div ref={containerRef} className="mx-auto flex h-full w-full max-w-6xl gap-3 px-4 pb-6">
                     <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${detail ? "rounded-2xl border border-border/40 bg-muted/10" : ""}`}>{listColumn}</div>
                     {detail ? (
                         <>
                             <div
-                                ref={splitRef}
                                 role="separator"
                                 aria-orientation="vertical"
                                 aria-label={t("view.resize")}
                                 aria-valuenow={Math.round(detailWidth)}
-                                aria-valuemin={320}
-                                aria-valuemax={760}
+                                aria-valuemin={DETAIL_WIDTH_MIN}
+                                aria-valuemax={DETAIL_WIDTH_MAX}
                                 tabIndex={0}
                                 onPointerDown={startResize}
                                 onDoubleClick={resetResize}
                                 onKeyDown={(event) => {
-                                    if (event.key === "ArrowLeft") setDetailWidth((width) => Math.min(760, width + 24));
-                                    if (event.key === "ArrowRight") setDetailWidth((width) => Math.max(320, width - 24));
+                                    if (event.key === "ArrowLeft") setDetailWidth((width) => Math.min(DETAIL_WIDTH_MAX, width + 24));
+                                    if (event.key === "ArrowRight") setDetailWidth((width) => Math.max(DETAIL_WIDTH_MIN, width - 24));
                                 }}
                                 title={t("view.resizeHint")}
                                 className="group flex w-2 shrink-0 cursor-col-resize items-center justify-center rounded-full hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
