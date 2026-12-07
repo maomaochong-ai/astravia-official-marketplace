@@ -1,28 +1,29 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { useEffect, useState } from "react";
-import { type MergeRequestRow, fetchMergeRequest } from "../../../domain/merge-requests";
+import { fetchIssue } from "../../../domain/issues";
+import { fetchMergeRequest } from "../../../domain/merge-requests";
+import { itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
+import { ItemKindIcon } from "../../../shared/components/item-kind-icon";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useStoreState } from "../../../shared/state/use-store-state";
-import { MergeRequestDetailPane, type PendingWrite } from "./merge-request-detail-pane";
 
 /**
- * 合并请求预览浮层。
+ * 预览浮层。
  *
- * 活动栏与收件箱都在面板矩形内，按规范不能自己 portal 到 body；所以真正的浮层由 global slot
- * 承载：它们只往 store 里写一个「要看哪一条」，这里负责把完整界面（改动、流水线、评论）画出来。
+ * 面板矩形内不能 portal 到 body，所以真正的浮层由 global slot 承载：调用方只写「要看哪一条」，
+ * 这里把它取成一行并画出与 GitHub 插件同形的预览卡（标题 / 元信息 / 两个动作）。
  */
 export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
     const { t } = useTranslation();
     const state = useStoreState(deps.store);
     const preview = state.preview;
-    const [mr, setMr] = useState<MergeRequestRow | null>(null);
+    const [item, setItem] = useState<WorkItem | null>(null);
     const [error, setError] = useState<unknown>(null);
-    const [pending, setPending] = useState<PendingWrite | null>(null);
 
     useEffect(() => {
         if (!preview) {
-            setMr(null);
+            setItem(null);
             setError(null);
             return;
         }
@@ -30,56 +31,57 @@ export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
         setError(null);
         void fetchMergeRequest(deps.client, preview.host, preview.project, preview.iid)
             .then((row) => {
-                if (live) setMr(row);
+                if (live) setItem(itemFromMr(preview.host, preview.project, row));
             })
             .catch((reason: unknown) => {
                 if (live) setError(reason);
             });
+        void fetchIssue;
         return () => {
             live = false;
         };
     }, [deps.client, preview]);
 
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === "Escape") deps.store.openPreview(null);
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [deps.store]);
-
     if (!preview) return null;
-    const title = `${preview.project}!${preview.iid}`;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="presentation" onMouseDown={() => deps.store.openPreview(null)}>
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={t("preview.title", { item: title })}
-                onMouseDown={(event) => event.stopPropagation()}
-                className="flex h-[min(86vh,860px)] w-[min(1080px,calc(100vw-3rem))] flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl"
-            >
-                {error ? (
-                    <div className="p-6 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</div>
-                ) : mr ? (
-                    <MergeRequestDetailPane
-                        deps={deps}
-                        host={preview.host}
-                        project={preview.project}
-                        mr={mr}
-                        onWrite={setPending}
-                        onClose={() => deps.store.openPreview(null)}
-                    />
-                ) : (
-                    <div className="p-6 text-[12px] text-muted-foreground">{t("preview.loading")}</div>
-                )}
-            </div>
-            {pending ? (
-                <PluginDialog title={t("preview.actions")} onClose={() => setPending(null)}>
-                    <p className="m-0 text-[12px] text-muted-foreground">{t("preview.confirmInWorkbench")}</p>
-                </PluginDialog>
-            ) : null}
-        </div>
+        <PluginDialog title={t("preview.title.mr")} onClose={() => deps.store.openPreview(null)} footer={
+            <>
+                <button
+                    type="button"
+                    onClick={() => {
+                        deps.store.openProject(`${preview.host}:${preview.project}`);
+                        deps.openWorkbench();
+                        deps.store.openPreview(null);
+                    }}
+                    className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                    {t("preview.openInWorkbench")}
+                </button>
+                <button type="button" onClick={() => deps.store.openPreview(null)} className="rounded-md px-2.5 py-1 text-[12px] text-muted-foreground hover:bg-accent">
+                    {t("common.close")}
+                </button>
+            </>
+        }>
+            {error ? <p className="m-0 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
+            {item ? (
+                <div className="flex items-start gap-2.5">
+                    <span className="pt-0.5">
+                        <ItemKindIcon kind={item.kind} state={item.state} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <p className="m-0 text-[13px] leading-snug font-medium">
+                            {item.title} <span className="font-normal tabular-nums text-muted-foreground">!{item.number}</span>
+                        </p>
+                        <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span className="truncate">{item.repo}</span>
+                            {item.author ? <span>· @{item.author}</span> : null}
+                        </p>
+                    </div>
+                </div>
+            ) : (
+                <p className="m-0 text-[12px] text-muted-foreground">{t("mr.loading")}</p>
+            )}
+        </PluginDialog>
     );
 }

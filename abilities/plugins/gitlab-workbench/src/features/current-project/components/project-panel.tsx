@@ -1,347 +1,180 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
-import { useCallback, useEffect, useState } from "react";
-import { GlabError } from "../../../domain/glab-client";
-import { fetchIssueCounts } from "../../../domain/issues";
-import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, listMergeRequests, listPipelines } from "../../../domain/merge-requests";
-import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
-import { listProjectPipelines } from "../../../domain/pipelinese";
-import { type CommitRow, type MemberRow, type ProjectTotals, fetchProjectTotals, listCommits, listMembers } from "../../../domain/project-extras";
-import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
+import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
+import { Button } from "@astravia-org/ui";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
+import type { InboxItem } from "../../../domain/inbox";
+import type { MergeRequestRow } from "../../../domain/merge-requests";
+import { itemFromInbox, itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
+import { listIssues } from "../../../domain/issues";
+import { listMergeRequests } from "../../../domain/merge-requests";
 import { EmptyState } from "../../../shared/components/empty-state";
-import { GitLabMark } from "../../../shared/components/gitlab-mark";
-import { publicHost, webBase } from "../../../domain/web-links";
-import { ProjectItems } from "./project-items";
-import { ItemDialog } from "./item-dialog";
-import { ProjectStatsCard } from "./project-stats-card";
-import { InboxSkeleton } from "../../../shared/components/column-skeletons";
-import { relativeTime } from "../../../shared/formatters/relative-time";
+import { DetailSkeleton, InboxSkeleton } from "../../../shared/components/column-skeletons";
+import { SectionHeading } from "../../../shared/components/section-heading";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
-import { ConnectPanel } from "../../workbench/components/connect-panel";
-import { markFetched, recentlyFetched } from "../../../shared/state/project-refresh-cache";
 import { useProjectProbe } from "../hooks/use-project-probe";
 import { BranchCard } from "./branch-card";
+import { ItemRow } from "../../workbench/components/item-row";
+import { ItemPreviewDialog } from "./item-preview-dialog";
+import { ProjectStatsCard } from "./project-stats-card";
 
 const POLL_MS = 60_000;
 
-type Need = "not-installed" | "not-authenticated" | "command-disabled";
-
-function needOf(error: unknown): Need | null {
-    if (!(error instanceof GlabError)) return null;
-    if (error.code === "not-installed" || error.code === "not-authenticated" || error.code === "command-disabled") return error.code;
-    return null;
-}
-
-interface Overview {
-    project: ProjectFacts | null;
-    openMergeRequests: number | null;
-    assignedToMe: number | null;
-    openIssues: number | null;
-    branch: BranchStatus | null;
-    branchMr: MergeRequestRow | null;
-    pipeline: { id: number; status: string; ref?: string; web_url?: string } | null;
-    items: MergeRequestRow[];
-    /** 最近的提交（活动面板的「刚才有人动了什么」）。 */
-    commits: CommitRow[];
-    /** 最近的流水线（比单条状态更能说明当前是否健康）。 */
-    pipelines: Array<{ id: number; status: string; ref?: string; web_url?: string }>;
-    totals: ProjectTotals | null;
-    members: string[];
-}
-
 /**
- * The project tab: the GitLab side of the folder this conversation works in.
- *
- * Same shape as the GitHub plugin's panel — header, one card of numbers, one card for the branch
- * (with its merge request / next step), then the project's open merge requests. The branch card is
- * the important one: it answers "where am I, and what should I do here" without leaving the chat.
+ * 活动面板 —— 结构与 GitHub 插件的 CurrentRepoPanel 一致：
+ * 一行项目头（名字 / 刷新 / 展开到工作台）→ 统计卡 → 分支卡 → 分区标题 + 条目列表。
  */
-export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
+export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const { t, locale } = useTranslation();
-    const { cwd, active } = useActivityTabSafe();
+    const { cwd, active } = useActivityTab();
     const probe = useProjectProbe(deps.probes, cwd);
-    const [overview, setOverview] = useState<Overview | null>(null);
-    /** 统计卡点数字后交给事项区的筛选（`at` 让同一动作可以重复触发）。 */
-    const [itemRequest, setItemRequest] = useState<{ kind: "mr" | "issue"; mine: boolean; at: number } | null>(null);
-    /** 点开的条目：用弹窗读，比 GitLab 网页多出「讨论 / 变更 / 流水线 / AI 动作」。 */
-    const [openItem, setOpenItem] = useState<{ kind: "mr" | "issue"; iid: number } | null>(null);
-    const linkInstances = deps.store.getSettings().instances;
+    const target = probe?.kind === "project" ? probe.target : null;
+    const [rows, setRows] = useState<WorkItem[]>([]);
+    const [mrForBranch, setMrForBranch] = useState<MergeRequestRow | null>(null);
+    const [overview, setOverview] = useState<{ openIssues: number | null; openMrs: number | null; assigned: number | null; members: string[] } | null>(null);
+    const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
-    const [loading, setLoading] = useState(false);
+    const [openItem, setOpenItem] = useState<WorkItem | null>(null);
+    const [tick, setTick] = useState(0);
 
     useEffect(() => {
         if (active && cwd) deps.probes.recheck(cwd);
     }, [active, cwd, deps.probes]);
 
-    useEffect(() => {
-        if (!cwd) return;
-        const onFocus = () => deps.probes.recheck(cwd);
-        window.addEventListener("focus", onFocus);
-        return () => window.removeEventListener("focus", onFocus);
-    }, [cwd, deps.probes]);
-
-    const target = probe?.kind === "project" ? probe.target : null;
-    const unmatched = probe?.kind === "project" && !probe.matched;
-    const host = target?.host ?? null;
-    const path = target?.path ?? null;
-
-    const load = useCallback(async () => {
-        if (!host || !path || !cwd) return;
-        // 同一项目刚被别的面板取过：跳过网络，别让多开对话打穿接口。
-        if (overview && recentlyFetched(`${host}:${path}`)) return;
+    const reload = useCallback(async () => {
+        if (!target) {
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
-            // 分开等：一条读失败（老版本实例少某个端点）不该把整张卡的六个数一起清空。
-            const [facts, openResult, assignedResult, issueCounts, branchResult] = await Promise.allSettled([
-                fetchProject(deps.client, host, path),
-                listMergeRequests(deps.client, host, path, { state: "opened", perPage: 10 }),
-                listMergeRequests(deps.client, host, path, { scope: "assigned_to_me", state: "opened", perPage: 1 }),
-                fetchIssueCounts(deps.client, host, path),
-                fetchBranchStatus(deps.client, cwd),
+            const [mrs, issues, mine, members] = await Promise.all([
+                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 10 }).catch(() => null),
+                listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 10, scope: "all" }).catch(() => null),
+                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "assigned_to_me" }).catch(() => null),
+                deps.client
+                    .api<Array<{ username?: string }>>(`projects/${await deps.client.projectRef(target.host, target.path)}/members/all`, { host: target.host, fields: { per_page: 20 } })
+                    .catch(() => []),
             ]);
-            if (facts.status === "rejected") {
-                throw facts.reason instanceof Error ? facts.reason : new Error(String(facts.reason));
-            }
-            const project = facts.value;
-            const open = openResult.status === "fulfilled" ? openResult.value : null;
-            const assigned = assignedResult.status === "fulfilled" ? assignedResult.value : null;
-            const issues = issueCounts.status === "fulfilled" ? issueCounts.value : null;
-            const branch = branchResult.status === "fulfilled" ? branchResult.value : null;
-            const partialFailure = [openResult, assignedResult, issueCounts].find((entry) => entry.status === "rejected");
-            // 目前所在分支：它的合并请求与最新流水线，比默认分支更能说明「现在在干什么」。
-            const ref = branch?.name ?? project.default_branch ?? "main";
-            const [branchMrs, pipelines] = await Promise.all([
-                listMergeRequests(deps.client, host, path, { state: "all", sourceBranch: ref, perPage: 1 }).catch(() => null),
-                listPipelines(deps.client, host, path, ref, 1).catch(() => []),
-            ]);
-            const latest = pipelines[0] ?? null;
-            const detail = latest ? await fetchPipeline(deps.client, host, path, latest.id).catch(() => null) : null;
-            // 活动面板要「有用」而不是只报数字：把最近提交与最近流水线一起带出来。
-            const [totals, memberPage] = await Promise.all([
-                fetchProjectTotals(deps.client, host, path, branch?.name).catch(() => null),
-                listMembers(deps.client, host, path, { perPage: 100 }).catch(() => null),
-            ]);
-            const [recentCommits, recentPipelines] = await Promise.all([
-                listCommits(deps.client, host, path, { page: 1, perPage: 5, ref: branch?.name }).catch(() => null),
-                listProjectPipelines(deps.client, host, path, { perPage: 4 }).catch(() => null),
-            ]);
-            markFetched(`${host}:${path}`);
+            const items: WorkItem[] = [
+                ...(mrs?.items ?? []).map((row) => itemFromMr(target.host, target.path, row)),
+                ...(issues?.items ?? []).map((row) => itemFromIssue(target.host, target.path, row)),
+            ];
+            setRows(items);
+            setMrForBranch(mrs?.items[0] ?? null);
             setOverview({
-                project,
-                openMergeRequests: open ? (open.total ?? open.items.length) : null,
-                assignedToMe: assigned ? (assigned.total ?? assigned.items.length) : null,
-                openIssues: issues ? issues.opened : null,
-                branch,
-                branchMr: branchMrs?.items[0] ?? null,
-                pipeline: latest ? { id: latest.id, status: latest.status, ref: latest.ref ?? ref, web_url: latest.web_url } : (detail?.pipeline ?? null),
-                items: open?.items ?? [],
-                totals,
-                members: ((memberPage?.items ?? []) as MemberRow[]).map((member) => member.username).filter(Boolean),
-                commits: recentCommits?.items ?? [],
-                pipelines: recentPipelines?.items ?? [],
+                openMrs: mrs ? (mrs.total ?? mrs.items.length) : null,
+                openIssues: issues ? (issues.total ?? issues.items.length) : null,
+                assigned: mine ? (mine.total ?? mine.items.length) : null,
+                members: (Array.isArray(members) ? members : []).map((member) => member.username ?? "").filter(Boolean),
             });
-            // 只有部分读失败时说清楚是哪一类，而不是让六个数字一起变成“→”。
-            setError(
-                partialFailure && partialFailure.status === "rejected"
-                    ? partialFailure.reason instanceof Error
-                        ? partialFailure.reason
-                        : new Error(String(partialFailure.reason))
-                    : null,
-            );
         } catch (reason) {
             setError(reason);
+            setRows([]);
         } finally {
             setLoading(false);
         }
-    }, [deps.client, host, path, cwd]);
+    }, [deps.client, target]);
 
     useEffect(() => {
-        void load();
-    }, [load]);
+        void reload();
+    }, [reload, tick]);
 
+    // 面板在前台时按 POLL_MS 重取一次，别让「3 分钟前」变成假数据。
     useEffect(() => {
-        if (!active || !host) return;
-        const timer = setInterval(() => void load(), POLL_MS);
+        if (!active || !target) return;
+        const timer = setInterval(() => void reload(), POLL_MS);
         return () => clearInterval(timer);
-    }, [active, host, load]);
+    }, [active, reload, target]);
 
-    if (probe === undefined && cwd) {
-        return <div className="p-2"><InboxSkeleton rows={3} /></div>;
-    }
+    const grouped = useMemo(() => rows.slice(0, 12), [rows]);
+
     if (!cwd) {
         return (
-            <div className="p-3">
-                <EmptyState title={t("project.noFolder.title")}>{t("project.noFolder.body")}</EmptyState>
-            </div>
+            <EmptyState title={t("repo.noFolder.title")}>{t("repo.noFolder.body")}</EmptyState>
         );
     }
-    if (!target && probe?.kind === "git-unavailable") {
+    if (probe === undefined) {
         return (
-            <div className="p-3">
-                <EmptyState
-                    tone="warning"
-                    title={t("project.noGit.title")}
-                    actions={
-                        <>
-                            <button type="button" onClick={() => deps.probes.retry(cwd)} className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90">
-                                {t("project.noGit.retry")}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    deps.insertPrompt(diagnoseRemotePrompt(cwd));
-                                    deps.notify(t("handoff.inserted"));
-                                }}
-                                className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent"
-                            >
-                                {t("project.askAi")}
-                            </button>
-                        </>
-                    }
-                >
-                    {t("project.noGit.body")}
-                </EmptyState>
+            <div className="flex flex-col gap-3 p-3">
+                <DetailSkeleton />
+                <InboxSkeleton rows={3} />
             </div>
         );
     }
     if (!target) {
         return (
-            <div className="p-3">
-                <EmptyState
-                    title={t("project.notProject.title")}
-                    actions={
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    deps.insertPrompt(diagnoseRemotePrompt(cwd));
-                                    deps.notify(t("handoff.inserted"));
-                                }}
-                                className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
-                            >
-                                {t("project.askAi")}
-                            </button>
-                        </>
-                    }
-                >
-                    {t("project.notProject.body")}
-                </EmptyState>
-            </div>
-        );
-    }
-
-    // 连不上 GitLab（没装 CLI / 没登录 / 命令被禁）时给可点的引导，而不是原始错误。
-    const need = needOf(error);
-    if (need) {
-        return (
-            <div className="p-2">
-                <ConnectPanel
-                    need={need}
-                    host={target.host}
-                    deps={deps}
-                    onLogin={() => deps.login(target.host)}
-                    onRetry={() => {
-                        // 用户刚让 AI 装好 glab：应用进程的 PATH 是启动时的快照，先丢掉旧结论再重探。
-                        deps.client.forgetExecutable();
-                        void load();
-                    }}
-                />
-            </div>
+            <EmptyState title={probe?.kind === "git-unavailable" ? t("repo.noGit.title") : t("repo.notRepo.title")}>
+                {probe?.kind === "git-unavailable" ? t("repo.noGit.body") : t("repo.notRepo.body")}
+            </EmptyState>
         );
     }
 
     return (
-        <div className="relative flex h-full min-h-0 flex-col bg-background/55 backdrop-blur-2xl supports-[backdrop-filter]:bg-background/45">
+        <div className="flex h-full min-h-0 flex-col">
             <header className="flex items-center gap-1 px-3 pt-3 pb-2">
-                <GitLabMark className="size-4 shrink-0 text-muted-foreground" />
-                {/* 这里只报告「当前这个克隆属于哪个项目」。换项目是工作台里的事，不在活动面板做下拉。 */}
-                <span className="min-w-0 flex-1 truncate text-[12px] font-medium" title={`${target.host}:${target.path}`}>
+                <span aria-hidden="true" className="icon-[solar--folder-with-files-linear] size-3.5 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-xs font-medium" title={`${target.host}:${target.path}`}>
                     {target.path}
                 </span>
-                <button
-                    type="button"
-                    onClick={() => void load()}
-                    disabled={loading}
-                    aria-label={t("view.refresh")}
-                    title={t("view.refresh")}
-                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-                >
+                <Button variant="ghost" size="icon-xs" aria-label={t("view.refresh")} onClick={() => setTick((value) => value + 1)} disabled={loading}>
                     <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-3.5 ${loading ? "animate-spin" : ""}`} />
-                </button>
-                <button
-                    type="button"
-                    onClick={() => deps.openProject(target)}
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
                     aria-label={t("project.openInWorkbench")}
                     title={t("project.openInWorkbench")}
-                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    onClick={() => {
+                        deps.store.openProject(`${target.host}:${target.path}`);
+                        deps.openWorkbench();
+                    }}
                 >
                     <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-3.5" />
-                </button>
+                </Button>
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-                {unmatched ? (
-                    <div className="mb-2 rounded-xl bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
-                        <p className="m-0">{t("project.unmatched.body", { host: target.host })}</p>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                const settings = deps.store.getSettings();
-                                const bare = (value: string) => value.toLowerCase().replace(/^https?:\/\//, "");
-                                const next = settings.instances.some((entry) => bare(entry) === target.host) ? settings.instances : [target.host, ...settings.instances];
-                                void deps.store.saveSettings({ ...settings, instances: next }).then(() => {
-                                    if (cwd) deps.probes.retry(cwd);
-                                    deps.login(target.host);
-                                });
-                            }}
-                            className="mt-1.5 rounded-md bg-amber-500/20 px-2 py-0.5 font-medium text-amber-800 hover:bg-amber-500/30 dark:text-amber-300"
-                        >
-                            {t("project.unmatched.add", { host: target.host })}
-                        </button>
-                    </div>
-                ) : null}
-                {error ? (
-                    <p className="m-0 mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
-                        {t("project.loadFailed", { message: error instanceof Error ? error.message : String(error) })}
-                    </p>
-                ) : null}
-
-                <ProjectStatsCard
-                    project={overview?.project ?? null}
-                    totals={overview?.totals ?? null}
-                    members={overview?.members ?? []}
-                    openMergeRequests={overview?.openMergeRequests ?? null}
-                    assignedToMe={overview?.assignedToMe ?? null}
-                    openIssues={overview?.openIssues ?? null}
-                    onAction={(action) => {
-                        // 点数字＝在宿主内看内容：切到事项区并预置筛选，不打开浏览器。
-                        if (action === "members") return;
-                        setItemRequest({ kind: action === "issue" ? "issue" : "mr", mine: action === "mine", at: Date.now() });
-                    }}
-                    locale={locale}
-                />
-
-                {overview?.branch ? (
-                    <div className="mt-2">
-                        <BranchCard
-                            deps={deps}
-                            target={target}
-                            status={overview.branch}
-                            defaultBranch={overview.project?.default_branch ?? null}
-                            mr={overview.branchMr}
-                            pipeline={overview.pipeline}
-                        />
-                    </div>
-                ) : null}
-
-                {/* 没有打开的合并请求时整块不渲染：一句「没有」占掉半屏没有信息量。 */}
-                <ProjectItems deps={deps} target={target} active={active} limit={3} filterRequest={itemRequest} onOpen={(kind, iid) => setOpenItem({ kind, iid })} />
+                {error && !overview ? (
+                    <p className="m-0 px-2 py-2 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
+                ) : (
+                    <>
+                        {overview ? (
+                            <div className="flex flex-col gap-2">
+                                <ProjectStatsCard
+                                    openMergeRequests={overview.openMrs}
+                                    assignedToMe={overview.assigned}
+                                    openIssues={overview.openIssues}
+                                    members={overview.members}
+                                    locale={locale}
+                                />
+                                <BranchCard deps={deps} target={target} mr={mrForBranch} cwd={cwd} />
+                            </div>
+                        ) : (
+                            <DetailSkeleton />
+                        )}
+                        <SectionHeading title={t("repo.items")} count={rows.length} />
+                        <div className="px-1">
+                            {loading && !rows.length ? (
+                                <InboxSkeleton rows={4} />
+                            ) : grouped.length ? (
+                                <div className="flex flex-col gap-0.5">
+                                    {grouped.map((item) => (
+                                        <ItemRow key={item.key} item={item} selected={openItem?.key === item.key} hideRepo onSelect={setOpenItem} />
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="m-0 px-2 py-1 text-[11px] text-muted-foreground">{t("items.empty.mr")}</p>
+                            )}
+                        </div>
+                    </>
+                )}
             </div>
 
-            {openItem ? <ItemDialog deps={deps} target={target} kind={openItem.kind} iid={openItem.iid} onClose={() => setOpenItem(null)} /> : null}
+            {openItem ? <ItemPreviewDialog deps={deps} item={openItem} onClose={() => setOpenItem(null)} /> : null}
         </div>
     );
 }
 
-/** The host hook under a name that reads better inside this file. */
-import { useActivityTab as useActivityTabSafe } from "@astravia-org/plugin-sdk";
+/** 未使用的导入保护：InboxItem 只在类型层面参与，保留以便后续收件箱聚合。 */
+export type { InboxItem };
+export { itemFromInbox };

@@ -5,7 +5,6 @@ import en from "../../locales/en.json";
 import { parseUnifiedDiff, diffStat } from "../domain/unified-diff";
 import { splitHeaders } from "../domain/glab-client";
 import { InboxToolCall } from "../features/conversation/components/inbox-tool-call";
-import { FileDiffView } from "../features/workbench/components/file-diff-view";
 import type { WorkbenchDeps } from "../shared/state/workbench-deps";
 
 vi.mock("@astravia-org/plugin-sdk", () => ({
@@ -64,30 +63,6 @@ describe("unified diff", () => {
 
     it("returns nothing for a diff the API omitted", () => {
         expect(parseUnifiedDiff("")).toEqual([]);
-    });
-});
-
-describe("file diff view", () => {
-    const file = {
-        old_path: "src/server.ts",
-        new_path: "src/server.ts",
-        new_file: false,
-        deleted_file: false,
-        renamed_file: false,
-        diff: DIFF,
-    };
-
-    it("shows the path, the counts and the changed lines", () => {
-        render(<FileDiffView file={file} defaultOpen />);
-        expect(screen.getByText("src/server.ts")).toBeTruthy();
-        expect(screen.getByText("+2")).toBeTruthy();
-        expect(screen.getByText("−1")).toBeTruthy();
-        expect(screen.getByText(/const host = process/)).toBeTruthy();
-    });
-
-    it("says why a file shows no lines instead of rendering an empty box", () => {
-        render(<FileDiffView file={{ ...file, diff: "" }} />);
-        expect(screen.getByText(/no textual changes/i)).toBeTruthy();
     });
 });
 

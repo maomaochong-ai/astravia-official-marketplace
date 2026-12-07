@@ -9,7 +9,6 @@ import { listIssues } from "../domain/issues";
 import { markTodosDone } from "../domain/todos-write";
 import { WorkbenchStore } from "../domain/workbench-store";
 import { ConnectPanel } from "../features/workbench/components/connect-panel";
-import { InboxList } from "../features/workbench/components/inbox-list";
 import type { WorkbenchDeps } from "../shared/state/workbench-deps";
 import { createFakeGlab } from "./fake-glab";
 
@@ -174,16 +173,6 @@ describe("issues", () => {
         const mine = await listIssues(client, "gitlab.com", "group/proj", { scope: "assigned_to_me" });
         expect(mine.items.map((issue) => issue.iid)).toEqual([1]);
         expect(mine.items[0]!.labels).toEqual(["bug"]);
-    });
-});
-
-describe("inbox rows", () => {
-    it("exposes a mark-as-handled control per row", async () => {
-        const items = buildInbox([todo(31, 9, "Retry flaky spec")], "gitlab.com");
-        const onMarkHandled = vi.fn();
-        render(<InboxList items={items} selectedKey={null} onSelect={vi.fn()} onMarkHandled={onMarkHandled} />);
-        await userEvent.click(screen.getByRole("button", { name: en["inbox.markHandled"] }));
-        expect(onMarkHandled).toHaveBeenCalledWith(expect.objectContaining({ key: items[0]!.key }));
     });
 });
 

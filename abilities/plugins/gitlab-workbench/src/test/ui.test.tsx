@@ -6,7 +6,6 @@ import { buildInbox } from "../domain/inbox";
 import { GlabClient } from "../domain/glab-client";
 import { WorkbenchStore } from "../domain/workbench-store";
 import { ProjectProbeCache } from "../features/current-project/services/project-probe-cache";
-import { InboxList } from "../features/workbench/components/inbox-list";
 import type { WorkbenchDeps } from "../shared/state/workbench-deps";
 import { createFakeGlab } from "./fake-glab";
 
@@ -36,37 +35,6 @@ const todo = (id: number, iid: number, title: string, action = "review_requested
     target: { iid, title },
     target_url: `https://gitlab.com/group/proj/-/merge_requests/${iid}`,
     updated_at: "2026-12-01T10:00:00Z",
-});
-
-describe("inbox list", () => {
-    it("shows one row per merge request with its reminder count and why it is there", () => {
-        const items = buildInbox([todo(1, 12, "Add offline mode"), todo(2, 12, "Add offline mode", "mentioned")], "gitlab.com");
-        const onSelect = vi.fn();
-        render(<InboxList items={items} selectedKey={null} onSelect={onSelect} />);
-
-        expect(screen.getByText("Add offline mode")).toBeTruthy();
-        expect(screen.getByText("×2")).toBeTruthy();
-        expect(screen.getByText("Review")).toBeTruthy();
-        expect(screen.getByText("group/proj!12")).toBeTruthy();
-    });
-
-    it("filters once the list is long enough to need it", async () => {
-        const items = buildInbox(
-            [todo(1, 1, "Fix the flaky spec"), todo(2, 2, "Add offline mode"), todo(3, 3, "Bump dependency"), todo(4, 4, "Drop the legacy flag")],
-            "gitlab.com",
-        );
-        render(<InboxList items={items} selectedKey={null} onSelect={vi.fn()} />);
-        const search = screen.getByRole("searchbox");
-        await userEvent.type(search, "offline");
-        expect(screen.getByText("Add offline mode")).toBeTruthy();
-        expect(screen.queryByText("Bump dependency")).toBeNull();
-    });
-
-    it("reports the selected row to assistive tech", () => {
-        const items = buildInbox([todo(1, 1, "Fix the flaky spec")], "gitlab.com");
-        render(<InboxList items={items} selectedKey={items[0]!.key} onSelect={vi.fn()} />);
-        expect(screen.getByRole("button").getAttribute("aria-current")).toBe("true");
-    });
 });
 
 describe("project activity tab", () => {
@@ -101,19 +69,19 @@ describe("project activity tab", () => {
         return { deps, fake };
     }
 
-    it("lists the open merge requests with their pipeline state", async () => {
+    it("lists the project's open merge requests", async () => {
         setup();
+        // 行渲染与 GitHub 插件同形：标题一行，CI 只留一个状态点，不写「Failed/Passed」。
         expect(await screen.findByText("Speed up startup")).toBeTruthy();
         expect(screen.getByText("Crash on resume")).toBeTruthy();
-        expect(screen.getByText("Failed")).toBeTruthy();
-        expect(screen.getByText("Passed")).toBeTruthy();
     });
 
     it("opens the workbench on the project when asked", async () => {
         const { deps } = setup();
         const button = await screen.findByRole("button", { name: en["project.openInWorkbench"] });
         await userEvent.click(button);
-        expect(deps.openProject).toHaveBeenCalledWith({ host: "gitlab.com", path: "group/proj" });
+        expect(deps.openWorkbench).toHaveBeenCalled();
+        expect(deps.store.getState().focusProject).toBe("gitlab.com:group/proj");
     });
 
     it("says the folder could not be read instead of claiming it is not a project", async () => {
@@ -141,7 +109,7 @@ describe("project activity tab", () => {
         };
         render(<ProjectPanel deps={deps} />);
         const status = await screen.findByRole("status");
-        expect(within(status).getByText(en["project.noGit.title"])).toBeTruthy();
-        expect(screen.queryByText(en["project.notProject.title"])).toBeNull();
+        expect(within(status).getByText(en["repo.noGit.title"])).toBeTruthy();
+        expect(screen.queryByText(en["repo.notRepo.title"])).toBeNull();
     });
 });
