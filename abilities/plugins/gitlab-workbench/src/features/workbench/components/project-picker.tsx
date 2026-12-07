@@ -32,7 +32,6 @@ export function ProjectPicker({
     const [items, setItems] = useState<ProjectRow[]>([]);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [loading, setLoading] = useState(false);
-    const [adding, setAdding] = useState<string | null>(null);
     const box = useRef<HTMLDivElement | null>(null);
 
     /**
@@ -221,7 +220,6 @@ export function ProjectPicker({
                             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
                                 {items.map((row) => {
                                     const active = project?.host === host && project.path === row.path;
-                                    const busy = adding === `${host}:${row.path}`;
                                     return (
                                         <li key={`${host}:${row.path}`} className={`flex items-stretch gap-0.5 rounded-md ${active ? "bg-accent" : "hover:bg-accent/60"}`}>
                                             <button
@@ -238,27 +236,6 @@ export function ProjectPicker({
                                                     <span className="min-w-0 truncate">{row.namespace ?? host}</span>
                                                     {row.archived ? <span className="shrink-0 rounded-full bg-muted px-1">{t("picker.project.archived")}</span> : null}
                                                 </span>
-                                            </button>
-                                            {/* 一键把这个仓库挂到宿主侧栏：没有本地克隆就先克隆到代码目录。 */}
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setAdding(`${host}:${row.path}`);
-                                                    void deps
-                                                        .addToSidebar({ host, path: row.path })
-                                                        .then(() => {
-                                                            deps.notify(t("picker.project.added", { path: row.path }));
-                                                            setOpen(false);
-                                                        })
-                                                        .catch((reason: unknown) => deps.notify(reason instanceof Error ? reason.message : String(reason), reason))
-                                                        .finally(() => setAdding(null));
-                                                }}
-                                                disabled={busy}
-                                                aria-label={t("picker.project.add", { path: row.path })}
-                                                title={t("picker.project.addHint")}
-                                                className="my-0.5 mr-0.5 inline-flex w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-background/80 hover:text-foreground disabled:opacity-50"
-                                            >
-                                                <span aria-hidden="true" className={`icon-[solar--add-square-linear] size-3.5 ${busy ? "animate-pulse" : ""}`} />
                                             </button>
                                         </li>
                                     );

@@ -131,7 +131,9 @@ export function SettingsDialog({
         >
             <div className="flex flex-col gap-4">
                 {diagnosis ? (
-                    <p className="m-0 rounded-lg bg-muted/40 px-2 py-1 font-mono text-[11px] leading-relaxed break-all text-muted-foreground">{diagnosis}</p>
+                    <p className="m-0 line-clamp-3 rounded-lg bg-muted/40 px-2 py-1 font-mono text-[11px] leading-relaxed break-words text-muted-foreground" title={diagnosis}>
+                        {diagnosis}
+                    </p>
                 ) : null}
                 <section className="flex flex-col gap-2">
                     <div className="flex flex-col gap-0.5">
@@ -193,7 +195,7 @@ export function SettingsDialog({
                                         </button>
                                     </div>
                                     {checks[host] !== undefined ? (
-                                        <div className="flex min-w-0 items-center gap-1.5 pl-1 text-[11px]">
+                                        <div className="flex min-w-0 items-start gap-1.5 pl-1 text-[11px] leading-snug">
                                             <span
                                                 className={
                                                     state_ === "pending"
@@ -217,7 +219,7 @@ export function SettingsDialog({
                                                         }
                                                         setLoginHost(host);
                                                     }}
-                                                    className="shrink-0 rounded-md bg-background px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                                                    className="shrink-0 rounded-md bg-background px-1.5 py-0.5 text-[11px] whitespace-nowrap text-foreground hover:bg-accent"
                                                 >
                                                     {state_.status === "not-installed" || state_.status === "command-disabled"
                                                         ? t("connect.askAiInstall")

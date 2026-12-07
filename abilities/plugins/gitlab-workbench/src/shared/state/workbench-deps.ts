@@ -18,11 +18,6 @@ export interface WorkbenchDeps {
     insertPrompt: (text: string) => void;
     /** Opens the workbench with one project selected. */
     openProject: (target: RemoteTarget) => void;
-    /**
-     * 把这个项目挂到宿主侧栏：本地已有克隆就直接开会话，没有就克隆到代码目录再开。
-     * 抛错时 message 已经是可读文案（缺目录、克隆失败等）。
-     */
-    addToSidebar: (target: RemoteTarget) => Promise<void>;
     /** Asks the workbench to open the login dialog for an instance. */
     login: (host: string) => void;
     /** Plugin version, shown in the panels so a stale build is visible at a glance. */

@@ -33,8 +33,16 @@ describe("file diff", () => {
         const dialog = screen.getByRole("dialog");
         expect(dialog.getAttribute("aria-label")).toContain("src/a.ts");
         expect(dialog.className).toContain("max-w-6xl");
-        // 对话框里是同一份内容，不是一句「请看别处」。
         expect(screen.getAllByText(/const a = 2;/).length).toBeGreaterThan(0);
+    });
+
+    it("keeps the enlarged panel inside the plugin panel instead of covering the host sidebar", async () => {
+        render(<FileDiffView file={file} defaultOpen />);
+        await userEvent.click(screen.getByRole("button", { name: /open this diff larger/i }));
+        // `fixed inset-0` 会盖住宿主侧栏与标题栏；侧栏视图里必须是面板内的绝对定位。
+        const overlay = screen.getByRole("dialog").parentElement!;
+        expect(overlay.className).toContain("absolute");
+        expect(overlay.className).not.toContain("fixed");
     });
 
     it("says so instead of rendering an empty box when a file has no textual diff", () => {

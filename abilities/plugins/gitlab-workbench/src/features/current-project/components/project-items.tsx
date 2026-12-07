@@ -157,8 +157,8 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
     const extra = extraFilterCount(filter);
 
     return (
-        <section className="flex flex-col gap-1.5" aria-label={t("items.title")}>
-            <div className="flex items-center gap-1 px-1">
+        <section className="flex flex-col gap-1.5 px-1" aria-label={t("items.title")}>
+            <div className="flex items-center gap-1">
                 <div className="flex items-center gap-0.5 rounded-lg bg-muted/60 p-0.5">
                     {states.map((entry) => (
                         <button
@@ -270,10 +270,10 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                 onChange={(event) => setFilter((current) => ({ ...current, search: event.target.value }))}
                 placeholder={t("items.searchHint")}
                 aria-label={t("items.search")}
-                className="mx-1 h-6 rounded-md bg-muted/60 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-6 rounded-md bg-muted/60 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
             />
             {extra || parsed.author || parsed.label || parsed.assignee ? (
-                <div className="mx-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
                     {parsed.author ? <Chip label={`author:${parsed.author}`} /> : null}
                     {parsed.label ? <Chip label={`label:${parsed.label}`} /> : null}
                     {parsed.assignee ? <Chip label={`assignee:${parsed.assignee}`} /> : null}

@@ -465,7 +465,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }) {
             </div>
 
             <div className="mt-2 min-h-0 flex-1">
-                <div ref={containerRef} className="mx-auto flex h-full w-full max-w-6xl gap-3 px-4 pb-6">
+                <div ref={containerRef} className="mx-auto flex h-full w-full max-w-6xl gap-3 px-6 pb-6">
                     <div className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${detail ? "rounded-2xl border border-border/40 bg-muted/10" : ""}`}>{listColumn}</div>
                     {detail ? (
                         <>
