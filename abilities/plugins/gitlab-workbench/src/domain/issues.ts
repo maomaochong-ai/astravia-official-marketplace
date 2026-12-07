@@ -98,7 +98,14 @@ export async function fetchIssue(
     host: string,
     path: string,
     iid: number,
-): Promise<{ description?: string | null; notesCount?: number; notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }> }> {
+): Promise<{
+    description?: string | null;
+    webUrl?: string;
+    state?: string;
+    labels?: string[];
+    notesCount?: number;
+    notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>;
+}> {
     const project = await client.projectRef(host, path);
     const [issue, notes] = await Promise.all([
         client.api<Record<string, unknown>>(`projects/${project}/issues/${iid}`, { host }).catch(() => null),
@@ -106,6 +113,9 @@ export async function fetchIssue(
     ]);
     return {
         description: issue && typeof issue.description === "string" ? issue.description : null,
+        webUrl: issue && typeof issue.web_url === "string" ? issue.web_url : undefined,
+        state: issue && typeof issue.state === "string" ? issue.state : undefined,
+        labels: issue && Array.isArray(issue.labels) ? (issue.labels as unknown[]).filter((entry): entry is string => typeof entry === "string") : undefined,
         notesCount: issue && typeof issue.user_notes_count === "number" ? issue.user_notes_count : undefined,
         notes: Array.isArray(notes) ? notes.filter((note) => !note.system) : [],
     };

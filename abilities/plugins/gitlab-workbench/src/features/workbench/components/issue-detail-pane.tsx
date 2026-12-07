@@ -4,6 +4,8 @@ import type { IssueRow } from "../../../domain/issues";
 import type { RemoteTarget } from "../../../domain/instance";
 import { fetchIssue as fetchIssueDetail } from "../../../domain/issues";
 import { issuePrompt, replyPrompt } from "../../../domain/handoff-prompts";
+import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
+import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -28,6 +30,9 @@ export function IssueDetailPane({
     const { t, locale } = useTranslation();
     const [detail, setDetail] = useState<{ description?: string | null; notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string }> } | null>(null);
     const [error, setError] = useState<unknown>(null);
+    const [refreshTick, setRefreshTick] = useState(0);
+    const [draft, setDraft] = useState<{ kind: "comment" | "add-labels"; value: string } | null>(null);
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -39,7 +44,23 @@ export function IssueDetailPane({
         return () => {
             live = false;
         };
-    }, [deps.client, target.host, target.path, issue.iid]);
+    }, [deps.client, target.host, target.path, issue.iid, refreshTick]);
+
+    /** 直接跑一条写操作；评论与标签先要输入。 */
+    const run = async (action: WriteAction) => {
+        setSending(true);
+        try {
+            const request = { host: target.host, project: target.path, iid: issue.iid, scope: "issue" as const };
+            await runWrite(deps.client, planWrite(action, request), request);
+            deps.notify(t("dialog.sent"));
+            setRefreshTick((tick) => tick + 1);
+        } catch (reason) {
+            deps.notify(reason instanceof Error ? reason.message : String(reason), reason);
+        } finally {
+            setSending(false);
+            setDraft(null);
+        }
+    };
 
     const hand = (prompt: string) => {
         deps.insertPrompt(prompt);
@@ -91,6 +112,30 @@ export function IssueDetailPane({
                                 {t("items.action.draftReply")}
                             </button>
                         ) : null}
+                        <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => setDraft({ kind: "comment", value: "" })}
+                            className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent disabled:opacity-50"
+                        >
+                            {t("mr.action.comment")}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => setDraft({ kind: "add-labels", value: issue.labels.join(",") })}
+                            className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                        >
+                            {t("dialog.addLabels")}
+                        </button>
+                        <button
+                            type="button"
+                            disabled={sending}
+                            onClick={() => void run({ kind: issue.state === "opened" ? "close" : "reopen" })}
+                            className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                        >
+                            {issue.state === "opened" ? t("mr.action.close") : t("mr.action.reopen")}
+                        </button>
                         {issue.web_url ? (
                             <button
                                 type="button"
@@ -145,6 +190,44 @@ export function IssueDetailPane({
                     </section>
                 </div>
             </div>
+            {draft ? (
+                <PluginDialog
+                    title={draft.kind === "comment" ? t("mr.action.comment") : t("dialog.addLabels")}
+                    onClose={() => setDraft(null)}
+                    footer={
+                        <>
+                            <button type="button" onClick={() => setDraft(null)} className="rounded-md px-2.5 py-1 text-[12px] text-muted-foreground hover:bg-accent">
+                                {t("common.cancel")}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={sending || !draft.value.trim()}
+                                onClick={() => void run(draft.kind === "comment" ? { kind: "comment", body: draft.value.trim() } : { kind: "add-labels", labels: draft.value.trim() })}
+                                className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                            >
+                                {t("dialog.send")}
+                            </button>
+                        </>
+                    }
+                >
+                    {draft.kind === "comment" ? (
+                        <textarea
+                            value={draft.value}
+                            onChange={(event) => setDraft({ kind: "comment", value: event.target.value })}
+                            rows={5}
+                            placeholder={t("dialog.commentPlaceholder")}
+                            className="w-full resize-y rounded-lg border border-border/50 bg-background/70 p-2 text-[12.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                    ) : (
+                        <input
+                            value={draft.value}
+                            onChange={(event) => setDraft({ kind: "add-labels", value: event.target.value })}
+                            placeholder={t("dialog.labelsPlaceholder")}
+                            className="h-8 w-full rounded-lg border border-border/50 bg-background/70 px-2 text-[12.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                    )}
+                </PluginDialog>
+            ) : null}
         </section>
     );
 }

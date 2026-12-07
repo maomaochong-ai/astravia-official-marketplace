@@ -24,6 +24,8 @@ export type PendingWrite =
     | { kind: "merge" }
     | { kind: "close" }
     | { kind: "reopen" }
+    | { kind: "add-labels"; labels: string }
+    | { kind: "remove-labels"; labels: string }
     | PipelineWrite;
 
 interface DetailState {
@@ -258,6 +260,13 @@ export function MergeRequestDetailPane({
                     </Card>
 
                     <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => onWrite({ kind: "add-labels", labels: (mr.labels ?? []).join(",") })}
+                            className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        >
+                            {t("dialog.addLabels")}
+                        </button>
                         <button
                             type="button"
                             onClick={() => onWrite({ kind: mr.state === "opened" ? "close" : "reopen" })}

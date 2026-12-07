@@ -10,6 +10,7 @@ import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
+import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 type Tab = "overview" | "changes" | "discussion" | "pipeline";
@@ -44,6 +45,10 @@ export function ItemDialog({
     const [jobs, setJobs] = useState<Array<{ id: number; name: string; status: string }>>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
+    const [refreshTick, setRefreshTick] = useState(0);
+    /** 需要输入内容的写操作（评论正文 / 标签）。 */
+    const [draft, setDraft] = useState<{ kind: "comment" | "add-labels"; value: string } | null>(null);
+    const [sending, setSending] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -83,13 +88,29 @@ export function ItemDialog({
         return () => {
             live = false;
         };
-    }, [deps.client, target.host, target.path, kind, iid]);
+    }, [deps.client, target.host, target.path, kind, iid, refreshTick]);
 
     const failedJobs = useMemo(() => jobs.filter((job) => job.status === "failed").map((job) => job.name), [jobs]);
     const hand = (prompt: string) => {
         deps.insertPrompt(prompt);
         deps.notify(t("handoff.inserted"));
     };
+    /** 一条动作直接跑；`comment` / `add-labels` 先弹输入。 */
+    const run = async (action: WriteAction) => {
+        setSending(true);
+        try {
+            const request = { host: target.host, project: target.path, iid, scope: kind };
+            await runWrite(deps.client, planWrite(action, request), request);
+            deps.notify(t("dialog.sent"));
+            setRefreshTick((tick) => tick + 1);
+        } catch (reason) {
+            deps.notify(reason instanceof Error ? reason.message : String(reason), reason);
+        } finally {
+            setSending(false);
+            setDraft(null);
+        }
+    };
+
     const copyLink = (url: string | undefined) => {
         const fixed = rewriteWebUrl(url, publicHost(target.host, deps.store.getSettings().instances));
         if (!fixed) return;
@@ -116,9 +137,61 @@ export function ItemDialog({
             onClose={onClose}
             wide
             footer={
-                <button type="button" onClick={onClose} className="rounded-md bg-muted px-2.5 py-1 text-[12px] text-foreground hover:bg-accent">
-                    {t("common.close")}
-                </button>
+                <div className="flex w-full flex-wrap items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            deps.store.openProject(`${target.host}:${target.path}`);
+                            deps.openWorkbench();
+                            onClose();
+                        }}
+                        className="rounded-md bg-primary px-2.5 py-1 text-[11.5px] font-medium text-primary-foreground hover:bg-primary/90"
+                    >
+                        {t("items.deepDive")}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => copyLink(kind === "mr" ? mr?.web_url : undefined)}
+                        className="rounded-md bg-muted px-2.5 py-1 text-[11.5px] text-foreground hover:bg-accent"
+                    >
+                        {t("common.copyLink")}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setRefreshTick((tick) => tick + 1)}
+                        className="rounded-md px-2 py-1 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                    >
+                        {t("view.refresh")}
+                    </button>
+                    <span className="flex-1" />
+                    <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => setDraft({ kind: "comment", value: "" })}
+                        className="rounded-md px-2 py-1 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    >
+                        {t("mr.action.comment")}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => setDraft({ kind: "add-labels", value: (kind === "mr" ? (mr?.labels ?? []) : []).join(",") })}
+                        className="rounded-md px-2 py-1 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    >
+                        {t("dialog.addLabels")}
+                    </button>
+                    <button
+                        type="button"
+                        disabled={sending}
+                        onClick={() => void run({ kind: state === "opened" ? "close" : "reopen" })}
+                        className="rounded-md px-2 py-1 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+                    >
+                        {state === "opened" ? t("mr.action.close") : t("mr.action.reopen")}
+                    </button>
+                    <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground">
+                        {t("common.close")}
+                    </button>
+                </div>
             }
         >
             <div className="flex min-h-0 flex-col gap-2">
@@ -321,6 +394,53 @@ export function ItemDialog({
                     ) : null}
                 </div>
             </div>
+            {draft ? (
+                <PluginDialog
+                    title={draft.kind === "comment" ? t("mr.action.comment") : t("dialog.addLabels")}
+                    onClose={() => setDraft(null)}
+                    footer={
+                        <>
+                            <button type="button" onClick={() => setDraft(null)} className="rounded-md px-2.5 py-1 text-[12px] text-muted-foreground hover:bg-accent">
+                                {t("common.cancel")}
+                            </button>
+                            <button
+                                type="button"
+                                disabled={sending || (draft.kind === "comment" ? !draft.value.trim() : !draft.value.trim())}
+                                onClick={() =>
+                                    void run(
+                                        draft.kind === "comment"
+                                            ? { kind: "comment", body: draft.value.trim() }
+                                            : { kind: "add-labels", labels: draft.value.trim() },
+                                    )
+                                }
+                                className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                            >
+                                {t("dialog.send")}
+                            </button>
+                        </>
+                    }
+                >
+                    {draft.kind === "comment" ? (
+                        <textarea
+                            value={draft.value}
+                            onChange={(event) => setDraft({ kind: "comment", value: event.target.value })}
+                            rows={5}
+                            placeholder={t("dialog.commentPlaceholder")}
+                            className="w-full resize-y rounded-lg border border-border/50 bg-background/70 p-2 text-[12.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                    ) : (
+                        <div className="flex flex-col gap-1">
+                            <input
+                                value={draft.value}
+                                onChange={(event) => setDraft({ kind: "add-labels", value: event.target.value })}
+                                placeholder={t("dialog.labelsPlaceholder")}
+                                className="h-8 w-full rounded-lg border border-border/50 bg-background/70 px-2 text-[12.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            <p className="m-0 text-[11px] text-muted-foreground">{t("dialog.labelsHint")}</p>
+                        </div>
+                    )}
+                </PluginDialog>
+            ) : null}
         </PluginDialog>
     );
 }

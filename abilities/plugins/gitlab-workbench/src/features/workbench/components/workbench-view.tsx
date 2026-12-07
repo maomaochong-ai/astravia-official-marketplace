@@ -67,7 +67,9 @@ type PendingWrite =
     | { kind: "retry-pipeline"; pipelineId: number }
     | { kind: "cancel-pipeline"; pipelineId: number }
     | { kind: "retry-job"; jobId: number }
-    | { kind: "cancel-job"; jobId: number };
+    | { kind: "cancel-job"; jobId: number }
+    | { kind: "add-labels"; labels: string }
+    | { kind: "remove-labels"; labels: string };
 
 /**
  * The GitLab page, in the shape of a mail client: a list on the left, the open item on the right.

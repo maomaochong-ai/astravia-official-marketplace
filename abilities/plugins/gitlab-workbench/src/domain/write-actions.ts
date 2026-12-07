@@ -19,13 +19,18 @@ export type WriteAction =
     | { kind: "retry-pipeline"; pipelineId: number }
     | { kind: "cancel-pipeline"; pipelineId: number }
     | { kind: "retry-job"; jobId: number }
-    | { kind: "cancel-job"; jobId: number };
+    | { kind: "cancel-job"; jobId: number }
+    /** 加标签 / 去标签：合并请求与 Issue 同一个端点形状。 */
+    | { kind: "add-labels"; labels: string }
+    | { kind: "remove-labels"; labels: string };
 
 export interface WriteRequest {
     host: string;
     project: string;
-    /** Required for merge-request actions. */
+    /** Required for merge-request / issue actions. */
     iid?: number;
+    /** 默认按合并请求；`issue` 时换成 `/issues/:iid`。 */
+    scope?: "mr" | "issue";
 }
 
 export interface PlannedWrite {
@@ -44,7 +49,8 @@ export interface PlannedWrite {
  */
 export function planWrite(action: WriteAction, request: WriteRequest): PlannedWrite {
     const project = `projects/${projectId(request.project)}`;
-    const mr = `${project}/merge_requests/${request.iid ?? 0}`;
+    const isIssue = request.scope === "issue";
+    const mr = `${project}/${isIssue ? "issues" : "merge_requests"}/${request.iid ?? 0}`;
     switch (action.kind) {
         case "comment":
             return { method: "POST", path: `${mr}/notes`, fields: { body: action.body }, title: "Comment" };
@@ -62,6 +68,10 @@ export function planWrite(action: WriteAction, request: WriteRequest): PlannedWr
             return { method: "PUT", path: mr, fields: { state_event: "close" }, title: "Close" };
         case "reopen":
             return { method: "PUT", path: mr, fields: { state_event: "reopen" }, title: "Reopen" };
+        case "add-labels":
+            return { method: "PUT", path: mr, fields: { add_labels: action.labels }, title: "Add labels" };
+        case "remove-labels":
+            return { method: "PUT", path: mr, fields: { remove_labels: action.labels }, title: "Remove labels" };
         case "retry-pipeline":
             return { method: "POST", path: `${project}/pipelines/${action.pipelineId}/retry`, fields: {}, title: "Retry pipeline" };
         case "cancel-pipeline":
