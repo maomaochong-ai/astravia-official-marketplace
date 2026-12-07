@@ -5,7 +5,7 @@ import type { RemoteTarget } from "../../../domain/instance";
 import { type MergeRequestRow, listMergeRequests } from "../../../domain/merge-requests";
 import { type CommitRow, type MemberRow, type MilestoneRow, accessLabel, fetchCommit, listCommits, listMembers, listMilestones, type CommitDetail } from "../../../domain/project-extras";
 import { listBranches } from "../../../domain/repository";
-import { webBase } from "../../../domain/web-links";
+import { publicHost, webBase } from "../../../domain/web-links";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { ChipGroup, RefSelect, SearchField } from "./list-toolbar";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
@@ -160,7 +160,7 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
                     <div className="mt-1.5 flex flex-wrap items-center gap-1">
                         <button
                             type="button"
-                            onClick={() => deps.openExternal(`${webBase(project.host)}/${project.path}/-/commit/${commit.id}`)}
+                            onClick={() => deps.openExternal(`${webBase(publicHost(project.host, deps.store.getSettings().instances))}/${project.path}/-/commit/${commit.id}`)}
                             className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-foreground hover:bg-accent"
                         >
                             {t("common.openInGitlab")}

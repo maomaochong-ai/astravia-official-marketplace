@@ -109,11 +109,14 @@ export function BranchCard({
                 </span>
             </header>
 
-            <div className="grid grid-cols-3 gap-1.5">
-                <Counter icon="icon-[solar--arrow-up-linear]" label={t("branch.ahead")} value={status.ahead} active={(status.ahead ?? 0) > 0} />
-                <Counter icon="icon-[solar--arrow-down-linear]" label={t("branch.behind")} value={status.behind} active={(status.behind ?? 0) > 0} />
-                <Counter icon="icon-[solar--document-text-linear]" label={t("branch.changed")} value={status.changed} active={status.changed > 0} />
-            </div>
+            {/* 三格都空时只留一行：三块「0」占 ~80px 说「什么都没发生」。 */}
+            {(status.ahead ?? 0) > 0 || (status.behind ?? 0) > 0 || status.changed > 0 ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                    <Counter icon="icon-[solar--arrow-up-linear]" label={t("branch.ahead")} value={status.ahead} active={(status.ahead ?? 0) > 0} />
+                    <Counter icon="icon-[solar--arrow-down-linear]" label={t("branch.behind")} value={status.behind} active={(status.behind ?? 0) > 0} />
+                    <Counter icon="icon-[solar--document-text-linear]" label={t("branch.changed")} value={status.changed} active={status.changed > 0} />
+                </div>
+            ) : null}
 
             {status.lastCommit ? (
                 <p className="m-0 flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -152,6 +155,15 @@ export function BranchCard({
 
 function SuggestionBlock({ suggestion, status, onInsert }: { suggestion: BranchSuggestion; status: BranchStatus; onInsert: (step: Exclude<BranchSuggestion, "clean">) => void }) {
     const { t } = useTranslation();
+    // 「干净」是最常见的状态，用一行说明即可，不必撑成一块卡片。
+    if (suggestion === "clean") {
+        return (
+            <p className="m-0 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span aria-hidden="true" className="icon-[solar--check-circle-linear] size-3.5 shrink-0 text-emerald-500" />
+                {t("branch.next.clean.title", { changed: status.changed, behind: status.behind ?? 0, ahead: status.ahead ?? 0 })}
+            </p>
+        );
+    }
     const icon: Record<BranchSuggestion, string> = {
         "commit-and-mr": "icon-[solar--git-pull-request-linear]",
         pull: "icon-[solar--download-linear]",
@@ -166,12 +178,10 @@ function SuggestionBlock({ suggestion, status, onInsert }: { suggestion: BranchS
             title={t(`branch.next.${suggestion}.title`, params)}
             body={t(`branch.next.${suggestion}.body`, params)}
             action={
-                suggestion === "clean" ? undefined : (
-                    <Button size="sm" variant="primary" onClick={() => onInsert(suggestion)}>
-                        <span aria-hidden="true" className="icon-[solar--magic-stick-3-linear] size-3.5" />
-                        {t(`branch.next.${suggestion}.action`)}
-                    </Button>
-                )
+                <Button size="sm" variant="primary" onClick={() => onInsert(suggestion)}>
+                    <span aria-hidden="true" className="icon-[solar--magic-stick-3-linear] size-3.5" />
+                    {t(`branch.next.${suggestion}.action`)}
+                </Button>
             }
         />
     );
@@ -227,8 +237,18 @@ function MergeRequestBlock({
                     </Button>
                 ) : null}
                 {mr.web_url ? (
-                    <Button size="sm" variant="ghost" onClick={() => deps.openExternal(rewriteWebUrl(mr.web_url, publicHost(target.host, deps.store.getSettings().instances))!)}>
-                        {t("common.openInGitlab")}
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                            const url = rewriteWebUrl(mr.web_url, publicHost(target.host, deps.store.getSettings().instances));
+                            if (url) void navigator.clipboard?.writeText(url).then(
+                                () => deps.notify(t("common.copied")),
+                                () => deps.openExternal(url),
+                            );
+                        }}
+                    >
+                        {t("common.copyLink")}
                     </Button>
                 ) : null}
             </div>

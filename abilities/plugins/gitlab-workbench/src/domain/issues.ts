@@ -92,6 +92,25 @@ export async function fetchIssueCounts(client: GlabClient, host: string, path: s
 }
 
 /** Notes on an issue, oldest first — the order they were written in. */
+/** One issue with its description and the discussion around it. */
+export async function fetchIssue(
+    client: GlabClient,
+    host: string,
+    path: string,
+    iid: number,
+): Promise<{ description?: string | null; notesCount?: number; notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }> }> {
+    const project = await client.projectRef(host, path);
+    const [issue, notes] = await Promise.all([
+        client.api<Record<string, unknown>>(`projects/${project}/issues/${iid}`, { host }).catch(() => null),
+        fetchIssueNotes(client, host, path, iid).catch(() => []),
+    ]);
+    return {
+        description: issue && typeof issue.description === "string" ? issue.description : null,
+        notesCount: issue && typeof issue.user_notes_count === "number" ? issue.user_notes_count : undefined,
+        notes: Array.isArray(notes) ? notes.filter((note) => !note.system) : [],
+    };
+}
+
 export async function fetchIssueNotes(client: GlabClient, host: string, path: string, iid: number): Promise<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>> {
     const notes = await client
         .api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(`projects/${await client.projectRef(host, path)}/issues/${iid}/notes`, {

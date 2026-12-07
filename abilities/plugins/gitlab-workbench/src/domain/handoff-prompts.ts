@@ -78,6 +78,24 @@ export function triagePrompt(input: { target: RemoteTarget; mr: { iid: number; t
         .join("\n");
 }
 
+/** 起草回复：给一条能直接发出去的评论，不要模棱两可。 */
+export function replyPrompt(input: { target: RemoteTarget; item: { iid: number; title: string }; kind: "mr" | "issue"; latest?: string[] }): string {
+    const what = input.kind === "mr" ? "合并请求" : "Issue";
+    return [
+        `给 ${label(input.target, input.item)}「${input.item.title}」这条${what}起草一条回复。`,
+        input.latest?.length ? `最近的讨论：\n${input.latest.slice(-2).map((line) => `- ${line}`).join("\n")}` : null,
+        "",
+        "1. 先复述对方的问题或顾虑，确认你理解对了。",
+        "2. 给结论：同意 / 不同意 / 还需要什么信息，各自说清理由。",
+        "3. 需要我补动作的话，写成「我会在 X 之前做 Y」这种可核对的句子。",
+        "4. 控制在 150 字以内，不要客套话，不要分点罗列。",
+        "",
+        RULES,
+    ]
+        .filter((line): line is string => line !== null)
+        .join("\n");
+}
+
 /** Branch-level work: commit, push, pull, or open a merge request. */
 export function branchStepPrompt(input: {
     step: "commit-and-mr" | "pull" | "push-and-mr" | "create-mr";

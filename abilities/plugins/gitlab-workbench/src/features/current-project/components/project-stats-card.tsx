@@ -1,16 +1,12 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { useState } from "react";
 import type { ProjectFacts } from "../../../domain/merge-requests";
 import type { ProjectTotals } from "../../../domain/project-extras";
 import { compactNumber } from "../../../shared/formatters/compact-number";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 
-interface Metric {
-    key: string;
-    icon: string;
-    value: number | null;
-    label: string;
-    href: string;
-}
+/** 点数字要做什么：切到下方的列表并预置筛选，而不是打开浏览器。 */
+export type StatAction = "issue" | "mr" | "mine" | "members";
 
 /** 语言 → 圆点颜色。GitHub 的配色习惯，认不出来用中性色。 */
 const LANGUAGE_COLORS: Record<string, string> = {
@@ -33,42 +29,47 @@ const LANGUAGE_COLORS: Record<string, string> = {
     SQL: "#e38c00",
 };
 
+interface Metric {
+    key: StatAction;
+    icon: string;
+    value: number | null;
+    label: string;
+}
+
 /**
- * The project at a glance: description, six numbers, and one metadata line.
+ * The project at a glance: description, four numbers, and one metadata line.
  *
- * Same shape the GitHub panel uses — icon + label over a tabular number, each tile a link into
- * GitLab. The metadata line (language / license / default branch / last activity) is what tells you
- * "is this repo alive" without opening it.
+ * 只留「点了有内容可看」的四格：打开 Issue / 打开 MR / 待我处理 / 成员。星标与派生在自建实例上
+ * 几乎恒为 0，属于噪音。所有格子都在宿主内展开，不打开浏览器。
  */
 export function ProjectStatsCard({
     project,
     totals,
-    baseUrl,
+    members,
     openMergeRequests,
     assignedToMe,
     openIssues,
-    onOpen,
+    onAction,
     locale,
 }: {
     project: ProjectFacts | null;
     totals?: ProjectTotals | null;
-    /** `https://<对外域名>/<group>/<project>`，不用 API 返回的 web_url（可能是内网地址）。 */
-    baseUrl: string;
+    /** 成员用户名（点「成员」格时就地展开）。 */
+    members?: string[];
     openMergeRequests: number | null;
     assignedToMe: number | null;
     openIssues: number | null;
-    onOpen: (url: string) => void;
+    onAction: (action: StatAction) => void;
     locale: string;
 }) {
     const { t } = useTranslation();
-    const base = baseUrl;
+    const [showMembers, setShowMembers] = useState(false);
+
     const metrics: Metric[] = [
-        { key: "stars", icon: "icon-[solar--star-linear]", value: project?.star_count ?? 0, label: t("project.stat.stars"), href: `${base}/-/stargazers` },
-        { key: "forks", icon: "icon-[solar--code-square-linear]", value: project?.forks_count ?? 0, label: t("project.stat.forks"), href: `${base}/-/forks` },
-        { key: "issues", icon: "icon-[solar--clipboard-list-linear]", value: openIssues, label: t("project.stat.openIssues"), href: `${base}/-/issues` },
-        { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests, label: t("project.stat.openMrs"), href: `${base}/-/merge_requests` },
-        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe, label: t("project.stat.mine"), href: `${base}/-/merge_requests?scope=assigned_to_me` },
-        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: totals?.members ?? null, label: t("project.stat.members"), href: `${base}/-/project_members` },
+        { key: "issue", icon: "icon-[solar--clipboard-list-linear]", value: openIssues, label: t("project.stat.openIssues") },
+        { key: "mr", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests, label: t("project.stat.openMrs") },
+        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe, label: t("project.stat.mine") },
+        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: totals?.members ?? members?.length ?? null, label: t("project.stat.members") },
     ];
 
     const language = project?.language ?? null;
@@ -76,16 +77,22 @@ export function ProjectStatsCard({
     const dot = (language && LANGUAGE_COLORS[language]) || "#8b8b8b";
 
     return (
-        <section aria-label={t("stats.label")} className="flex flex-col gap-2 rounded-2xl bg-muted/50 p-3">
+        <section aria-label={t("stats.label")} className="flex flex-col gap-2 rounded-xl bg-muted/40 p-3">
             {project?.description ? <p className="m-0 line-clamp-2 text-[12px] leading-relaxed text-muted-foreground">{project.description}</p> : null}
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5">
                 {metrics.map((metric) => (
                     <button
                         key={metric.key}
                         type="button"
                         title={`${metric.label}: ${(metric.value ?? 0).toLocaleString(locale)}`}
-                        onClick={() => (metric.href ? onOpen(metric.href) : undefined)}
-                        className="flex flex-col items-start gap-0.5 rounded-xl bg-background/70 px-2.5 py-2 text-left transition-colors hover:bg-background"
+                        onClick={() => {
+                            if (metric.key === "members") {
+                                setShowMembers((value) => !value);
+                                return;
+                            }
+                            onAction(metric.key);
+                        }}
+                        className="flex flex-col items-start gap-0.5 rounded-lg bg-background/70 px-2 py-1.5 text-left transition-colors hover:bg-background"
                     >
                         <span className="flex w-full items-center gap-1 text-[10px] text-muted-foreground">
                             <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />
@@ -95,6 +102,16 @@ export function ProjectStatsCard({
                     </button>
                 ))}
             </div>
+            {showMembers && members?.length ? (
+                <p className="m-0 flex flex-wrap gap-1 text-[10.5px] text-muted-foreground">
+                    {members.slice(0, 12).map((name) => (
+                        <span key={name} className="rounded-full bg-background/70 px-1.5 py-0.5 font-mono">
+                            @{name}
+                        </span>
+                    ))}
+                    {members.length > 12 ? <span>+{members.length - 12}</span> : null}
+                </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-0.5 text-[10px] text-muted-foreground">
                 {language ? (
                     <span className="inline-flex items-center gap-1">
@@ -102,7 +119,7 @@ export function ProjectStatsCard({
                         {language}
                     </span>
                 ) : null}
-                {license ? <span className="truncate">{t("project.meta.license", { license })}</span> : null}
+                {license ? <span className="truncate">{license}</span> : null}
                 {project?.default_branch ? (
                     <span className="inline-flex items-center gap-1">
                         <span aria-hidden="true" className="icon-[solar--branching-paths-up-linear] size-3" />
@@ -110,7 +127,6 @@ export function ProjectStatsCard({
                     </span>
                 ) : null}
                 {totals?.milestones ? <span>{t("project.meta.milestones", { count: totals.milestones })}</span> : null}
-                {totals?.commits ? <span>{t("project.meta.commits", { count: totals.commits })}</span> : null}
                 {project?.last_activity_at ? <span title={project.last_activity_at}>{t("project.meta.pushed", { when: relativeTime(project.last_activity_at, locale) })}</span> : null}
             </div>
         </section>

@@ -39,22 +39,32 @@ const project = {
  * 列表行（图标 + 标题 + !编号 / 分支 / 作者 / 时间 + 右侧流水线状态）。
  */
 describe("project stats card", () => {
-    it("shows six clickable numbers and opens the matching GitLab page", async () => {
-        const onOpen = vi.fn();
-        render(<ProjectStatsCard project={project} baseUrl="https://gitlab.com/group/proj" openMergeRequests={12} assignedToMe={3} openIssues={7} onOpen={onOpen} locale="en" />);
+    it("switches the list instead of opening a browser tab", async () => {
+        const onAction = vi.fn();
+        render(
+            <ProjectStatsCard
+                project={project}
+                openMergeRequests={12}
+                assignedToMe={3}
+                openIssues={7}
+                onAction={onAction}
+                locale="en"
+            />,
+        );
 
         expect(screen.getByText("Offline-first editor")).toBeTruthy();
-        expect(screen.getByText(/1\.3K/i)).toBeTruthy();
         expect(screen.getByText("12")).toBeTruthy();
 
-        await userEvent.click(screen.getByTitle("Stars: 1,250"));
-        expect(onOpen).toHaveBeenCalledWith("https://gitlab.com/group/proj/-/stargazers");
-        await userEvent.click(screen.getByTitle(/Forks/));
-        expect(onOpen).toHaveBeenCalledWith("https://gitlab.com/group/proj/-/forks");
+        await userEvent.click(screen.getByTitle(/Open MRs/));
+        expect(onAction).toHaveBeenCalledWith("mr");
+        await userEvent.click(screen.getByTitle(/For you/));
+        expect(onAction).toHaveBeenCalledWith("mine");
+        // 点数字不再有「打开网页」这条路径。
+        expect(screen.queryByTitle(/^Stars:/)).toBeNull();
     });
 
     it("shows zero rather than a dash when a number is unknown", () => {
-        render(<ProjectStatsCard project={null} baseUrl="" openMergeRequests={null} assignedToMe={null} openIssues={null} onOpen={vi.fn()} locale="en" />);
+        render(<ProjectStatsCard project={null} openMergeRequests={null} assignedToMe={null} openIssues={null} onAction={vi.fn()} locale="en" />);
         // 用户要的是「没有就是 0」：横杠读起来像「坏了」，0 读起来像「确实没有」。
         expect(screen.queryByText("—")).toBeNull();
         expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(3);

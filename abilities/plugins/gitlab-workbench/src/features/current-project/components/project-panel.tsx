@@ -5,7 +5,7 @@ import { fetchIssueCounts } from "../../../domain/issues";
 import { type MergeRequestRow, type ProjectFacts, fetchPipeline, fetchProject, listMergeRequests, listPipelines } from "../../../domain/merge-requests";
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
 import { listProjectPipelines } from "../../../domain/pipelinese";
-import { type CommitRow, type ProjectTotals, fetchProjectTotals, listCommits } from "../../../domain/project-extras";
+import { type CommitRow, type MemberRow, type ProjectTotals, fetchProjectTotals, listCommits, listMembers } from "../../../domain/project-extras";
 import { diagnoseRemotePrompt } from "../../../domain/connect-guide";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
@@ -44,6 +44,7 @@ interface Overview {
     /** 最近的流水线（比单条状态更能说明当前是否健康）。 */
     pipelines: Array<{ id: number; status: string; ref?: string; web_url?: string }>;
     totals: ProjectTotals | null;
+    members: string[];
 }
 
 /**
@@ -58,6 +59,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
     const { cwd, active } = useActivityTabSafe();
     const probe = useProjectProbe(deps.probes, cwd);
     const [overview, setOverview] = useState<Overview | null>(null);
+    /** 统计卡点数字后交给事项区的筛选（`at` 让同一动作可以重复触发）。 */
+    const [itemRequest, setItemRequest] = useState<{ kind: "mr" | "issue"; mine: boolean; at: number } | null>(null);
     const linkInstances = deps.store.getSettings().instances;
     const [error, setError] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
@@ -111,7 +114,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
             const latest = pipelines[0] ?? null;
             const detail = latest ? await fetchPipeline(deps.client, host, path, latest.id).catch(() => null) : null;
             // 活动面板要「有用」而不是只报数字：把最近提交与最近流水线一起带出来。
-            const totals = await fetchProjectTotals(deps.client, host, path, branch?.name).catch(() => null);
+            const [totals, memberPage] = await Promise.all([
+                fetchProjectTotals(deps.client, host, path, branch?.name).catch(() => null),
+                listMembers(deps.client, host, path, { perPage: 100 }).catch(() => null),
+            ]);
             const [recentCommits, recentPipelines] = await Promise.all([
                 listCommits(deps.client, host, path, { page: 1, perPage: 5, ref: branch?.name }).catch(() => null),
                 listProjectPipelines(deps.client, host, path, { perPage: 4 }).catch(() => null),
@@ -127,6 +133,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 pipeline: latest ? { id: latest.id, status: latest.status, ref: latest.ref ?? ref, web_url: latest.web_url } : (detail?.pipeline ?? null),
                 items: open?.items ?? [],
                 totals,
+                members: ((memberPage?.items ?? []) as MemberRow[]).map((member) => member.username).filter(Boolean),
                 commits: recentCommits?.items ?? [],
                 pipelines: recentPipelines?.items ?? [],
             });
@@ -299,11 +306,15 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 <ProjectStatsCard
                     project={overview?.project ?? null}
                     totals={overview?.totals ?? null}
-                    baseUrl={`${webBase(publicHost(target.host, deps.store.getSettings().instances))}/${target.path}`}
+                    members={overview?.members ?? []}
                     openMergeRequests={overview?.openMergeRequests ?? null}
                     assignedToMe={overview?.assignedToMe ?? null}
                     openIssues={overview?.openIssues ?? null}
-                    onOpen={deps.openExternal}
+                    onAction={(action) => {
+                        // 点数字＝在宿主内看内容：切到事项区并预置筛选，不打开浏览器。
+                        if (action === "members") return;
+                        setItemRequest({ kind: action === "issue" ? "issue" : "mr", mine: action === "mine", at: Date.now() });
+                    }}
                     locale={locale}
                 />
 
@@ -321,40 +332,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }) {
                 ) : null}
 
                 {/* 没有打开的合并请求时整块不渲染：一句「没有」占掉半屏没有信息量。 */}
-                {/* 快捷入口：常用的四个页面，省掉「先去打开工作台再切 tab」。 */}
-                {overview ? (
-                    <div className="mt-2 flex flex-wrap items-center gap-1 px-1">
-                        {(
-                            [
-                                ["mergeRequests", "icon-[solar--git-pull-request-linear]", `/-/merge_requests`],
-                                ["issues", "icon-[solar--clipboard-list-linear]", `/-/issues`],
-                                ["pipelines", "icon-[solar--play-circle-linear]", `/-/pipelines`],
-                                ["files", "icon-[solar--folder-with-files-linear]", `/-/tree/${encodeURIComponent(overview.branch?.name ?? overview.project?.default_branch ?? "main")}`],
-                            ] as const
-                        ).map(([key, icon, suffix]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                onClick={() => deps.openExternal(`${webBase(publicHost(target.host, linkInstances))}/${target.path}${suffix}`)}
-                                className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
-                            >
-                                <span aria-hidden="true" className={`${icon} size-3 shrink-0 text-muted-foreground`} />
-                                {t(`tab.${key}`)}
-                            </button>
-                        ))}
-                        <button
-                            type="button"
-                            onClick={() => deps.openProject(target)}
-                            className="ml-auto inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
-                        >
-                            <span aria-hidden="true" className="icon-[solar--maximize-square-2-linear] size-3 shrink-0 text-muted-foreground" />
-                            {t("project.openInWorkbench")}
-                        </button>
-                    </div>
-                ) : null}
-
-                {/* 首屏只给三条：更多的事去侧栏，别在对话里滚动。 */}
-                <ProjectItems deps={deps} target={target} active={active} limit={3} />
+                <ProjectItems deps={deps} target={target} active={active} limit={3} filterRequest={itemRequest} />
             </div>
         </div>
     );

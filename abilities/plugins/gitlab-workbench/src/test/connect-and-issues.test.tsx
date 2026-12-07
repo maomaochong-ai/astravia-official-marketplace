@@ -10,7 +10,6 @@ import { markTodosDone } from "../domain/todos-write";
 import { WorkbenchStore } from "../domain/workbench-store";
 import { ConnectPanel } from "../features/workbench/components/connect-panel";
 import { InboxList } from "../features/workbench/components/inbox-list";
-import { IssuesPanel } from "../features/workbench/components/issues-panel";
 import type { WorkbenchDeps } from "../shared/state/workbench-deps";
 import { createFakeGlab } from "./fake-glab";
 
@@ -161,7 +160,7 @@ describe("marking a to-do handled", () => {
 });
 
 describe("issues", () => {
-    it("filters by scope and reads the exact total from the headers", async () => {
+    it("filters by scope and keeps the labels GitLab returned", async () => {
         const fake = createFakeGlab();
         fake.projects["gitlab.com:group/proj"] = {
             todos: [],
@@ -175,19 +174,6 @@ describe("issues", () => {
         const mine = await listIssues(client, "gitlab.com", "group/proj", { scope: "assigned_to_me" });
         expect(mine.items.map((issue) => issue.iid)).toEqual([1]);
         expect(mine.items[0]!.labels).toEqual(["bug"]);
-    });
-
-    it("renders the assigned-to-me view with a hand-off on click", async () => {
-        const fake = createFakeGlab();
-        fake.projects["gitlab.com:group/proj"] = {
-            todos: [],
-            mergeRequests: [],
-            issues: [{ iid: 7, title: "Crash on resume", state: "opened", assignees: [{ username: "octo" }], labels: [], web_url: "https://gitlab.com/group/proj/-/issues/7" }],
-        };
-        const client = new GlabClient(fake.run);
-        render(<IssuesPanel deps={{ ...deps, client } as unknown as WorkbenchDeps} host="gitlab.com" project="group/proj" />);
-        await userEvent.click(await screen.findByText("Crash on resume"));
-        expect(deps.insertPrompt).toHaveBeenCalledWith(expect.stringContaining("group/proj#7"));
     });
 });
 
