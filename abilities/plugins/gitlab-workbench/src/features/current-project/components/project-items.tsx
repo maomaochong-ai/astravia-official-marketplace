@@ -8,6 +8,7 @@ import type { RemoteTarget } from "../../../domain/instance";
 import { pipelineTone } from "../../../domain/gitlab-types";
 import { type MemberRow, listMembers } from "../../../domain/project-extras";
 import { EmptyState } from "../../../shared/components/empty-state";
+import { SelectMenu } from "../../../shared/components/select-menu";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
@@ -15,7 +16,6 @@ import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 const PER_PAGE = 20;
 /** 面板里所有下拉共用一个类名，避免看起来像两套控件。 */
-const SELECT_CLASS = "h-6 w-full rounded-md border border-border/50 bg-muted/50 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const SEARCH_DEBOUNCE_MS = 250;
 
 type Row = MergeRequestRow | IssueRow;
@@ -200,89 +200,68 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                         {extra ? <span className="absolute -top-0.5 -right-0.5 flex size-3 items-center justify-center rounded-full bg-primary text-[8px] font-semibold text-primary-foreground">{extra}</span> : null}
                     </button>
                     {filtersOpen ? (
-                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 w-60 rounded-xl border border-border/60 bg-popover p-2 shadow-lg">
+                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 w-64 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl">
                             <FilterRow label={t("items.filter.kind")}>
-                                <select
+                                <SelectMenu
+                                    label={t("items.filter.kind")}
                                     value={filter.kind}
-                                    onChange={(event) => {
-                                        const kind = event.target.value as ItemKind;
+                                    options={[
+                                        { value: "mr", label: t("items.kind.mr") },
+                                        { value: "issue", label: t("items.kind.issue") },
+                                    ]}
+                                    onChange={(next) => {
+                                        const kind = next as ItemKind;
                                         setFilter((current) => ({
                                             ...current,
                                             kind,
                                             state: kind === "issue" && current.state === "merged" ? "opened" : current.state,
                                         }));
                                     }}
-                                    aria-label={t("items.filter.kind")}
-                                    className={SELECT_CLASS}
-                                >
-                                    <option value="mr">{t("items.kind.mr")}</option>
-                                    <option value="issue">{t("items.kind.issue")}</option>
-                                </select>
+                                />
                             </FilterRow>
                             <FilterRow label={t("items.filter.label")}>
-                                <select
+                                <SelectMenu
+                                    label={t("items.filter.label")}
                                     value={filter.labels}
-                                    onChange={(event) => setFilter((current) => ({ ...current, labels: event.target.value }))}
-                                    aria-label={t("items.filter.label")}
-                                    className={SELECT_CLASS}
-                                >
-                                    <option value="">{t("items.filter.anyLabel")}</option>
-                                    {labelOptions.map((name) => (
-                                        <option key={name} value={name}>
-                                            {name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={[{ value: "", label: t("items.filter.anyLabel") }, ...labelOptions.map((name) => ({ value: name, label: name, dot: labels.find((label) => label.name === name)?.color }))]}
+                                    onChange={(next) => setFilter((current) => ({ ...current, labels: next }))}
+                                />
                             </FilterRow>
                             <FilterRow label={t("items.filter.assignee")}>
-                                <select
+                                <SelectMenu
+                                    label={t("items.filter.assignee")}
                                     value={filter.assignee}
-                                    onChange={(event) => setFilter((current) => ({ ...current, assignee: event.target.value }))}
-                                    aria-label={t("items.filter.assignee")}
-                                    className={SELECT_CLASS}
-                                >
-                                    <option value="">{t("items.filter.anyone")}</option>
-                                    {members.map((member) => (
-                                        <option key={member.username} value={member.username}>
-                                            @{member.username}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={[{ value: "", label: t("items.filter.anyone") }, ...members.map((member) => ({ value: member.username, label: `@${member.username}` }))]}
+                                    onChange={(next) => setFilter((current) => ({ ...current, assignee: next }))}
+                                />
                             </FilterRow>
                             <FilterRow label={t("items.filter.author")}>
-                                <select
+                                <SelectMenu
+                                    label={t("items.filter.author")}
                                     value={filter.author}
-                                    onChange={(event) => setFilter((current) => ({ ...current, author: event.target.value }))}
-                                    aria-label={t("items.filter.author")}
-                                    className={SELECT_CLASS}
-                                >
-                                    <option value="">{t("items.filter.anyone")}</option>
-                                    {members.map((member) => (
-                                        <option key={member.username} value={member.username}>
-                                            @{member.username}
-                                        </option>
-                                    ))}
-                                </select>
+                                    options={[{ value: "", label: t("items.filter.anyone") }, ...members.map((member) => ({ value: member.username, label: `@${member.username}` }))]}
+                                    onChange={(next) => setFilter((current) => ({ ...current, author: next }))}
+                                />
                             </FilterRow>
                             <FilterRow label={t("items.filter.sort")}>
-                                <select
+                                <SelectMenu
+                                    label={t("items.filter.sort")}
                                     value={`${filter.orderBy}:${filter.sort}`}
-                                    onChange={(event) => {
-                                        const [orderBy, sort] = event.target.value.split(":");
+                                    options={[
+                                        { value: "updated_at:desc", label: t("items.sort.updatedDesc") },
+                                        { value: "updated_at:asc", label: t("items.sort.updatedAsc") },
+                                        { value: "created_at:desc", label: t("items.sort.createdDesc") },
+                                        { value: "created_at:asc", label: t("items.sort.createdAsc") },
+                                    ]}
+                                    onChange={(next) => {
+                                        const [orderBy, sort] = next.split(":");
                                         setFilter((current) => ({
                                             ...current,
                                             orderBy: orderBy === "created_at" ? "created_at" : "updated_at",
                                             sort: sort === "asc" ? "asc" : "desc",
                                         }));
                                     }}
-                                    aria-label={t("items.filter.sort")}
-                                    className={SELECT_CLASS}
-                                >
-                                    <option value="updated_at:desc">{t("items.sort.updatedDesc")}</option>
-                                    <option value="updated_at:asc">{t("items.sort.updatedAsc")}</option>
-                                    <option value="created_at:desc">{t("items.sort.createdDesc")}</option>
-                                    <option value="created_at:asc">{t("items.sort.createdAsc")}</option>
-                                </select>
+                                />
                             </FilterRow>
                             <label className="mt-1 flex items-center gap-1.5 text-[11px] text-foreground">
                                 <input type="checkbox" checked={filter.mine} onChange={(event) => setFilter((current) => ({ ...current, mine: event.target.checked }))} />
@@ -329,7 +308,7 @@ export function ProjectItems({ deps, target, active }: { deps: WorkbenchDeps; ta
                                 <button
                                     type="button"
                                     onClick={() => deps.store.openPreview({ host: target.host, project: target.path, iid })}
-                                    className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent/45"
+                                    className="flex w-full items-start gap-2 rounded-lg border border-transparent bg-background/25 px-2 py-1.5 text-left hover:border-border/40 hover:bg-accent/40"
                                 >
                                     <span
                                         aria-hidden="true"

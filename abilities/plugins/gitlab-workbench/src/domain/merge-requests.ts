@@ -147,20 +147,31 @@ export interface FileDiff {
 }
 
 export async function fetchMergeRequestDiffs(client: GlabClient, host: string, path: string, iid: number): Promise<FileDiff[]> {
-    const body = await client.api<Array<Record<string, unknown>>>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}/diffs`, {
-        host,
-        fields: { per_page: 100 },
-    });
-    if (!Array.isArray(body)) return [];
-    return body.map((entry) => ({
-        old_path: String(entry.old_path ?? ""),
-        new_path: String(entry.new_path ?? ""),
-        new_file: Boolean(entry.new_file),
-        deleted_file: Boolean(entry.deleted_file),
-        renamed_file: Boolean(entry.renamed_file),
-        // Large diffs come back without `diff`; say so rather than showing a blank file.
-        diff: typeof entry.diff === "string" ? entry.diff : "",
-    }));
+    const base = `projects/${await client.projectRef(host, path)}/merge_requests/${iid}`;
+    // `/diffs` 是较新的端点：实测有实例直接 404。退回 `/changes`（老端点，内容是同一份 diff）。
+    try {
+        const body = await client.api<Array<Record<string, unknown>>>(`${base}/diffs`, { host, fields: { per_page: 100 } });
+        if (Array.isArray(body) && body.length) return body.map(toFileDiff);
+    } catch {
+        // 继续用 /changes
+    }
+    try {
+        const changes = await client.api<{ changes?: Array<Record<string, unknown>> }>(`${base}/changes`, { host });
+        return Array.isArray(changes?.changes) ? changes.changes.map(toFileDiff) : [];
+    } catch {
+        return [];
+    }
+}
+
+function toFileDiff(raw: Record<string, unknown>): FileDiff {
+    return {
+        old_path: String(raw.old_path ?? ""),
+        new_path: String(raw.new_path ?? ""),
+        new_file: Boolean(raw.new_file),
+        deleted_file: Boolean(raw.deleted_file),
+        renamed_file: Boolean(raw.renamed_file),
+        diff: typeof raw.diff === "string" ? raw.diff : "",
+    };
 }
 
 export interface DiscussionNote {

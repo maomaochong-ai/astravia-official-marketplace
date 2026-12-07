@@ -351,20 +351,24 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
     const { t, locale } = useTranslation();
     const [detail, setDetail] = useState<CommitDetail | null>(null);
     const [error, setError] = useState<unknown>(null);
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         let live = true;
         setDetail(null);
+        setError(null);
+        setLoading(true);
         void fetchCommit(deps.client, project.host, project.path, commit.id)
             .then((result) => live && setDetail(result))
-            .catch((reason: unknown) => live && setError(reason));
+            .catch((reason: unknown) => live && setError(reason))
+            .finally(() => live && setLoading(false));
         return () => {
             live = false;
         };
     }, [deps.client, project.host, project.path, commit.id]);
 
     return (
-        <section className="flex h-full min-h-0 flex-col" aria-label={t("commits.detail")}>
+        <section className="flex h-full min-h-0 flex-col bg-background/65 backdrop-blur-xl" aria-label={t("commits.detail")}>
             <header className="flex shrink-0 items-start gap-2 border-b border-border/40 px-4 py-3">
                 <span className="min-w-0 flex-1">
                     <span className="block text-[11px] font-mono text-muted-foreground">{commit.shortId}</span>
@@ -399,11 +403,14 @@ export function CommitDetailPane({ deps, project, commit, onClose }: { deps: Wor
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-1">
                 {error ? <p className="m-0 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
-                {detail?.message ? (
-                    <pre className="m-0 mb-3 max-h-40 overflow-y-auto rounded-lg bg-muted/50 px-2.5 py-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground">
-                        {detail.message}
+                {/* 提交信息永远有：detail 没到就用列表行里的标题，别让人对着空白等。 */}
+                <div className="mx-auto mb-2.5 w-full max-w-[86%] rounded-xl border border-border/40 bg-muted/25 px-3 py-2">
+                    <p className="m-0 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("commits.message")}</p>
+                    <pre className="m-0 mt-1 max-h-52 overflow-y-auto font-mono text-[11.5px] leading-relaxed whitespace-pre-wrap text-foreground">
+                        {detail?.message ?? commit.title}
                     </pre>
-                ) : null}
+                </div>
+                {!detail && loading ? <InboxSkeleton rows={3} /> : null}
                 {detail ? (
                     <div className="flex flex-col gap-3">
                         {detail.stats ? (

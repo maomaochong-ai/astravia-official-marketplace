@@ -1,4 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { SelectMenu } from "../../../shared/components/select-menu";
 
 /**
  * One row of per-tab controls: search on the left, whatever the tab filters on the right.
@@ -23,21 +24,16 @@ export function SearchField({ value, onChange, placeholder }: { value: string; o
 export function RefSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (value: string) => void }) {
     const { t } = useTranslation();
     return (
-        <label className="flex shrink-0 items-center gap-1">
-            <span className="sr-only">{t("filter.branch")}</span>
-            <span aria-hidden="true" className="icon-[solar--branching-paths-up-linear] size-3.5 text-muted-foreground" />
-            <select
+        <span className="flex w-40 shrink-0 items-center gap-1">
+            <span aria-hidden="true" className="icon-[solar--branching-paths-up-linear] size-3.5 shrink-0 text-muted-foreground" />
+            <SelectMenu
+                label={t("filter.branch")}
                 value={value}
-                onChange={(event) => onChange(event.target.value)}
-                className="h-6 max-w-[12rem] rounded-md bg-muted/60 px-1.5 text-[11px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-                {options.map((entry) => (
-                    <option key={entry} value={entry}>
-                        {entry}
-                    </option>
-                ))}
-            </select>
-        </label>
+                options={options.map((entry) => ({ value: entry, label: entry }))}
+                onChange={onChange}
+                align="right"
+            />
+        </span>
     );
 }
 

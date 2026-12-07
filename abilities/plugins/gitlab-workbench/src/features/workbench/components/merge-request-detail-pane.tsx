@@ -9,7 +9,7 @@ import type {
 } from "../../../domain/merge-requests";
 import { fetchMergeRequestDetail, fetchMergeRequestDiscussions, fetchMergeRequestDiffs } from "../../../domain/merge-requests";
 import { pipelineTone } from "../../../domain/gitlab-types";
-import { fixPipelinePrompt, label as itemLabel, reviewPrompt, triagePrompt } from "../../../domain/handoff-prompts";
+import { fixPipelinePrompt, reviewPrompt, triagePrompt } from "../../../domain/handoff-prompts";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -109,7 +109,7 @@ export function MergeRequestDetailPane({
     };
 
     return (
-        <section className="flex h-full min-h-0 flex-col" aria-label={t("mr.detail")}>
+        <section className="flex h-full min-h-0 flex-col bg-background/80 backdrop-blur-2xl" aria-label={t("mr.detail")}>
             <header className="flex shrink-0 items-start gap-2 border-b border-border/50 px-4 py-3">
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -137,80 +137,80 @@ export function MergeRequestDetailPane({
                 </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6">
                 {state.error ? (
-                    <p className="m-0 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
+                    <p className="m-0 mb-2 rounded-lg bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
                         {t("mr.loadFailed", { message: state.error instanceof Error ? state.error.message : String(state.error) })}
                     </p>
                 ) : null}
 
-                <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                            type="button"
-                            onClick={() =>
-                                hand(
-                                    reviewPrompt({
-                                        target: { host, path: project },
-                                        mr,
-                                        pipeline: mr.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status, ref: mr.source_branch, web_url: mr.head_pipeline.web_url } : undefined,
-                                    }),
-                                )
-                            }
-                            className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
-                        >
-                            {t("mr.action.review")}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() =>
-                                hand(
-                                    fixPipelinePrompt({
-                                        target: { host, path: project },
-                                        mr,
-                                        pipeline: {
-                                            id: mr.head_pipeline?.id ?? 0,
-                                            status: pipelineStatus ?? "unknown",
-                                            ref: mr.source_branch,
-                                            web_url: mr.head_pipeline?.web_url,
-                                        },
-                                        failedJobs: [],
-                                    }),
-                                )
-                            }
-                            className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
-                        >
-                            {t("mr.action.fixPipeline")}
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => hand(triagePrompt({ target: { host, path: project }, mr }))}
-                            className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
-                        >
-                            {t("mr.action.triage")}
-                        </button>
-                        {mr.web_url ? (
+                <div className="flex flex-col gap-2">
+                    <Card title={t("mr.section.action")} icon="icon-[solar--magic-stick-3-linear]">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             <button
                                 type="button"
-                                onClick={() => deps.openExternal(rewriteWebUrl(mr.web_url, publicHost(host, deps.store.getSettings().instances))!)}
-                                className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                onClick={() =>
+                                    hand(
+                                        reviewPrompt({
+                                            target: { host, path: project },
+                                            mr,
+                                            pipeline: mr.head_pipeline ? { id: mr.head_pipeline.id, status: mr.head_pipeline.status, ref: mr.source_branch, web_url: mr.head_pipeline.web_url } : undefined,
+                                        }),
+                                    )
+                                }
+                                className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:bg-primary/90"
                             >
-                                {t("common.openInGitlab")}
+                                {t("mr.action.review")}
                             </button>
-                        ) : null}
-                    </div>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    hand(
+                                        fixPipelinePrompt({
+                                            target: { host, path: project },
+                                            mr,
+                                            pipeline: {
+                                                id: mr.head_pipeline?.id ?? 0,
+                                                status: pipelineStatus ?? "unknown",
+                                                ref: mr.source_branch,
+                                                web_url: mr.head_pipeline?.web_url,
+                                            },
+                                            failedJobs: [],
+                                        }),
+                                    )
+                                }
+                                className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                            >
+                                {t("mr.action.fixPipeline")}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => hand(triagePrompt({ target: { host, path: project }, mr }))}
+                                className="rounded-md bg-muted px-2.5 py-1 text-[11px] text-foreground hover:bg-accent"
+                            >
+                                {t("mr.action.triage")}
+                            </button>
+                            {mr.web_url ? (
+                                <button
+                                    type="button"
+                                    onClick={() => deps.openExternal(rewriteWebUrl(mr.web_url, publicHost(host, deps.store.getSettings().instances))!)}
+                                    className="rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                >
+                                    {t("common.openInGitlab")}
+                                </button>
+                            ) : null}
+                        </div>
+                    </Card>
 
-                    <section aria-label={t("pipeline.title")} className="flex flex-col gap-1.5">
-                        <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("pipeline.title")}</h4>
+                    <Card title={t("pipeline.title")} icon="icon-[solar--play-circle-linear]" hint={pipelineStatus ? t(`pipeline.status.${pipelineStatus}`) : undefined}>
                         <PipelinePanel client={deps.client} host={host} project={project} refName={mr.source_branch} onOpenExternal={deps.openExternal} onWrite={onWrite} />
-                    </section>
+                    </Card>
 
-                    <section aria-label={t("mr.approvals")} className="flex flex-col gap-1">
-                        <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.approvals")}</h4>
-                        <p className="m-0 text-[12px] text-foreground">
-                            {state.loading ? t("mr.loading") : required === null ? t("mr.approvalsUnknown", { approved }) : t("mr.approvalsCount", { approved, required })}
-                        </p>
-                        <div className="flex gap-1.5">
+                    <Card title={t("mr.approvals")} icon="icon-[solar--check-circle-linear]" hint={required === null ? undefined : t("mr.approvalsCount", { approved, required })}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="m-0 mr-auto text-[12px] text-foreground">
+                                {state.loading ? t("mr.loading") : required === null ? t("mr.approvalsUnknown", { approved }) : t("mr.approvalsCount", { approved, required })}
+                            </p>
                             <button type="button" onClick={() => onWrite({ kind: "approve" })} className="rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent">
                                 {t("mr.action.approve")}
                             </button>
@@ -218,13 +218,9 @@ export function MergeRequestDetailPane({
                                 {t("mr.action.unapprove")}
                             </button>
                         </div>
-                    </section>
+                    </Card>
 
-                    <section aria-label={t("mr.changes")} className="flex flex-col gap-1.5">
-                        <div className="flex items-baseline gap-2">
-                            <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.changes")}</h4>
-                            <span className="text-[11px] text-muted-foreground">{t("mr.fileCount", { count: state.files.length })}</span>
-                        </div>
+                    <Card title={t("mr.changes")} icon="icon-[solar--document-text-linear]" hint={t("mr.fileCount", { count: state.files.length })}>
                         {state.files.length ? (
                             <div className="flex flex-col gap-1">
                                 {state.files.map((file, index) => (
@@ -234,10 +230,9 @@ export function MergeRequestDetailPane({
                         ) : (
                             <p className="m-0 text-[12px] text-muted-foreground">{state.loading ? t("mr.loading") : t("mr.noChanges")}</p>
                         )}
-                    </section>
+                    </Card>
 
-                    <section aria-label={t("mr.comments")} className="flex flex-col gap-1">
-                        <h4 className="m-0 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("mr.comments")}</h4>
+                    <Card title={t("mr.comments")} icon="icon-[solar--chat-round-dots-linear]" hint={comments.length ? String(comments.length) : undefined}>
                         {comments.length ? (
                             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                 {comments.map((note) => (
@@ -253,12 +248,16 @@ export function MergeRequestDetailPane({
                         ) : (
                             <p className="m-0 text-[12px] text-muted-foreground">{state.loading ? t("mr.loading") : t("mr.noComments")}</p>
                         )}
-                        <button type="button" onClick={() => onWrite({ kind: "comment", body: "" })} className="self-start rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent">
+                        <button
+                            type="button"
+                            onClick={() => onWrite({ kind: "comment", body: "" })}
+                            className="mt-1.5 self-start rounded-md bg-muted px-2 py-1 text-[11px] text-foreground hover:bg-accent"
+                        >
                             {t("mr.action.comment")}
                         </button>
-                    </section>
+                    </Card>
 
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             type="button"
                             onClick={() => onWrite({ kind: mr.state === "opened" ? "close" : "reopen" })}
@@ -275,11 +274,23 @@ export function MergeRequestDetailPane({
                                 {t("mr.action.merge")}
                             </button>
                         ) : null}
-                        <span className="flex-1" />
-                        <span className="text-[11px] text-muted-foreground">{itemLabel({ host, path: project }, mr)}</span>
                     </div>
                 </div>
             </div>
+        </section>
+    );
+}
+
+/** 抽屉里的一块：小标题 + 内容，靠底色与间距分层，不靠边框堆叠。 */
+function Card({ title, icon, hint, children }: { title: string; icon: string; hint?: string; children: React.ReactNode }) {
+    return (
+        <section aria-label={title} className="rounded-xl border border-border/40 bg-muted/20 px-3 py-2.5">
+            <h4 className="m-0 mb-1.5 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                <span aria-hidden="true" className={`${icon} size-3 shrink-0`} />
+                {title}
+                {hint ? <span className="ml-auto text-[10.5px] font-normal tracking-normal normal-case">{hint}</span> : null}
+            </h4>
+            <div className="flex flex-col gap-1.5">{children}</div>
         </section>
     );
 }

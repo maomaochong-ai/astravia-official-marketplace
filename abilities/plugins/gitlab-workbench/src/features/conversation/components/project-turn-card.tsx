@@ -2,7 +2,8 @@ import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk"
 import { useEffect, useState } from "react";
 import { pipelineTone } from "../../../domain/gitlab-types";
 import { listMergeRequests } from "../../../domain/merge-requests";
-import { projectId } from "../../../domain/instance";
+import { listIssues } from "../../../domain/issues";
+import { listProjectPipelines } from "../../../domain/pipelinese";
 import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { useProjectProbe } from "../../current-project/hooks/use-project-probe";
@@ -18,7 +19,7 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
     const { t } = useTranslation();
     const { cwd } = useActiveConversation();
     const probe = useProjectProbe(deps.probes, cwd);
-    const [summary, setSummary] = useState<{ open: number | null; assigned: number | null; pipeline: string | null } | null>(null);
+    const [summary, setSummary] = useState<{ open: number | null; assigned: number | null; issues: number | null; pipeline: string | null } | null>(null);
 
     const target = probe?.kind === "project" ? probe.target : null;
     const host = target?.host ?? null;
@@ -32,18 +33,19 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
         let live = true;
         void (async () => {
             try {
-                const [mine, all, pipelines] = await Promise.all([
+                const [mine, all, issues, pipelines] = await Promise.all([
                     listMergeRequests(deps.client, host, path, { scope: "assigned_to_me", state: "opened", perPage: 1 }),
                     listMergeRequests(deps.client, host, path, { state: "opened", perPage: 1 }),
-                    deps.client
-                        .api<Array<{ status?: string }>>(`projects/${projectId(path)}/pipelines`, { host, fields: { per_page: 1 } })
-                        .catch(() => []),
+                    listIssues(deps.client, host, path, { scope: "assigned_to_me", state: "opened", perPage: 1 }).catch(() => null),
+                    // 走 projectRef：`projects/<path%2F…>` 在部分实例上是 404。
+                    listProjectPipelines(deps.client, host, path, { perPage: 1 }).catch(() => null),
                 ]);
                 if (!live) return;
                 setSummary({
                     open: all.total ?? all.items.length,
                     assigned: mine.total ?? mine.items.length,
-                    pipeline: Array.isArray(pipelines) && pipelines[0]?.status ? pipelines[0].status : null,
+                    issues: issues ? (issues.total ?? issues.items.length) : null,
+                    pipeline: pipelines?.items[0]?.status ?? null,
                 });
             } catch {
                 if (live) setSummary(null);
@@ -56,33 +58,49 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
 
     if (!target || !summary) return null;
 
+    const label = `${target.path}!`;
     return (
-        <button
-            type="button"
-            onClick={() => {
-                deps.store.openProject(`${target.host}:${target.path}`);
-                deps.openWorkbench();
-            }}
-            title={t("conversation.projectCard.open")}
-            className="my-1.5 flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-border/40 bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent/40"
-        >
-            <GitLabMark className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 max-w-[16rem] truncate text-foreground">{target.path}</span>
-            <span className="shrink-0">·</span>
-            <span className="shrink-0 tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>
-            {summary.assigned ? (
-                <>
-                    <span className="shrink-0">·</span>
-                    <span className="shrink-0 tabular-nums">{t("conversation.projectCard.mine", { count: summary.assigned })}</span>
-                </>
-            ) : null}
-            {summary.pipeline ? (
-                <>
-                    <span className="shrink-0">·</span>
-                    <StatusPill tone={pipelineTone(summary.pipeline)} label={t(`pipeline.status.${summary.pipeline}`)} />
-                </>
-            ) : null}
-            <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-3 shrink-0 opacity-60" />
-        </button>
+        <div className="my-1.5 flex max-w-full min-w-0 flex-col gap-1.5 rounded-xl border border-border/40 bg-muted/25 px-2.5 py-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+                <GitLabMark className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate font-medium text-foreground">{target.path}</span>
+                {summary.pipeline ? <StatusPill tone={pipelineTone(summary.pipeline)} label={t(`pipeline.status.${summary.pipeline}`)} /> : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground">
+                <span className="tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>
+                {summary.assigned ? <span className="tabular-nums">{t("conversation.projectCard.mine", { count: summary.assigned })}</span> : null}
+                {summary.issues !== null ? <span className="tabular-nums">{t("conversation.projectCard.issues", { count: summary.issues })}</span> : null}
+                <span className="min-w-0 truncate font-mono text-[10px]">{label}</span>
+            </div>
+            {/* 两个真动作：进工作台；把项目交给 AI。之前整张卡只有一个「打开」的点击。 */}
+            <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                    type="button"
+                    onClick={() => {
+                        deps.store.openProject(`${target.host}:${target.path}`);
+                        deps.openWorkbench();
+                    }}
+                    className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-accent"
+                >
+                    {t("conversation.projectCard.open")}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => {
+                        deps.insertPrompt(
+                            `看一下 ${target.path} 现在的状态（${t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}）：\n\n` +
+                                "1. 先读代码与最近提交，说明这个项目当前在做什么；\n" +
+                                "2. 列出需要我处理的事，按紧急程度排序；\n" +
+                                "3. 指出最该先做的第一件事，以及为什么。\n\n" +
+                                "先只读，不要改动工作区。",
+                        );
+                        deps.notify(t("handoff.inserted"));
+                    }}
+                    className="rounded-md px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                    {t("conversation.projectCard.review")}
+                </button>
+            </div>
+        </div>
     );
 }

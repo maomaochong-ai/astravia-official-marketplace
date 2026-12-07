@@ -173,7 +173,7 @@ export function ProjectPicker({
                 <div
                     role="listbox"
                     aria-label={t("picker.project.select")}
-                    className="absolute left-0 z-50 mt-1 flex w-[min(26rem,80vw)] flex-col gap-1.5 rounded-xl border border-border/60 bg-popover p-2 shadow-lg"
+                    className="absolute right-0 z-50 mt-1 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-1.5 overflow-hidden rounded-xl border border-border/60 bg-popover p-2 shadow-xl"
                 >
                     {candidates.length > 1 ? (
                         <select
