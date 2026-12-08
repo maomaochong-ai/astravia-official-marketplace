@@ -61,3 +61,21 @@ describe("settings healing", () => {
         expect(settings.recentProjects).toEqual(["gitlab.com:g/p"]);
     });
 });
+
+describe("keys with a port", () => {
+    it("keeps the port in the host instead of pushing it into the path", () => {
+        // 实测脏数据：`120.24.36.236:8080:data-sql-hub/loan-npl` 被切成 host=120.24.36.236、
+        // path=8080:data-sql-hub/...，键从此对不上任何项目。
+        expect(parseProjectKey("120.24.36.236:8080:data-sql-hub/loan-npl")).toEqual({
+            host: "120.24.36.236:8080",
+            path: "data-sql-hub/loan-npl",
+        });
+    });
+
+    it("still reads a plain host:path key", () => {
+        expect(parseProjectKey("git.rongshantech.com:data-sql-hub/property")).toEqual({
+            host: "git.rongshantech.com",
+            path: "data-sql-hub/property",
+        });
+    });
+});

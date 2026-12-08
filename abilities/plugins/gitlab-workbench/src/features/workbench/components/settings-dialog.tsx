@@ -8,6 +8,7 @@ import type { WorkbenchSettings } from "../../../domain/settings";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { SelectMenu } from "../../../shared/components/select-menu";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { ConnectPanel } from "./connect-panel";
 import { LoginDialog } from "./login-dialog";
 
 const POLL_OPTIONS = [0, 5, 15, 30, 60];
@@ -161,6 +162,18 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
             }
         >
             <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("settings.description")}</p>
+            {instances.status !== "ok" ? (
+                <div className="mb-3 overflow-hidden rounded-xl bg-muted/40">
+                    <ConnectPanel
+                        need={instances.status === "checking" ? "not-authenticated" : instances.status === "signed-out" ? "not-authenticated" : "error"}
+                        host={settings.instances[0] ?? DEFAULT_HOST}
+                        deps={deps}
+                        onLogin={() => setLoginHost(settings.instances[0] ?? DEFAULT_HOST)}
+                        onRetry={() => void checkAll()}
+                        compact
+                    />
+                </div>
+            ) : null}
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                 {/* 左列：账号 / 目录 / 映射 */}
                 <div className="flex min-w-0 flex-col gap-4">

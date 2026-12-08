@@ -27,6 +27,7 @@ export function ConnectPanel({
     deps,
     onLogin,
     onRetry,
+    compact = false,
 }: {
     need: Need;
     host?: string;
@@ -34,6 +35,8 @@ export function ConnectPanel({
     deps: WorkbenchDeps;
     onLogin: () => void;
     onRetry: () => void;
+    /** 嵌在设置里时用：单列、去掉右侧自检栏。 */
+    compact?: boolean;
 }) {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
@@ -134,9 +137,9 @@ export function ConnectPanel({
     const doneCount = steps.filter((step) => step.done).length;
 
     return (
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-6 py-8">
+        <div className={compact ? "flex w-full flex-col gap-3 px-3 py-3" : "mx-auto flex w-full max-w-4xl flex-col gap-4 px-6 py-8"}>
             {/* 左：引导；右：实测状态与动作。两列在窄面板里自动堆叠。 */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className={compact ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_20rem]"}>
                 <section aria-label={t("onboard.title")} className="flex flex-col gap-4 rounded-2xl bg-muted/40 p-5">
                     <div className="flex items-start gap-3">
                         <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-background">
@@ -214,6 +217,7 @@ export function ConnectPanel({
                     </div>
                 </section>
 
+                {compact ? null : (
                 <aside aria-label={t("onboard.status")} className="flex flex-col gap-3 rounded-2xl bg-muted/40 p-4">
                     <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                         <span aria-hidden="true" className="icon-[solar--shield-check-linear] size-3.5" />
@@ -249,6 +253,7 @@ export function ConnectPanel({
                         )}
                     </div>
                 </aside>
+                )}
             </div>
         </div>
     );

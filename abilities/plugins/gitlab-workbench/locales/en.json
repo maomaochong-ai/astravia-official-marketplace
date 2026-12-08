@@ -61,6 +61,7 @@
   "connect.commandState.ok": "allowed (the command runs)",
   "connect.commandState.undeclared": "not declared by the plugin (reinstall)",
   "connect.commandsHint": "These are the commands the plugin needs. Amber = blocked by settings, grey = not on this machine.",
+  "connect.compact.body": "Finish setup in settings — install the CLI, sign in, then open a project clone.",
   "connect.copyCommand": "Copy the command",
   "connect.copyFailed": "Could not copy. Run it yourself: {{command}}",
   "connect.error.body": "{{message}} Check the instance address and your network — self-hosted instances are often behind a VPN.",

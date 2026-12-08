@@ -339,6 +339,9 @@ export class WorkbenchStore {
             for (const folder of folders) {
                 const hit = await projectAtPathDetailed(this.gh, folder, hosts).catch(() => null);
                 if (!hit || !hit.matched) continue;
+                // 代理/镜像克隆（`ghfast.top:https/github.com/owner/repo`）会把别的托管服务伪装成
+                // 已配置实例下的项目；路径里出现协议或已知托管域名一律不收。
+                if (/\/\/|^https?[\/]/i.test(hit.target.path) || /(?:^|\/)(github\.com|gitee\.com|gitlab\.com|bitbucket\.org)\//i.test(hit.target.path)) continue;
                 const key = projectKey(hit.target.host, hit.target.path);
                 if (mappings[key] === folder) continue;
                 mappings[key] = folder;

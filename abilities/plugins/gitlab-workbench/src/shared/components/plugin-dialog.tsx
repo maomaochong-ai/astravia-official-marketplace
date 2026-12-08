@@ -13,6 +13,13 @@ import { createPortal } from "react-dom";
  * portal 只影响 DOM 位置，不影响 React 上下文——`useTranslation` 仍然可用；样式靠外层
  * `data-astravia-plugin-root` 恢复插件作用域。
  */
+const WIDTH: Record<"md" | "lg" | "xl" | "2xl", string> = {
+    md: "30rem",
+    lg: "42rem",
+    xl: "48rem",
+    "2xl": "72rem",
+};
+
 export function PluginDialog({
     title,
     onClose,
@@ -58,17 +65,8 @@ export function PluginDialog({
                 aria-label={title}
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
-                className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl ${
-                    size === "md"
-                        ? "max-w-md"
-                        : size === "lg"
-                          ? "max-w-[42rem]"
-                          : size === "xl"
-                            ? "max-w-[48rem]"
-                            : size === "2xl" || wide
-                              ? "max-w-6xl"
-                              : "max-w-xl"
-                }`}
+                style={{ width: `min(${WIDTH[size ?? (wide ? "2xl" : "md")] ?? "36rem"}, 100%)` }}
+                className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl"
             >
                 <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>

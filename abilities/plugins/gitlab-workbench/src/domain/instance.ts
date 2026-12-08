@@ -151,10 +151,14 @@ export function parseProjectKey(key: string): RemoteTarget | null {
         return host && path ? { host, path } : null;
     }
 
-    const at = trimmed.indexOf(":");
-    if (at <= 0) return null;
-    const host = normalizeHost(trimmed.slice(0, at));
-    const path = normalizeProjectPath(trimmed.slice(at + 1));
+    // host 可能自带端口（`120.24.36.236:8080:group/proj`）。按「第一个冒号，且冒号后若全是
+    // 数字再接冒号则是端口」来切，否则端口会被切进路径里，键从此再也对不上。
+    const withPort = /^([^/:]+:\d+):(.+)$/.exec(trimmed);
+    const plain = /^([^/:]+):(.+)$/.exec(trimmed);
+    const match = withPort ?? plain;
+    if (!match) return null;
+    const host = normalizeHost(match[1]!);
+    const path = normalizeProjectPath(match[2]!);
     return host && path ? { host, path } : null;
 }
 

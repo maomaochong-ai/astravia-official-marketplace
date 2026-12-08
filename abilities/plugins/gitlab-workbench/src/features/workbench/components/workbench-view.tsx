@@ -5,13 +5,13 @@ import { itemFromInbox, type WorkItem } from "../../../domain/work-item";
 import { type RemoteTarget, isHostLike, parseProjectKey } from "../../../domain/instance";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
+import { GitLabMark } from "../../../shared/components/gitlab-mark";
 import { TabBar, type TabItem } from "../../../shared/components/tab-bar";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import { useStoreState } from "../../../shared/state/use-store-state";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useProjectProbe } from "../../current-project/hooks/use-project-probe";
 import { BoardPanel } from "./board-panel";
-import { ConnectPanel } from "./connect-panel";
 import { DetailPane } from "./detail-pane";
 import { InboxPanel } from "./inbox-panel";
 import { LoginDialog } from "./login-dialog";
@@ -136,29 +136,40 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
 
     let body: ReactElement;
     if (needsConnect) {
+        // 三步引导不再铺满整页（下面会显得空荡），收成一行提示 + 两个动作；
+        // 完整的安装/登录引导在设置里。等连上之后这里自然会消失。
         const kind = state.connection.kind;
         body = (
-            <ConnectPanel
-                need={
-                    kind === "command-disabled"
-                        ? "command-disabled"
-                        : kind === "token-invalid"
-                          ? "token-invalid"
-                          : kind === "not-authenticated"
-                            ? "not-authenticated"
-                            : kind === "not-installed"
-                              ? "not-installed"
-                              : "error"
-                }
-                host={state.settings.instances[0] ?? target?.host}
-                message={kind === "error" || kind === "token-invalid" || kind === "not-installed" ? state.connection.message : undefined}
-                deps={deps}
-                onLogin={() => setLoginHost(state.settings.instances[0] ?? target?.host ?? "")}
-                onRetry={() => {
-                    deps.client.forgetExecutable();
-                    void deps.store.refresh();
-                }}
-            />
+            <div className="mx-auto flex w-full max-w-3xl flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-muted/50">
+                    <GitLabMark className="size-5" />
+                </span>
+                <div>
+                    <h2 className="m-0 text-[15px] font-semibold">
+                        {kind === "not-authenticated"
+                            ? t("connect.not-authenticated.title", { host: state.settings.instances[0] ?? "" })
+                            : kind === "token-invalid"
+                              ? t("connect.token-invalid.title", { host: state.settings.instances[0] ?? "" })
+                              : t("connect.not-installed.title", { host: state.settings.instances[0] ?? "" })}
+                    </h2>
+                    <p className="m-0 mt-1 text-[11.5px] text-muted-foreground">{t("connect.compact.body")}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <Button variant="primary" size="sm" onClick={() => setSettingsOpen(true)}>
+                        {t("settings.title")}
+                    </Button>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                            deps.client.forgetExecutable();
+                            void deps.store.refresh();
+                        }}
+                    >
+                        {t("connect.retry")}
+                    </Button>
+                </div>
+            </div>
         );
     } else if (!snapshot) {
         body = (
