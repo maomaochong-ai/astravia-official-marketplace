@@ -8,6 +8,7 @@ import { listMergeRequests } from "../../../domain/merge-requests";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { DetailSkeleton, InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { SectionHeading } from "../../../shared/components/section-heading";
+import { useRepoFilters } from "../../workbench/hooks/use-repo-filters";
 import { draftIssuePrompt, draftPrPrompt } from "../../../domain/handoff-prompts";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useProjectProbe } from "../hooks/use-project-probe";
@@ -71,6 +72,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [openItem, setOpenItem] = useState<WorkItem | null>(null);
+    const repoFilters = useRepoFilters();
     const [tick, setTick] = useState(0);
 
     useEffect(() => {
@@ -236,7 +238,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                             }
                         />
                         <div className="px-1">
-                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact refreshKey={tick} />
+                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact refreshKey={tick} filters={repoFilters} />
                         </div>
                     </>
                 )}

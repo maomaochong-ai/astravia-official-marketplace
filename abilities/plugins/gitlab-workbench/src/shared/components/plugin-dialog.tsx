@@ -19,6 +19,7 @@ export function PluginDialog({
     children,
     footer,
     wide,
+    size,
     contained = true,
 }: {
     title: string;
@@ -27,6 +28,8 @@ export function PluginDialog({
     footer?: ReactNode;
     /** 宽版：diff、代码这类内容在 512px 里读不了。 */
     wide?: boolean;
+    /** 显式宽度档位；`wide` 等价于 xl。 */
+    size?: "md" | "lg" | "xl";
     /**
      * true：相对插件面板定位（侧栏里的抽屉式弹窗）。
      * false：全窗口弹层，portal 到 body 保证在最上层。
@@ -45,21 +48,25 @@ export function PluginDialog({
 
     const content = (
         <div
-            className={`${contained ? "absolute" : "fixed"} inset-0 z-[9999] flex items-center justify-center bg-black/45 p-4`}
+            className={`${contained ? "absolute" : "fixed"} inset-0 z-[9999] flex items-center justify-center bg-black/45 px-4 py-10`}
             role="presentation"
-            onMouseDown={onClose}
+            onClick={onClose}
         >
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
+                onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
-                className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl ${wide ? "max-w-6xl" : "max-w-xl"}`}
+                className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl ${
+                    size === "md" ? "max-w-md" : size === "lg" ? "max-w-2xl" : wide || size === "xl" ? "max-w-6xl" : "max-w-xl"
+                }`}
             >
                 <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
                     <button
                         type="button"
+                        onMouseDown={(event) => event.stopPropagation()}
                         onClick={onClose}
                         aria-label={t("common.close")}
                         className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

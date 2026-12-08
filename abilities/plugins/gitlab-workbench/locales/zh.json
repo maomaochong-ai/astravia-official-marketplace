@@ -420,6 +420,7 @@
   "settings.askAi": "让 AI 帮我配置",
   "settings.autosave": "改动会自动保存",
   "settings.chatCwd": "记住的普通对话目录：{{path}}",
+  "settings.chatCwd.current": "当前会话",
   "settings.chatCwd.hint": "「交给 AI」会投递到这个目录的会话。可以从已有的克隆里选，也可以留空。",
   "settings.chatCwd.none": "还没有记录普通对话。",
   "settings.chatCwd.pick": "选择目录",

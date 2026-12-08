@@ -17,6 +17,9 @@ import { InboxPanel } from "./inbox-panel";
 import { LoginDialog } from "./login-dialog";
 import { SettingsDialog } from "./settings-dialog";
 import { SelectMenu } from "../../../shared/components/select-menu";
+import { RepoToolbar } from "./repo-toolbar";
+import { useRepoFilters } from "../hooks/use-repo-filters";
+import { listLabels, type LabelRow } from "../../../domain/labels";
 import { RepoPanel } from "./repo-panel";
 
 type TabId = "inbox" | "board" | "repo";
@@ -45,6 +48,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const [settingsOpen, setSettingsOpen] = useState(false);
     /** 用户在仓库页手动选的仓库：优先于探测与最近项目。 */
     const [repoPick, setRepoPick] = useState<RemoteTarget | null>(null);
+    const repoFilters = useRepoFilters();
+    const [repoLabels, setRepoLabels] = useState<LabelRow[]>([]);
     const [, setTick] = useState(0);
 
     useEffect(() => {
@@ -87,6 +92,20 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
         }
         return list;
     }, [state.settings.recentProjects, state.settings.projectPaths]);
+
+    useEffect(() => {
+        if (!target) {
+            setRepoLabels([]);
+            return;
+        }
+        let live = true;
+        void listLabels(deps.client, target.host, target.path)
+            .then((rows) => live && setRepoLabels(rows))
+            .catch(() => live && setRepoLabels([]));
+        return () => {
+            live = false;
+        };
+    }, [deps.client, target?.host, target?.path]);
 
     useEffect(() => {
         deps.setHeader({
@@ -164,8 +183,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                             </p>
                         </div>
                     </div>
-                    <div className="px-6 pb-1">
+                    <div className="flex items-center gap-3 px-6 pb-1">
                         <TabBar tabs={tabs} active={tab} onChange={changeTab} label={t("view.title")} />
+                        {tab === "repo" && target ? (
+                            <div className="min-w-0 flex-1">
+                                <RepoToolbar filters={repoFilters} labels={repoLabels} />
+                            </div>
+                        ) : null}
                     </div>
                     {/* 仓库页要给「这是哪个仓库、怎么换」——没有它，看板和仓库的区别就只剩筛选条件。 */}
                     {tab === "repo" && target ? (
@@ -191,7 +215,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         ) : tab === "board" ? (
                             <BoardPanel client={deps.client} hosts={hosts} selectedKey={selected?.key ?? null} onSelect={setSelected} />
                         ) : target ? (
-                            <RepoPanel deps={deps} target={target} selectedKey={selected?.key ?? null} onSelect={setSelected} />
+                            <RepoPanel deps={deps} target={target} selectedKey={selected?.key ?? null} onSelect={setSelected} filters={repoFilters} hideToolbar />
                         ) : (
                             <EmptyState title={t("project.pick.title")}>{t("project.pick.body")}</EmptyState>
                         )}

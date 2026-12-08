@@ -1,8 +1,9 @@
-import { useTranslation } from "@astravia-org/plugin-sdk";
+import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { installAndLoginPrompt, platformOf } from "../../../domain/connect-guide";
 import { DEFAULT_HOST, isHostLike, normalizeHost } from "../../../domain/instance";
+import { useProjectProbe } from "../../current-project/hooks/use-project-probe";
 import type { WorkbenchSettings } from "../../../domain/settings";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { SelectMenu } from "../../../shared/components/select-menu";
@@ -62,6 +63,10 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
     const [saved, setSaved] = useState(false);
     const [scanning, setScanning] = useState(false);
     const platform = platformOf(typeof navigator === "undefined" ? "" : navigator.userAgent);
+    // 「记住的普通对话目录」要能选到宿主侧栏里当前打开的那个 GitLab 项目目录，
+    // 只列已映射的克隆是不够的（宿主里打开的项目未必被扫描登记过）。
+    const { cwd: activeCwd } = useActivityTab();
+    const probe = useProjectProbe(deps.probes, activeCwd);
 
     const save = useCallback(
         async (patch: Partial<WorkbenchSettings>) => {
@@ -130,11 +135,21 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
 
     const mappings = Object.entries(settings.projectPaths).sort(([a], [b]) => a.localeCompare(b));
 
+    /** 候选目录：当前会话目录（若是 GitLab 克隆）+ 已映射的克隆，各自标注来源。 */
+    const chatCwdOptions = Array.from(
+        new Map<string, string>([
+            ...(activeCwd && probe?.kind === "project" ? [[activeCwd, `${activeCwd} · ${t("settings.chatCwd.current")}`] as [string, string]] : []),
+            ...Object.values(settings.projectPaths)
+                .filter(Boolean)
+                .map((folder) => [folder, folder] as [string, string]),
+        ]),
+    ).map(([value, label]) => ({ value, label }));
+
     return (
         <PluginDialog
             title={t("settings.title")}
             onClose={onClose}
-            wide
+            size="lg"
             contained={false}
             footer={
                 <div className="flex w-full items-center gap-2">
@@ -408,10 +423,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                                     value={settings.chatCwd}
                                     options={[
                                         { value: "", label: t("settings.chatCwd.none") },
-                                        ...Array.from(new Set(Object.values(settings.projectPaths).filter(Boolean))).map((folder) => ({
-                                            value: folder,
-                                            label: folder,
-                                        })),
+                                        ...chatCwdOptions,
                                     ]}
                                     onChange={(next) => void save({ chatCwd: next })}
                                     align="right"
