@@ -29,7 +29,7 @@ export function PluginDialog({
     /** 宽版：diff、代码这类内容在 512px 里读不了。 */
     wide?: boolean;
     /** 显式宽度档位；`wide` 等价于 xl。 */
-    size?: "md" | "lg" | "xl";
+    size?: "md" | "lg" | "xl" | "2xl";
     /**
      * true：相对插件面板定位（侧栏里的抽屉式弹窗）。
      * false：全窗口弹层，portal 到 body 保证在最上层。
@@ -59,7 +59,15 @@ export function PluginDialog({
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl ${
-                    size === "md" ? "max-w-md" : size === "lg" ? "max-w-2xl" : wide || size === "xl" ? "max-w-6xl" : "max-w-xl"
+                    size === "md"
+                        ? "max-w-md"
+                        : size === "lg"
+                          ? "max-w-[42rem]"
+                          : size === "xl"
+                            ? "max-w-[48rem]"
+                            : size === "2xl" || wide
+                              ? "max-w-6xl"
+                              : "max-w-xl"
                 }`}
             >
                 <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">

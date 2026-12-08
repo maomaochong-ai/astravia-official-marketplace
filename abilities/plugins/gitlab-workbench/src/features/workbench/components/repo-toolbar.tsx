@@ -35,30 +35,34 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
     const labelOptions = [{ value: "", label: t("items.filter.anyLabel") }, ...labels.map((entry) => ({ value: entry.name, label: entry.name, dot: entry.color }))];
 
     return (
+        // 输入组：一个外框装「输入框 + 分隔线 + 筛选按钮」，两者各占一格，永远不会叠在一起。
         <div className="flex min-w-0 items-center gap-1.5">
-            <input
-                value={filters.query}
-                onChange={(event) => filters.setQuery(event.target.value)}
-                placeholder={t("items.searchHint")}
-                aria-label={t("items.search")}
-                className="h-7 min-w-0 flex-1 rounded-md border border-border/40 bg-muted/40 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <div className="relative shrink-0">
-                <button
-                    type="button"
-                    aria-label={t("items.filters")}
-                    aria-expanded={open}
-                    title={t("items.filters")}
-                    onClick={() => setOpen((value) => !value)}
-                    className={`inline-flex size-7 items-center justify-center rounded-md hover:bg-accent ${open ? "bg-accent text-foreground" : "text-muted-foreground"}`}
-                >
-                    <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />
-                </button>
-                {open ? (
+            <div className="flex h-7 min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border/40 bg-muted/40 focus-within:ring-2 focus-within:ring-ring">
+                <input
+                    value={filters.query}
+                    onChange={(event) => filters.setQuery(event.target.value)}
+                    placeholder={t("items.searchHint")}
+                    aria-label={t("items.search")}
+                    className="h-full min-w-0 flex-1 border-0 bg-transparent px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+                />
+                <div className="relative flex h-full shrink-0 items-center">
+                    <button
+                        type="button"
+                        aria-label={t("items.filters")}
+                        aria-expanded={open}
+                        title={t("items.filters")}
+                        onClick={() => setOpen((value) => !value)}
+                        className={`flex h-full w-7 items-center justify-center border-l border-border/40 hover:bg-accent ${
+                            open ? "bg-accent text-foreground" : "text-muted-foreground"
+                        }`}
+                    >
+                        <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />
+                    </button>
+                    {open ? (
                     <div
                         role="dialog"
                         aria-label={t("items.filters")}
-                        className="absolute top-full right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl"
+                                                className="absolute top-full right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/70 bg-popover p-2 shadow-2xl"
                     >
                         <FilterRow label={t("items.filter.kind")}>
                             <SelectMenu
@@ -95,8 +99,9 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                         <FilterRow label={t("items.filter.sort")}>
                             <SelectMenu label={t("items.filter.sort")} value={filters.sort} options={sortOptions} onChange={(next) => filters.setSort(next as RepoFilters["sort"])} />
                         </FilterRow>
-                    </div>
-                ) : null}
+                        </div>
+                    ) : null}
+                </div>
             </div>
             {extra}
         </div>

@@ -90,7 +90,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
         <PluginDialog
             title={t(item.kind === "mr" ? "preview.title.mr" : "preview.title.issue")}
             onClose={onClose}
-            wide
+            size="lg"
             contained={false}
             footer={
                 <div className="flex w-full flex-wrap items-center gap-1.5">
