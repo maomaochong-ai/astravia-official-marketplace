@@ -160,27 +160,28 @@ export function RepoPanel({
 
     return (
         <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-2.5"}>
-            <div className="flex items-center gap-1.5 px-1">
+            {/* 搜索与筛选必须永远同一行：按钮绝对定位进输入框右侧，布局宽度再怎么变都拆不开。 */}
+            <div className="relative px-1">
                 <input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder={t("items.searchHint")}
                     aria-label={t("items.search")}
-                    className="h-7 min-w-0 flex-1 rounded-md border border-border/40 bg-muted/40 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-7 w-full min-w-0 rounded-md border border-border/40 bg-muted/40 pr-8 pl-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 />
-                <div className="relative">
+                <div className="absolute top-1/2 right-2 -translate-y-1/2">
                     <button
                         type="button"
                         aria-label={t("items.filters")}
                         aria-expanded={filtersOpen}
                         title={t("items.filters")}
                         onClick={() => setFiltersOpen((value) => !value)}
-                        className={`relative inline-flex size-7 items-center justify-center rounded-md hover:bg-accent ${filtersOpen ? "bg-accent text-foreground" : "text-muted-foreground"}`}
+                        className={`relative inline-flex size-5 items-center justify-center rounded hover:bg-accent ${filtersOpen ? "bg-accent text-foreground" : "text-muted-foreground"}`}
                     >
                         <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />
                     </button>
                     {filtersOpen ? (
-                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl">
+                        <div role="dialog" aria-label={t("items.filters")} className="absolute top-full right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl">
                             <FilterRow label={t("items.filter.kind")}>
                                 <SelectMenu
                                     label={t("items.filter.kind")}

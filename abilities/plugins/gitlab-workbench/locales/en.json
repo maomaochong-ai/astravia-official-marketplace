@@ -10,7 +10,7 @@
   "branch.label": "Branch",
   "branch.next.clean.body": "It is in sync with its remote and has no uncommitted work.",
   "branch.next.clean.title": "Nothing to do on this branch",
-  "branch.next.commit-and-mr.action": "Draft the commit",
+  "branch.next.commit-and-mr.action": "Draft PR",
   "branch.next.commit-and-mr.body": "The work is uncommitted; the AI can group it into one commit and draft the description.",
   "branch.next.commit-and-mr.title": "Commit {{changed}} file(s) and open a merge request",
   "branch.next.create-mr.action": "Draft the merge request",
