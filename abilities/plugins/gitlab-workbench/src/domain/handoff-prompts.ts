@@ -78,6 +78,39 @@ export function triagePrompt(input: { target: RemoteTarget; mr: { iid: number; t
         .join("\n");
 }
 
+/** 起草一个合并请求：从当前分支的真实改动出发，别编。 */
+export function draftPrPrompt(input: { target: RemoteTarget; branch: string; base: string | null; changed: number; ahead: number; lastCommit?: string | null }): string {
+    return [
+        `在这个仓库里起草一个合并请求：\`${input.branch}\` → \`${input.base ?? "默认分支"}\`。`,
+        `当前状态：${input.changed} 个未提交改动，领先 ${input.ahead} 个提交${input.lastCommit ? `，最近提交「${input.lastCommit}」` : ""}。`,
+        "",
+        `1. 先跑 \`git status --porcelain\` 与 \`git diff\`，把真实改动读完；改动为空就先告诉我，不要编写描述。`,
+        "2. 写一段标题（不超过 60 字，说清「做了什么」）+ 正文：\n   - 背景：为什么要改；\n   - 做法：关键取舍；\n   - 影响面：哪些表 / 模块 / 调用方会受影响；\n   - 自测：你实际跑了什么。",
+        "3. 需要提交时，按逻辑分组提交（不要一个大提交），每条消息写清为什么。",
+        "4. 推送与真正创建 MR 之前把命令和参数列给我确认——这两步我自己点。",
+        "",
+        RULES,
+    ].join("\n");
+}
+
+/** 起草一个 Issue：把现象讲清楚，别急着给方案。 */
+export function draftIssuePrompt(input: { target: RemoteTarget; title?: string; context?: string }): string {
+    return [
+        `在 ${input.target.path} 起草一个 Issue${input.title ? `，主题：「${input.title}」` : ""}。`,
+        input.context ? `已知线索：\n${input.context.slice(0, 800)}` : null,
+        "",
+        "1. 先在仓库里找相关代码与测试，确认这个问题真实存在、影响哪些路径（贴文件:行号）。",
+        "2. 按这三段写：\n   - 现象：谁在什么场景下遇到什么，附最小复现步骤；\n   - 期望：正确行为应该是什么；\n   - 环境：分支、版本、数据条件。",
+        "3. 方案只放在最后一段，并且明确标「初步想法，待讨论」。",
+        "4. 不要在正文里放内部地址、令牌或个人信息。",
+        "5. 创建 Issue 之前把标题与正文给我确认。",
+        "",
+        RULES,
+    ]
+        .filter((line): line is string => line !== null)
+        .join("\n");
+}
+
 /** Issue：先读懂现象再给方案，不要直接改。 */
 export function issuePrompt(input: { target: RemoteTarget; issue: { iid: number; title: string }; description?: string | null }): string {
     return [

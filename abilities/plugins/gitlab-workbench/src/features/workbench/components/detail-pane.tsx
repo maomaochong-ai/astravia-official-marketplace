@@ -29,12 +29,21 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
     const [notes, setNotes] = useState<DiscussionNote[]>([]);
     const [jobs, setJobs] = useState<Array<{ id: number; name: string; status: string }>>([]);
     const [labels, setLabels] = useState<LabelRow[]>([]);
+    const [viewerUsername, setViewerUsername] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [tick, setTick] = useState(0);
     const [busy, setBusy] = useState(false);
     const [writeOpen, setWriteOpen] = useState(false);
-    const [draft, setDraft] = useState<{ kind: "comment" | "add-labels"; value: string; picked: string[]; initial: string[] } | null>(null);
+    const [draft, setDraft] = useState<{
+        kind: "comment" | "edit-comment" | "add-labels";
+        value: string;
+        picked: string[];
+        initial: string[];
+        /** 编辑时目标评论 id；回复时写在正文前面。 */
+        noteId?: number;
+        replyTo?: string;
+    } | null>(null);
 
     const target: RemoteTarget = useMemo(() => ({ host: item.host, path: item.repo }), [item.host, item.repo]);
     const webUrl = rewriteWebUrl(item.url, publicHost(item.host, deps.store.getSettings().instances));
@@ -82,6 +91,18 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
             live = false;
         };
     }, [deps.client, target.host, target.path, item.kind, item.number, tick]);
+
+    // 当前账号名：只在「能不能改删这条评论」上用到，取不到就只给回复。
+    useEffect(() => {
+        let live = true;
+        void deps.client
+            .readUsername?.(item.host)
+            .then((name) => live && setViewerUsername(name ?? null))
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [deps.client, item.host]);
 
     // 标签下拉的候选：项目里已有的标签。
     useEffect(() => {
@@ -186,6 +207,8 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                         <div role="menu" className="absolute left-0 z-30 mt-1 flex w-44 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover/95 p-1 shadow-xl backdrop-blur-xl">
                             <MenuItem label={t("mr.action.comment")} onClick={() => setDraft({ kind: "comment", value: "", picked: [], initial: [] })} />
                             <MenuItem label={t("dialog.addLabels")} onClick={() => setDraft({ kind: "add-labels", value: "", picked: item.labels.map((label) => label.name), initial: item.labels.map((label) => label.name) })} />
+                            {item.kind === "mr" && item.state === "open" ? <MenuItem label={t("mr.action.approve")} onClick={() => void run({ kind: "approve" })} /> : null}
+                            {item.kind === "mr" && item.state === "open" ? <MenuItem label={t("mr.action.merge")} onClick={() => void run({ kind: "merge" })} /> : null}
                             <MenuItem label={item.state === "open" ? t("mr.action.close") : t("mr.action.reopen")} onClick={() => void run({ kind: item.state === "open" ? "close" : "reopen" })} />
                         </div>
                     ) : null}
@@ -231,15 +254,57 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                     <SectionHeading title={t("dialog.tab.discussion")} count={discussion.length} />
                                 </summary>
                                 <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                                    {discussion.map((note) => (
-                                        <li key={note.id} className="rounded-lg border border-border/40 bg-card/40 px-2 py-1.5">
-                                            <p className="m-0 text-[10px] text-muted-foreground">
-                                                @{note.author?.username ?? "?"}
-                                                {note.created_at ? ` · ${relativeTime(note.created_at, locale)}` : ""}
-                                            </p>
-                                            <p className="m-0 mt-0.5 text-[12px] whitespace-pre-wrap text-foreground/85">{note.body ?? ""}</p>
-                                        </li>
-                                    ))}
+                                    {discussion.map((note) => {
+                                        // GitLab 只允许作者改删自己的评论；服务端也会拒绝，这里先不给按钮。
+                                        const mine = note.author?.username && note.author.username === viewerUsername;
+                                        return (
+                                            <li key={note.id} className="rounded-lg border border-border/40 bg-card/40 px-2 py-1.5">
+                                                <p className="m-0 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                                                    @{note.author?.username ?? "?"}
+                                                    {note.created_at ? <span>· {relativeTime(note.created_at, locale)}</span> : null}
+                                                    <span className="flex-1" />
+                                                    <button
+                                                        type="button"
+                                                        title={t("comment.reply")}
+                                                        onClick={() =>
+                                                            setDraft({
+                                                                kind: "comment",
+                                                                value: `> @${note.author?.username ?? "?"}：${(note.body ?? "").slice(0, 120)}\n\n`,
+                                                                picked: [],
+                                                                initial: [],
+                                                                replyTo: note.author?.username,
+                                                            })
+                                                        }
+                                                        className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                                    >
+                                                        {t("comment.reply")}
+                                                    </button>
+                                                    {mine ? (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                title={t("comment.edit")}
+                                                                onClick={() => setDraft({ kind: "edit-comment", value: note.body ?? "", picked: [], initial: [], noteId: note.id })}
+                                                                className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                                            >
+                                                                {t("comment.edit")}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                title={t("comment.delete")}
+                                                                disabled={busy}
+                                                                onClick={() => void run({ kind: "delete-note", noteId: note.id })}
+                                                                className="rounded px-1 text-[10px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                                                            >
+                                                                {t("comment.delete")}
+                                                            </button>
+                                                        </>
+                                                    ) : null}
+                                                </p>
+                                                <p className="m-0 mt-0.5 text-[12px] whitespace-pre-wrap text-foreground/85">{note.body ?? ""}</p>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </details>
                         ) : null}
@@ -262,10 +327,10 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
 
             {draft ? (
                 <div className="border-t border-border/40 px-4 py-2">
-                    {draft.kind === "comment" ? (
+                    {draft.kind !== "add-labels" ? (
                         <textarea
                             value={draft.value}
-                            onChange={(event) => setDraft({ kind: "comment", value: event.target.value, picked: [], initial: [] })}
+                            onChange={(event) => setDraft({ ...draft, value: event.target.value })}
                             rows={4}
                             placeholder={t("dialog.commentPlaceholder")}
                             className="w-full resize-y rounded-lg border border-border/50 bg-background/70 p-2 text-[12.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -314,7 +379,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                             variant="primary"
                             disabled={
                                 busy ||
-                                (draft.kind === "comment"
+                                (draft.kind !== "add-labels"
                                     ? !draft.value.trim()
                                     : // 标签：只有「选中集合」或输入框与初始状态不同才可提交——
                                       // 取消勾选一个已有标签同样是一次有效的移除。
@@ -323,6 +388,10 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                       draft.picked.every((name) => draft.initial.includes(name)))
                             }
                             onClick={() => {
+                                if (draft.kind === "edit-comment" && draft.noteId) {
+                                    void run({ kind: "update-note", noteId: draft.noteId, body: draft.value.trim() });
+                                    return;
+                                }
                                 if (draft.kind === "comment") {
                                     void run({ kind: "comment", body: draft.value.trim() });
                                     return;

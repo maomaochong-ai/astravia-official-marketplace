@@ -25,3 +25,18 @@ describe("write plans", () => {
         expect(plan.fields).toEqual({ body: "looks good" });
     });
 });
+
+describe("comment edits", () => {
+    it("edits a note through PUT …/notes/:id", () => {
+        const plan = planWrite({ kind: "update-note", noteId: 42, body: "fixed wording" }, { host: "gitlab.com", project: "group/proj", iid: 7 });
+        expect(plan.method).toBe("PUT");
+        expect(plan.path).toContain("/merge_requests/7/notes/42");
+        expect(plan.fields).toEqual({ body: "fixed wording" });
+    });
+
+    it("deletes a note through DELETE …/notes/:id", () => {
+        const plan = planWrite({ kind: "delete-note", noteId: 42 }, { host: "gitlab.com", project: "group/proj", iid: 7, scope: "issue" });
+        expect(plan.method).toBe("DELETE");
+        expect(plan.path).toContain("/issues/7/notes/42");
+    });
+});

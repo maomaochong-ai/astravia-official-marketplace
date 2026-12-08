@@ -22,7 +22,10 @@ export type WriteAction =
     | { kind: "cancel-job"; jobId: number }
     /** 加标签 / 去标签：合并请求与 Issue 同一个端点形状。 */
     | { kind: "add-labels"; labels: string }
-    | { kind: "remove-labels"; labels: string };
+    | { kind: "remove-labels"; labels: string }
+    /** 编辑 / 删除自己发的评论。`noteId` 是 notes 接口里的 id。 */
+    | { kind: "update-note"; noteId: number; body: string }
+    | { kind: "delete-note"; noteId: number };
 
 export interface WriteRequest {
     host: string;
@@ -34,7 +37,7 @@ export interface WriteRequest {
 }
 
 export interface PlannedWrite {
-    method: "POST" | "PUT";
+    method: "POST" | "PUT" | "DELETE";
     path: string;
     fields: Record<string, string>;
     /** Human-readable summary shown in the confirm dialog. */
@@ -68,6 +71,10 @@ export function planWrite(action: WriteAction, request: WriteRequest): PlannedWr
             return { method: "PUT", path: mr, fields: { state_event: "close" }, title: "Close" };
         case "reopen":
             return { method: "PUT", path: mr, fields: { state_event: "reopen" }, title: "Reopen" };
+        case "update-note":
+            return { method: "PUT", path: `${mr}/notes/${action.noteId}`, fields: { body: action.body }, title: "Edit comment" };
+        case "delete-note":
+            return { method: "DELETE", path: `${mr}/notes/${action.noteId}`, fields: {}, title: "Delete comment" };
         case "add-labels":
             return { method: "PUT", path: mr, fields: { add_labels: action.labels }, title: "Add labels" };
         case "remove-labels":
