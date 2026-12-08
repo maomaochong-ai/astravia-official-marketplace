@@ -420,6 +420,7 @@
   "settings.askAi": "Let the AI set this up",
   "settings.autosave": "Changes save automatically",
   "settings.chatCwd": "Remembered chat folder: {{path}}",
+  "settings.chatCwd.current": "current conversation",
   "settings.chatCwd.hint": "Hand-offs go to this folder's conversation. Pick one of your clones or leave it empty.",
   "settings.chatCwd.none": "No ordinary conversation recorded yet.",
   "settings.chatCwd.pick": "Choose a folder",
