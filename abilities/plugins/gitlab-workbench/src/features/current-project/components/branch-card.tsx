@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactElement } from "react";
 import { type BranchStatus, type BranchSuggestion, fetchBranchStatus, suggestForBranch } from "../../../domain/local-branch";
 import type { MergeRequestRow } from "../../../domain/merge-requests";
 import type { RemoteTarget } from "../../../domain/instance";
-import { branchStepPrompt, fixPipelinePrompt, reviewPrompt } from "../../../domain/handoff-prompts";
+import { branchStepPrompt, draftPrPrompt, fixPipelinePrompt, reviewPrompt } from "../../../domain/handoff-prompts";
 import { StatusPill } from "../../../shared/components/status-pill";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -129,6 +129,30 @@ export function BranchCard({
                     </span>
                     <span className="shrink-0">{relativeTime(status.lastCommit.at, locale)}</span>
                 </p>
+            ) : null}
+
+            {/* 只有真有东西可提时才出现：未提交改动或领先提交。没有 MR 时它就是这张卡的下一步。 */}
+            {!mr && ((status.changed ?? 0) > 0 || (status.ahead ?? 0) > 0) ? (
+                <Button
+                    size="sm"
+                    variant="secondary"
+                    title={t("branch.action.draftPr")}
+                    onClick={() =>
+                        hand(
+                            draftPrPrompt({
+                                target,
+                                branch: status.name || "HEAD",
+                                base,
+                                changed: status.changed ?? 0,
+                                ahead: status.ahead ?? 0,
+                                lastCommit: status.lastCommit?.subject ?? null,
+                            }),
+                        )
+                    }
+                >
+                    <span aria-hidden="true" className="icon-[solar--magic-stick-3-linear] size-3.5" />
+                    {t("branch.action.draftPr")}
+                </Button>
             ) : null}
 
             {mr ? (

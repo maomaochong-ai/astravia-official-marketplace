@@ -30,7 +30,11 @@ export const SettingsSchema = z.object({
     /** 「交给 AI」默认落到普通对话，还是就地插入当前会话。 */
     handoffTarget: z.enum(["chat", "current"]).catch("chat"),
     /** Parent folders scanned for local clones. */
+    /** 本地克隆的上级目录：扫描时在这些目录下找 GitLab 克隆。 */
     codeRoots: z.array(z.string()).catch([]),
+    /** 每日早报：几点、只工作日。空串表示没开。 */
+    digestTime: z.string().catch(""),
+    digestWeekdaysOnly: z.boolean().catch(true),
     /**
      * 手填的 glab 可执行文件路径。
      *
@@ -53,6 +57,8 @@ export const DEFAULT_SETTINGS: WorkbenchSettings = {
     chatCwd: "",
     handoffTarget: "chat",
     codeRoots: [],
+    digestTime: "",
+    digestWeekdaysOnly: true,
     glabPath: "",
 };
 

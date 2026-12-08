@@ -53,6 +53,8 @@ describe("settings healing", () => {
             chatCwd: "/home/me",
             handoffTarget: "chat",
             codeRoots: ["/code"],
+            digestTime: "",
+            digestWeekdaysOnly: true,
             glabPath: "",
         });
         expect(settings.instances).toEqual(["gitlab.com"]);

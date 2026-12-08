@@ -17,7 +17,8 @@ import { ProjectStatsCard } from "./project-stats-card";
 import { RepoPanel } from "../../workbench/components/repo-panel";
 import { itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
 
-const POLL_MS = 60_000;
+/** 兜底刷新间隔：设置里 `pollMinutes` 为 0 时用它（关闭自动刷新）。 */
+const POLL_FALLBACK_MS = 60_000;
 
 interface PanelPayload {
     rows: WorkItem[];
@@ -143,12 +144,14 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         void reload();
     }, [reload, tick]);
 
-    // 面板在前台时按 POLL_MS 重取一次，别让「3 分钟前」变成假数据。
+    // 自动刷新跟随设置里的「后台刷新」间隔；设为关闭就不轮询。
     useEffect(() => {
         if (!active || !target) return;
-        const timer = setInterval(() => void reload(), POLL_MS);
+        const minutes = deps.store.getSettings().pollMinutes;
+        if (!minutes) return;
+        const timer = setInterval(() => void reload(), minutes * 60_000 || POLL_FALLBACK_MS);
         return () => clearInterval(timer);
-    }, [active, reload, target]);
+    }, [active, reload, target, deps.store]);
 
     if (!cwd) {
         return <EmptyState title={t("repo.noFolder.title")}>{t("repo.noFolder.body")}</EmptyState>;
@@ -215,45 +218,25 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         ) : (
                             <DetailSkeleton />
                         )}
-                        {/* 两条明确的 AI 入口：从当前分支起草 PR、从当前上下文起草 Issue。 */}
-                <div className="mt-1 flex flex-wrap gap-1.5 px-1">
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        title={t("panel.draftPr")}
-                        onClick={() => {
-                            deps.insertPrompt(
-                                draftPrPrompt({
-                                    target,
-                                    branch: branchInfo?.name ?? "HEAD",
-                                    base: overview?.defaultBranch ?? null,
-                                    changed: branchInfo?.changed ?? 0,
-                                    ahead: branchInfo?.ahead ?? 0,
-                                    lastCommit: branchInfo?.lastCommit?.subject ?? null,
-                                }),
-                            );
-                            deps.notify(t("handoff.inserted"));
-                        }}
-                    >
-                        <span aria-hidden="true" className="icon-[solar--git-pull-request-linear] size-3.5" />
-                        {t("panel.draftPr")}
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="secondary"
-                        title={t("panel.draftIssue")}
-                        onClick={() => {
-                            deps.insertPrompt(draftIssuePrompt({ target, title: branchInfo?.lastCommit?.subject ?? undefined }));
-                            deps.notify(t("handoff.inserted"));
-                        }}
-                    >
-                        <span aria-hidden="true" className="icon-[solar--clipboard-list-linear] size-3.5" />
-                        {t("panel.draftIssue")}
-                    </Button>
-                </div>
-                <SectionHeading title={t("repo.items")} />
+                        <SectionHeading
+                            title={t("repo.items")}
+                            action={
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    title={t("panel.draftIssue")}
+                                    onClick={() => {
+                                        deps.insertPrompt(draftIssuePrompt({ target, title: branchInfo?.lastCommit?.subject ?? undefined }));
+                                        deps.notify(t("handoff.inserted"));
+                                    }}
+                                >
+                                    <span aria-hidden="true" className="icon-[solar--clipboard-list-linear] size-3.5" />
+                                    {t("panel.draftIssue")}
+                                </Button>
+                            }
+                        />
                         <div className="px-1">
-                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact />
+                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact refreshKey={tick} />
                         </div>
                     </>
                 )}

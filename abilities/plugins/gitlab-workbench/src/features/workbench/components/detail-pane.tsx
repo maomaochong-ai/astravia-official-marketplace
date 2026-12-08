@@ -1,6 +1,6 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { type IssueRow, fetchIssue } from "../../../domain/issues";
 import { type LabelRow, listLabels } from "../../../domain/labels";
 import type { RemoteTarget } from "../../../domain/instance";
@@ -35,6 +35,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
     const [tick, setTick] = useState(0);
     const [busy, setBusy] = useState(false);
     const [writeOpen, setWriteOpen] = useState(false);
+    const writeBox = useRef<HTMLDivElement | null>(null);
     const [draft, setDraft] = useState<{
         kind: "comment" | "edit-comment" | "add-labels";
         value: string;
@@ -114,6 +115,23 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
             live = false;
         };
     }, [deps.client, target.host, target.path]);
+
+    // 菜单要能被「点空白处」和 Esc 收起：只靠再点一次按钮关，用起来像卡住。
+    useEffect(() => {
+        if (!writeOpen) return;
+        const onDown = (event: MouseEvent) => {
+            if (writeBox.current && !writeBox.current.contains(event.target as Node)) setWriteOpen(false);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setWriteOpen(false);
+        };
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [writeOpen]);
 
     const failedJobs = jobs.filter((job) => job.status === "failed").map((job) => job.name);
     const hand = (prompt: string) => {
@@ -199,7 +217,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                         {action.label}
                     </Button>
                 ))}
-                <div className="relative">
+                <div ref={writeBox} className="relative">
                     <Button size="sm" variant="ghost" title={t("write.menu")} onClick={() => setWriteOpen((value) => !value)} disabled={busy}>
                         {t("write.menu")}
                     </Button>

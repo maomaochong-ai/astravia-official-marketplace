@@ -3,6 +3,7 @@ import { buildInbox, type InboxItem } from "./inbox";
 import { markTodosDone } from "./todos-write";
 import { fetchInboxSources } from "./inbox-queries";
 import { projectKey } from "./instance";
+import { projectAtPathDetailed } from "./project-locator";
 import type { GitlabTodo } from "./gitlab-types";
 import { DEFAULT_SETTINGS, configuredHosts, parseSettings, type WorkbenchSettings } from "./settings";
 
@@ -321,6 +322,33 @@ export class WorkbenchStore {
     }
 
     /** Remembers where a project is cloned so hand-offs do not ask twice. */
+    /**
+     * 扫描「本地克隆」的上级目录，把能识别的克隆登记到项目映射。
+     *
+     * 判定只用真实 remote + 已配置实例：`projectAtPathDetailed(..., matched=true)`。这样
+     * 同一目录下别的托管服务的克隆不会被错认成 GitLab（此前按路径猜测就会误报）。
+     */
+    async scanCodeRoots(): Promise<number> {
+        const settings = this.getSettings();
+        const hosts = settings.instances.filter(Boolean);
+        if (!hosts.length) return 0;
+        let found = 0;
+        const mappings = { ...settings.projectPaths };
+        for (const root of settings.codeRoots.filter(Boolean)) {
+            const folders = await this.gh.listFolders(root).catch(() => []);
+            for (const folder of folders) {
+                const hit = await projectAtPathDetailed(this.gh, folder, hosts).catch(() => null);
+                if (!hit || !hit.matched) continue;
+                const key = projectKey(hit.target.host, hit.target.path);
+                if (mappings[key] === folder) continue;
+                mappings[key] = folder;
+                found += 1;
+            }
+        }
+        if (found) await this.saveSettings({ ...settings, projectPaths: mappings });
+        return found;
+    }
+
     async setProjectPath(host: string, path: string, folder: string | null): Promise<void> {
         const key = projectKey(host, path);
         const next = { ...this.state.settings.projectPaths };

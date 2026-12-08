@@ -29,12 +29,15 @@ export function RepoPanel({
     selectedKey,
     onSelect,
     compact = false,
+    refreshKey = 0,
 }: {
     deps: { client: GlabClient };
     target: RemoteTarget;
     selectedKey: string | null;
     onSelect: (item: WorkItem) => void;
     compact?: boolean;
+    /** 外层定时器递增：本组件跟着重取，不必再在筛选行里放一个刷新按钮。 */
+    refreshKey?: number;
 }): ReactElement {
     const { t } = useTranslation();
     const [kind, setKind] = useState<ItemKind>("mr");
@@ -117,7 +120,7 @@ export function RepoPanel({
     useEffect(() => {
         const timer = setTimeout(() => void fetchPage(1, false), query ? 250 : 0);
         return () => clearTimeout(timer);
-    }, [fetchPage, query]);
+    }, [fetchPage, query, refreshKey]);
 
     const stateOptions = (kind === "mr"
         ? ([
@@ -176,9 +179,6 @@ export function RepoPanel({
                     <SelectMenu label={t("items.filter.sort")} value={sort} options={sortOptions} onChange={(next) => setSort(next as SortOption)} />
                 </div>
                 <span className="flex-1" />
-                <button type="button" onClick={() => void fetchPage(1, false)} className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground">
-                    {t("view.refresh")}
-                </button>
             </div>
             <input
                 value={query}

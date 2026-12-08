@@ -60,6 +60,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
     const [instances, setInstances] = useState<InstanceState>({ status: "checking", detail: "" });
     const [loginHost, setLoginHost] = useState<string | null>(null);
     const [saved, setSaved] = useState(false);
+    const [scanning, setScanning] = useState(false);
     const platform = platformOf(typeof navigator === "undefined" ? "" : navigator.userAgent);
 
     const save = useCallback(
@@ -230,7 +231,32 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                         </div>
                     </Card>
 
-                    <Card icon="icon-[solar--folder-linear]" title={t("settings.codeRoots")} hint={t("settings.codeRootsHint")}>
+                    <Card
+                        icon="icon-[solar--folder-linear]"
+                        title={t("settings.clones")}
+                        hint={t("settings.clonesHint")}
+                        action={
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={scanning || !settings.codeRoots.length}
+                                onClick={() => {
+                                    setScanning(true);
+                                    void deps.store
+                                        .scanCodeRoots()
+                                        .then((count) => {
+                                            setSettings(deps.store.getSettings());
+                                            deps.notify(count ? t("settings.scanDone", { count }) : t("settings.scanNone"), count ? undefined : undefined);
+                                        })
+                                        .catch((reason: unknown) => deps.notify(reason instanceof Error ? reason.message : String(reason), reason))
+                                        .finally(() => setScanning(false));
+                                }}
+                            >
+                                <span aria-hidden="true" className={`icon-[solar--magnifer-linear] size-3.5 ${scanning ? "animate-pulse" : ""}`} />
+                                {scanning ? t("settings.scanning") : t("settings.scan")}
+                            </Button>
+                        }
+                    >
                         <textarea
                             aria-label={t("settings.codeRoots")}
                             value={roots}
@@ -316,6 +342,48 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                                 className="h-8 w-20 rounded-lg border border-border/50 bg-background/70 px-2 text-right text-[12px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             />
                         </Row>
+                    </Card>
+
+                    <Card icon="icon-[solar--sun-linear]" title={t("settings.digest")} hint={t("settings.digestHint")}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <input
+                                type="time"
+                                value={settings.digestTime || "09:00"}
+                                aria-label={t("settings.digestTime")}
+                                onChange={(event) => void save({ digestTime: event.target.value })}
+                                className="h-8 w-28 rounded-lg border border-border/50 bg-background/70 px-2 text-[12px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            />
+                            <label className="flex items-center gap-1.5 text-[11.5px] text-foreground">
+                                <input
+                                    type="checkbox"
+                                    checked={settings.digestWeekdaysOnly}
+                                    onChange={(event) => void save({ digestWeekdaysOnly: event.target.checked })}
+                                    className="size-3.5 accent-[var(--primary)]"
+                                />
+                                {t("settings.digestWeekdays")}
+                            </label>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                className="ml-auto"
+                                onClick={() => {
+                                    // 定时由宿主的 Agent 负责：这里只把「几点、做什么」写成一条可执行的委托。
+                                    const [hour = "09", minute = "00"] = (settings.digestTime || "09:00").split(":");
+                                    deps.insertPrompt(
+                                        t("settings.digestPrompt", {
+                                            time: `${hour}:${minute}`,
+                                            days: settings.digestWeekdaysOnly ? t("settings.digestWeekdaysOnly") : t("settings.digestEveryDay"),
+                                            host: settings.instances[0] ?? DEFAULT_HOST,
+                                        }),
+                                    );
+                                    deps.notify(t("handoff.inserted"));
+                                }}
+                            >
+                                <span aria-hidden="true" className="icon-[solar--calendar-linear] size-3.5" />
+                                {t("settings.digestCreate")}
+                            </Button>
+                        </div>
+                        <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">{t("settings.digestHow")}</p>
                     </Card>
 
                     <Card icon="icon-[solar--chat-round-linear]" title={t("settings.handoff")} hint={t("settings.handoffHint")}>
