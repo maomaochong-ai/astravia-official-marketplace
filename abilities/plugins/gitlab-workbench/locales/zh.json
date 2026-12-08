@@ -61,6 +61,7 @@
   "connect.commandState.ok": "已授权（命令能跑）",
   "connect.commandState.undeclared": "插件清单未声明（需重装）",
   "connect.commandsHint": "这些是插件需要的命令。琥珀色 = 被设置拦住，灰色 = 本机没有。",
+  "connect.compact.body": "在设置里完成配置：安装 CLI、登录，然后打开一个项目克隆。",
   "connect.copyCommand": "复制命令",
   "connect.copyFailed": "复制失败，请手动执行：{{command}}",
   "connect.error.body": "{{message}} 检查实例地址和网络——自建实例常常在 VPN 后面。",
