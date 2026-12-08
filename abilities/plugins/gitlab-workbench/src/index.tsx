@@ -141,10 +141,13 @@ export default definePlugin({
                 void (async () => {
                     const settings = store.getSettings();
                     const activeIsProject = activeCwd ? await probes.isProjectDir(activeCwd) : false;
+                    const remembered = settings.chatCwd || null;
+                    // 记错的普通对话目录（被记成了项目克隆）不能用来回跳，否则跳回去还是同一个会话。
+                    const chatCwd = remembered && remembered !== activeCwd ? remembered : null;
                     const plan = planHandoff({
                         activeCwd,
                         activeIsProject,
-                        chatCwd: settings.chatCwd || null,
+                        chatCwd,
                         target: settings.handoffTarget,
                     });
                     if (plan.kind === "learn-chat") {

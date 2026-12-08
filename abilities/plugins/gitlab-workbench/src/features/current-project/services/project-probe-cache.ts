@@ -195,11 +195,15 @@ export class ProjectProbeCache {
         return { kind: "project", target, matched: false };
     }
 
-    /** 这个目录（或它的上层）是不是某个配置项目的克隆。 */
+    /**
+     * 这个目录（或它的上层）是不是某个配置项目的克隆。
+     *
+     * 这里**每次都现解析**，不用缓存结论：缓存里可能留着项目克隆之前的「不是项目」，
+     * 一旦信了它，「交给 AI」就会把克隆会话当成普通对话，于是 `chatCwd` 被记成项目目录，
+     * 之后设置里选「普通对话」也仍然投递在项目会话里——这就是投递目标不生效的成因。
+     */
     async isProjectDir(cwd: string): Promise<boolean> {
-        // 先用已有结论；没有就直接解析，不依赖 UI 是否已经触发过探测。
-        const known = this.peek(cwd);
-        const result = known && known.kind !== "git-unavailable" ? known : await this.resolve(cwd);
+        const result = await this.resolve(cwd);
         return result.kind === "project";
     }
 
