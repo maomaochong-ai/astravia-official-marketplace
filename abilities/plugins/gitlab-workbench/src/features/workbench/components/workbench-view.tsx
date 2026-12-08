@@ -15,6 +15,7 @@ import { ConnectPanel } from "./connect-panel";
 import { DetailPane } from "./detail-pane";
 import { InboxPanel } from "./inbox-panel";
 import { LoginDialog } from "./login-dialog";
+import { SettingsDialog } from "./settings-dialog";
 import { RepoPanel } from "./repo-panel";
 
 type TabId = "inbox" | "board" | "repo";
@@ -40,6 +41,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
         setSelected(null);
     };
     const [loginHost, setLoginHost] = useState<string | null>(null);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const [, setTick] = useState(0);
 
     useEffect(() => {
@@ -71,8 +73,11 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
             right: (
                 <div className="no-drag flex items-center gap-1">
                     {snapshot ? <span className="mr-1 text-[11px] text-muted-foreground">{t("view.updated", { time: relativeTime(new Date(snapshot.fetchedAt).toISOString(), locale) })}</span> : null}
-                    <Button variant="ghost" size="icon-sm" aria-label={t("view.refresh")} onClick={() => void store.refresh()} disabled={state.refreshing}>
+                    <Button variant="ghost" size="icon-sm" aria-label={t("view.refresh")} title={t("view.refresh")} onClick={() => void store.refresh()} disabled={state.refreshing}>
                         <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-4 ${state.refreshing ? "animate-spin" : ""}`} />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" aria-label={t("settings.title")} title={t("settings.title")} onClick={() => setSettingsOpen(true)}>
+                        <span aria-hidden="true" className="icon-[solar--settings-linear] size-4" />
                     </Button>
                 </div>
             ),
@@ -166,6 +171,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     return (
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
             {body}
+            {settingsOpen ? <SettingsDialog deps={deps} onClose={() => setSettingsOpen(false)} /> : null}
             {loginHost !== null ? (
                 <LoginDialog
                     deps={deps}

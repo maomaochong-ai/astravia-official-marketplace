@@ -2295,7 +2295,7 @@
       "slug": "gitlab-workbench",
       "name": "GitLab Workbench",
       "description": "See the merge requests waiting on you across your GitLab instances, then hand one to the AI in its own clone with the pipeline, review and branch context already filled in.",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

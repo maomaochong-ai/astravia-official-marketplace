@@ -711,6 +711,12 @@ export class GlabClient {
      * glab 会在本机起一个回调端口并打开浏览器；回调一回来就退出。插件这里等它退出，
      * 再用真实请求验证。宿主的命令有超时上限，所以给足 120 秒并在超时时明确告知改用令牌。
      */
+    /** 退出登录：`glab auth logout --hostname`。失败也返回结果，由界面决定怎么提示。 */
+    async logout(host: string): Promise<{ ok: boolean; message: string }> {
+        const result = await this.run("glab", ["auth", "logout", "--hostname", normalizeHost(host) ?? DEFAULT_HOST], { timeoutMs: 20_000 });
+        return { ok: result.exitCode === 0, message: (result.stderr || result.stdout || "").trim() };
+    }
+
     async loginWithWeb(host: string): Promise<{ ok: boolean; message: string; code?: "client-id-required" }> {
         const normalized = normalizeHost(host) ?? DEFAULT_HOST;
         // 自建实例的网页登录需要该实例上已注册的 OAuth 应用（client_id）。缺了 glab 会直接报
