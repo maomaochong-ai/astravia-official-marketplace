@@ -21,6 +21,8 @@ export function registerHooks(ctx: PluginContext, services: MemoryServices): Dis
     const ai: AiDeps = {
         services,
         complete: (request) => ctx.ai.complete(request),
+        // 先问宿主有哪些模型：没有默认模型时不要每轮弹一次失败。
+        listModels: () => ctx.ai.listModels(),
         onError: (message, error) => ctx.ui.notify({ message, error }),
     };
     const report = (message: string) => (error: unknown) => ctx.ui.notify({ message, error });

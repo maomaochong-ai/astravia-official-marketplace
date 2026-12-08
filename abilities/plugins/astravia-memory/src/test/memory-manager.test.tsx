@@ -68,14 +68,14 @@ vi.mock("@astravia-org/ui", async () => {
     const SelectContent = (_props: AnyProps) => null;
     const findProps = (node: unknown, type: unknown): AnyProps | undefined => {
         let found: AnyProps | undefined;
-        React.Children.forEach(node as never, (child) => {
+        React.Children.forEach(node as React.ReactNode, (child) => {
             if (found || !React.isValidElement(child)) return;
             found = child.type === type ? (child.props as AnyProps) : findProps((child.props as AnyProps)?.children, type);
         });
         return found;
     };
     const collectOptions = (node: unknown, out: AnyProps[] = []): AnyProps[] => {
-        React.Children.forEach(node as never, (child) => {
+        React.Children.forEach(node as React.ReactNode, (child) => {
             if (!React.isValidElement(child)) return;
             if (child.type === SelectItem) out.push(child.props as AnyProps);
             else collectOptions((child.props as AnyProps)?.children, out);
