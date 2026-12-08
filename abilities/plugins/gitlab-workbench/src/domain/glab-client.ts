@@ -713,8 +713,17 @@ export class GlabClient {
      */
     /** 退出登录：`glab auth logout --hostname`。失败也返回结果，由界面决定怎么提示。 */
     async logout(host: string): Promise<{ ok: boolean; message: string }> {
-        const result = await this.run("glab", ["auth", "logout", "--hostname", normalizeHost(host) ?? DEFAULT_HOST], { timeoutMs: 20_000 });
-        return { ok: result.exitCode === 0, message: (result.stderr || result.stdout || "").trim() };
+        // 必须走 exec：它会先 locate（PATH → where/which → git config 推家目录 → 系统目录），
+        // 直接 `run("glab")` 在 PATH 里没有 glab 的机器上会 ENOENT。
+        try {
+            await this.exec(["auth", "logout", "--hostname", normalizeHost(host) ?? DEFAULT_HOST], "auth logout", 20_000);
+            return { ok: true, message: "" };
+        } catch (error) {
+            if (error instanceof GlabError && error.code === "not-installed") {
+                return { ok: false, message: "GitLab CLI (glab) was not found" };
+            }
+            return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
     }
 
     async loginWithWeb(host: string): Promise<{ ok: boolean; message: string; code?: "client-id-required" }> {

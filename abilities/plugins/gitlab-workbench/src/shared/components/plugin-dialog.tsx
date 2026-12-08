@@ -1,12 +1,17 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * A dialog that lives inside the plugin's own subtree.
  *
- * Panel tabs cannot open window-level dialogs, and a native `dialog` element keeps focus and the
- * Escape key for free without pulling in the host's portal layer.
+ * 全窗口弹窗（`contained={false}`）会 portal 到 `document.body`：宿主侧栏是一个带
+ * `transform`/`overflow` 的容器，`position: fixed` 在里面会相对那个容器定位并被裁掉，
+ * 于是弹窗看起来「掉到侧栏底下」。portal 出去以后它才真的在最上层。
+ *
+ * portal 只影响 DOM 位置，不影响 React 上下文——`useTranslation` 仍然可用；样式靠外层
+ * `data-astravia-plugin-root` 恢复插件作用域。
  */
 export function PluginDialog({
     title,
@@ -23,10 +28,8 @@ export function PluginDialog({
     /** 宽版：diff、代码这类内容在 512px 里读不了。 */
     wide?: boolean;
     /**
-     * 相对插件面板定位而不是相对整个窗口。
-     *
-     * 侧栏视图与活动 tab 都嵌在宿主里：`fixed inset-0` 会盖住宿主侧栏与标题栏，用户点不到
-     * 自己的导航。默认按面板铺开，需要全窗口遮罩的场景显式传 false。
+     * true：相对插件面板定位（侧栏里的抽屉式弹窗）。
+     * false：全窗口弹层，portal 到 body 保证在最上层。
      */
     contained?: boolean;
 }) {
@@ -40,9 +43,9 @@ export function PluginDialog({
         return () => window.removeEventListener("keydown", onKey);
     }, [onClose]);
 
-    return (
+    const content = (
         <div
-            className={`${contained ? "absolute" : "fixed"} inset-0 z-50 flex items-center justify-center bg-black/40 p-4`}
+            className={`${contained ? "absolute" : "fixed"} inset-0 z-[9999] flex items-center justify-center bg-black/45 p-4`}
             role="presentation"
             onMouseDown={onClose}
         >
@@ -51,7 +54,7 @@ export function PluginDialog({
                 aria-modal="true"
                 aria-label={title}
                 onMouseDown={(event) => event.stopPropagation()}
-                className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-xl ${wide ? "max-w-6xl" : "max-w-xl"}`}
+                className={`flex max-h-full w-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl ${wide ? "max-w-6xl" : "max-w-xl"}`}
             >
                 <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
@@ -69,4 +72,9 @@ export function PluginDialog({
             </div>
         </div>
     );
+
+    if (contained) return content;
+
+    // 插件作用域挂在 body 上的一层 wrapper，保证 Tailwind 与主题变量仍然生效。
+    return createPortal(<div data-astravia-plugin-root="">{content}</div>, document.body);
 }

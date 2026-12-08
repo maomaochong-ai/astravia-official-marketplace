@@ -45,7 +45,9 @@ export function LoginDialog({
     }, [initial, knownHosts]);
 
     const effective = useCustom ? normalizeHost(custom) ?? "" : target;
-    const tokenUrl = `https://${effective || DEFAULT_HOST}/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api`;
+    // `/profile/personal_access_tokens` 是各版本都在的地址；新版 GitLab 会自动重定向到
+  // `/-/user_settings/...`，而老版本（本实例）访问新路径直接 404。
+  const tokenUrl = `https://${effective || DEFAULT_HOST}/profile/personal_access_tokens?name=Astravia&scopes=api,read_api`;
     // 浏览器方式不需要粘贴令牌；设备码方式由用户在自己的终端里完成，弹窗不代跑。
     const canSubmit = Boolean(effective) && !busy && (method !== "token" || token.trim().length > 0);
 

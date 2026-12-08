@@ -63,7 +63,7 @@ describe("login dialog", () => {
     it("opens the token page with the name and scopes prefilled", async () => {
         const { deps } = setup(async () => ({ ok: true, message: "1 project(s)" }));
         await userEvent.click(screen.getByRole("button", { name: en["login.openPage"] }));
-        expect(deps.openExternal).toHaveBeenCalledWith(expect.stringContaining("/-/user_settings/personal_access_tokens?name=Astravia&scopes=api,read_api"));
+        expect(deps.openExternal).toHaveBeenCalledWith(expect.stringContaining("/profile/personal_access_tokens?name=Astravia&scopes=api,read_api"));
         expect(deps.openExternal).toHaveBeenCalledWith(expect.stringContaining("https://gitlab.example.com"));
     });
 
