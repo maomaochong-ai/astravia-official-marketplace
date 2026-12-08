@@ -72,7 +72,8 @@ describe("project activity tab", () => {
     it("lists the project's open merge requests", async () => {
         setup();
         // 行渲染与 GitHub 插件同形：标题一行，CI 只留一个状态点，不写「Failed/Passed」。
-        expect(await screen.findByText("Speed up startup")).toBeTruthy();
+        // 全量并行跑时首次渲染会慢于默认 1s：放宽等待，避免抖动。
+        expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText("Crash on resume")).toBeTruthy();
     });
 

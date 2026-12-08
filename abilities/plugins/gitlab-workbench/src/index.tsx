@@ -137,7 +137,12 @@ export default definePlugin({
                 // 否则按钮只是给一个不存在的面板写状态（宿主 openActivityTab 不做导航）。
                 leaveWorkspaceView();
             },
-            insertPrompt: (text) => {
+            insertPrompt: (text, options) => {
+                // 需要留在当前会话的动作：直接写进输入框，不参与交棒判断。
+                if (options?.local) {
+                    ctx.conversation.insertText(text);
+                    return;
+                }
                 void (async () => {
                     const settings = store.getSettings();
                     const activeIsProject = activeCwd ? await probes.isProjectDir(activeCwd) : false;

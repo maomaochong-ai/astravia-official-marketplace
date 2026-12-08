@@ -20,7 +20,13 @@ export interface WorkbenchDeps {
      */
     openActivityTab: (cwd?: string | null) => void;
     /** Puts text into the current conversation's input without sending it. */
-    insertPrompt: (text: string) => void;
+    /**
+     * 把提示词给 AI。
+     *
+     * `local: true` 表示「就写进当前这个会话」——起草 PR / Issue 这类基于当前上下文的动作必须用它，
+     * 否则会被「交给 AI」的交棒设置带到别的会话去。
+     */
+    insertPrompt: (text: string, options?: { local?: boolean }) => void;
     /** Opens the workbench with one project selected. */
     openProject: (target: RemoteTarget) => void;
     /** Asks the workbench to open the login dialog for an instance. */

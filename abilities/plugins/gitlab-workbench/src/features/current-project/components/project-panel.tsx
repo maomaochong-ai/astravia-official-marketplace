@@ -226,7 +226,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                     variant="ghost"
                                     title={t("panel.draftIssue")}
                                     onClick={() => {
-                                        deps.insertPrompt(draftIssuePrompt({ target, title: branchInfo?.lastCommit?.subject ?? undefined }));
+                                        deps.insertPrompt(draftIssuePrompt({ target, title: branchInfo?.lastCommit?.subject ?? undefined }), { local: true });
                                         deps.notify(t("handoff.inserted"));
                                     }}
                                 >

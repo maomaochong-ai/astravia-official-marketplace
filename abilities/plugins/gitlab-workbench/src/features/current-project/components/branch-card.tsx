@@ -75,7 +75,8 @@ export function BranchCard({
     }
 
     const hand = (prompt: string) => {
-        deps.insertPrompt(prompt);
+        // 起草 PR 基于当前分支，必须留在当前会话。
+        deps.insertPrompt(prompt, { local: true });
         deps.notify(t("handoff.inserted"));
     };
 

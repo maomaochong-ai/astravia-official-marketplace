@@ -44,6 +44,9 @@ export function RepoPanel({
     const [state, setState] = useState<StateFilter>("opened");
     const [label, setLabel] = useState("");
     const [sort, setSort] = useState<SortOption>("updated_desc");
+    /** "" 不限 / "me" 分配给我 / "none" 没人负责。 */
+    const [assignee, setAssignee] = useState<"" | "me" | "none">("");
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [labels, setLabels] = useState<LabelRow[]>([]);
     const [rows, setRows] = useState<WorkItem[]>([]);
@@ -82,6 +85,9 @@ export function RepoPanel({
                         state: stateForIssue,
                         search: query.trim() || undefined,
                         labels: label || undefined,
+                        // 「分配给我」走后端 scope；「没人负责」用 GitLab 的 assignee_id=None。
+                        scope: assignee === "me" ? "assigned_to_me" : "all",
+                        assigneeId: assignee === "none" ? "None" : undefined,
                         orderBy,
                         sort: direction,
                         perPage: PER_PAGE,
@@ -95,6 +101,8 @@ export function RepoPanel({
                         state,
                         search: query.trim() || undefined,
                         labels: label || undefined,
+                        scope: assignee === "me" ? "assigned_to_me" : "all",
+                        assigneeId: assignee === "none" ? "None" : undefined,
                         orderBy,
                         sort: direction,
                         perPage: PER_PAGE,
@@ -114,7 +122,7 @@ export function RepoPanel({
                 setLoadingMore(false);
             }
         },
-        [deps.client, target.host, target.path, kind, state, label, sort, query],
+        [deps.client, target.host, target.path, kind, state, label, sort, query, assignee],
     );
 
     useEffect(() => {
@@ -152,41 +160,66 @@ export function RepoPanel({
 
     return (
         <div className={compact ? "flex flex-col gap-2" : "flex flex-col gap-2.5"}>
-            <div className="flex flex-wrap items-center gap-1.5 px-1">
-                <div className="flex items-center gap-0.5 rounded-lg bg-muted/50 p-0.5">
-                    {(["mr", "issue"] as const).map((value) => (
-                        <button
-                            key={value}
-                            type="button"
-                            aria-pressed={kind === value}
-                            onClick={() => {
-                                setKind(value);
-                                setState(value === "issue" && state === "merged" ? "opened" : state);
-                            }}
-                            className={`h-6 rounded-md px-2 text-[11px] ${kind === value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
-                        >
-                            {t(value === "mr" ? "items.kind.mr" : "items.kind.issue")}
-                        </button>
-                    ))}
+            <div className="flex items-center gap-1.5 px-1">
+                <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("items.searchHint")}
+                    aria-label={t("items.search")}
+                    className="h-7 min-w-0 flex-1 rounded-md border border-border/40 bg-muted/40 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <div className="relative">
+                    <button
+                        type="button"
+                        aria-label={t("items.filters")}
+                        aria-expanded={filtersOpen}
+                        title={t("items.filters")}
+                        onClick={() => setFiltersOpen((value) => !value)}
+                        className={`relative inline-flex size-7 items-center justify-center rounded-md hover:bg-accent ${filtersOpen ? "bg-accent text-foreground" : "text-muted-foreground"}`}
+                    >
+                        <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />
+                    </button>
+                    {filtersOpen ? (
+                        <div role="dialog" aria-label={t("items.filters")} className="absolute right-0 z-40 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/60 bg-popover/95 p-2 shadow-xl backdrop-blur-xl">
+                            <FilterRow label={t("items.filter.kind")}>
+                                <SelectMenu
+                                    label={t("items.filter.kind")}
+                                    value={kind}
+                                    options={[
+                                        { value: "mr", label: t("items.kind.mr") },
+                                        { value: "issue", label: t("items.kind.issue") },
+                                    ]}
+                                    onChange={(next) => {
+                                        setKind(next as ItemKind);
+                                        if (next === "issue" && state === "merged") setState("opened");
+                                    }}
+                                />
+                            </FilterRow>
+                            <FilterRow label={t("items.filter.state")}>
+                                <SelectMenu label={t("items.filter.state")} value={state} options={stateOptions} onChange={(next) => setState(next as StateFilter)} />
+                            </FilterRow>
+                            <FilterRow label={t("items.filter.assignee")}>
+                                <SelectMenu
+                                    label={t("items.filter.assignee")}
+                                    value={assignee}
+                                    options={[
+                                        { value: "", label: t("items.filter.anyone") },
+                                        { value: "me", label: t("items.filter.assignedToMe") },
+                                        { value: "none", label: t("items.filter.unassigned") },
+                                    ]}
+                                    onChange={(next) => setAssignee(next as "" | "me" | "none")}
+                                />
+                            </FilterRow>
+                            <FilterRow label={t("items.filter.label")}>
+                                <SelectMenu label={t("items.filter.label")} value={label} options={labelOptions} onChange={setLabel} />
+                            </FilterRow>
+                            <FilterRow label={t("items.filter.sort")}>
+                                <SelectMenu label={t("items.filter.sort")} value={sort} options={sortOptions} onChange={(next) => setSort(next as SortOption)} />
+                            </FilterRow>
+                        </div>
+                    ) : null}
                 </div>
-                <div className="w-28">
-                    <SelectMenu label={t("items.filter.state")} value={state} options={stateOptions} onChange={(next) => setState(next as StateFilter)} />
-                </div>
-                <div className="w-32">
-                    <SelectMenu label={t("items.filter.label")} value={label} options={labelOptions} onChange={setLabel} />
-                </div>
-                <div className="w-32">
-                    <SelectMenu label={t("items.filter.sort")} value={sort} options={sortOptions} onChange={(next) => setSort(next as SortOption)} />
-                </div>
-                <span className="flex-1" />
             </div>
-            <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t("items.searchHint")}
-                aria-label={t("items.search")}
-                className="mx-1 h-7 rounded-md border border-border/40 bg-muted/40 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
             {error ? (
                 <p className="m-0 px-2 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
             ) : loading && !rows.length ? (
@@ -210,6 +243,15 @@ export function RepoPanel({
             ) : (
                 <EmptyState title={t(kind === "mr" ? "items.empty.mr" : "items.empty.issue")}>{t("items.empty.body")}</EmptyState>
             )}
+        </div>
+    );
+}
+
+function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <div className="flex items-center gap-2 py-0.5">
+            <span className="w-14 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+            <span className="min-w-0 flex-1">{children}</span>
         </div>
     );
 }

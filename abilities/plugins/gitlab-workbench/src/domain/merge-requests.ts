@@ -57,6 +57,8 @@ export async function listMergeRequests(
         sourceBranch?: string;
         labels?: string;
         assigneeUsername?: string;
+        /** `None` = 没人负责（GitLab 的原生写法）。 */
+        assigneeId?: string;
         authorUsername?: string;
         orderBy?: "created_at" | "updated_at";
         sort?: "asc" | "desc";
@@ -75,6 +77,7 @@ export async function listMergeRequests(
             source_branch: options.sourceBranch || undefined,
             labels: options.labels || undefined,
             assignee_username: options.assigneeUsername || undefined,
+            assignee_id: options.assigneeId || undefined,
             author_username: options.authorUsername || undefined,
             order_by: options.orderBy ?? "updated_at",
             sort: options.sort ?? "desc",

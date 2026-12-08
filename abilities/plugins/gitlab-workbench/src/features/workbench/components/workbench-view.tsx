@@ -2,7 +2,7 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { itemFromInbox, type WorkItem } from "../../../domain/work-item";
-import { isHostLike, parseProjectKey } from "../../../domain/instance";
+import { type RemoteTarget, isHostLike, parseProjectKey } from "../../../domain/instance";
 import { EmptyState } from "../../../shared/components/empty-state";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { TabBar, type TabItem } from "../../../shared/components/tab-bar";
@@ -16,6 +16,7 @@ import { DetailPane } from "./detail-pane";
 import { InboxPanel } from "./inbox-panel";
 import { LoginDialog } from "./login-dialog";
 import { SettingsDialog } from "./settings-dialog";
+import { SelectMenu } from "../../../shared/components/select-menu";
 import { RepoPanel } from "./repo-panel";
 
 type TabId = "inbox" | "board" | "repo";
@@ -42,6 +43,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     };
     const [loginHost, setLoginHost] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    /** 用户在仓库页手动选的仓库：优先于探测与最近项目。 */
+    const [repoPick, setRepoPick] = useState<RemoteTarget | null>(null);
     const [, setTick] = useState(0);
 
     useEffect(() => {
@@ -63,10 +66,27 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
 
     /** 仓库页看的项目：当前克隆 → 最近打开。 */
     const target = useMemo(() => {
+        if (repoPick) return repoPick;
         if (probe?.kind === "project") return probe.target;
         const recent = state.settings.recentProjects.map((key) => parseProjectKey(key)).find((entry) => entry !== null);
         return recent ?? null;
-    }, [probe, state.settings.recentProjects]);
+    }, [probe, state.settings.recentProjects, repoPick]);
+
+    /** 仓库切换候选：最近打开＋已映射的本地克隆，去重后按「项目」展示。 */
+    const repoOptions = useMemo(() => {
+        const keys = [...state.settings.recentProjects, ...Object.keys(state.settings.projectPaths)];
+        const seen = new Set<string>();
+        const list: Array<{ value: string; label: string }> = [];
+        for (const key of keys) {
+            const target = parseProjectKey(key);
+            if (!target) continue;
+            const value = `${target.host}:${target.path}`;
+            if (seen.has(value)) continue;
+            seen.add(value);
+            list.push({ value, label: `${target.path} · ${target.host}` });
+        }
+        return list;
+    }, [state.settings.recentProjects, state.settings.projectPaths]);
 
     useEffect(() => {
         deps.setHeader({
@@ -147,6 +167,24 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                     <div className="px-6 pb-1">
                         <TabBar tabs={tabs} active={tab} onChange={changeTab} label={t("view.title")} />
                     </div>
+                    {/* 仓库页要给「这是哪个仓库、怎么换」——没有它，看板和仓库的区别就只剩筛选条件。 */}
+                    {tab === "repo" && target ? (
+                        <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2">
+                            <span className="text-[11px] text-muted-foreground">{t("repo.current")}</span>
+                            <div className="w-64">
+                                <SelectMenu
+                                    label={t("repo.switch")}
+                                    value={`${target.host}:${target.path}`}
+                                    options={repoOptions}
+                                    onChange={(next) => {
+                                        const at = next.indexOf(":");
+                                        setRepoPick({ host: next.slice(0, at), path: next.slice(at + 1) });
+                                        setSelected(null);
+                                    }}
+                                />
+                            </div>
+                        </div>
+                    ) : null}
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
                         {tab === "inbox" ? (
                             <InboxPanel items={attention} selectedKey={selected?.key ?? null} onSelect={setSelected} />

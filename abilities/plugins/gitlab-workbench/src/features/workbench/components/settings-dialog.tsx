@@ -401,9 +401,24 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                                 />
                             </div>
                         </Row>
-                        <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">
-                            {settings.chatCwd ? t("settings.chatCwd", { path: settings.chatCwd }) : t("settings.chatCwd.none")}
-                        </p>
+                        <Row label={t("settings.chatCwd.pick")} hint={t("settings.chatCwd.hint")}>
+                            <div className="w-52">
+                                <SelectMenu
+                                    label={t("settings.chatCwd.pick")}
+                                    value={settings.chatCwd}
+                                    options={[
+                                        { value: "", label: t("settings.chatCwd.none") },
+                                        ...Array.from(new Set(Object.values(settings.projectPaths).filter(Boolean))).map((folder) => ({
+                                            value: folder,
+                                            label: folder,
+                                        })),
+                                    ]}
+                                    onChange={(next) => void save({ chatCwd: next })}
+                                    align="right"
+                                />
+                            </div>
+                        </Row>
+                        <p className="m-0 font-mono text-[10.5px] break-all text-muted-foreground">{settings.chatCwd || "—"}</p>
                     </Card>
 
                     <Card icon="icon-[solar--info-circle-linear]" title={t("settings.about")}>

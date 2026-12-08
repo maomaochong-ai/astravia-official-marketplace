@@ -11,6 +11,7 @@ import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { ItemKindIcon, LabelChip } from "../../../shared/components/item-kind-icon";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { relativeTime } from "../../../shared/formatters/relative-time";
+import { DiffFile } from "../../workbench/components/diff-file";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 /**
@@ -218,15 +219,11 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                     {t("dialog.tab.changes")}
                                     <span className="font-normal normal-case">· {files.length}</span>
                                 </h4>
-                                <ul className="m-0 flex list-none flex-col gap-0.5 p-0 font-mono text-[10.5px] text-muted-foreground">
+                                <div className="flex flex-col gap-1.5">
                                     {files.slice(0, 40).map((file) => (
-                                        <li key={`${file.old_path}-${file.new_path}`} className="flex items-center gap-1.5">
-                                            <span className="min-w-0 flex-1 truncate" title={file.new_path}>
-                                                {file.new_path}
-                                            </span>
-                                        </li>
+                                        <DiffFile key={`${file.old_path}-${file.new_path}`} file={file} />
                                     ))}
-                                </ul>
+                                </div>
                             </section>
                         ) : null}
                     </div>
