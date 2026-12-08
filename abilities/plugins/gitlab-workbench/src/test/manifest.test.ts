@@ -30,16 +30,23 @@ describe("plugin identity", () => {
         expect(zh.name).toBe("GitLab 工作台");
     });
 
+    it("declares the plugin API version the header action actually needs", () => {
+        // registerHeaderAction = 2.9.0；`pin` 是 2.11.0。写成更低版本时，2.9/2.10 的宿主会
+        // 接受注册后因未知字段 fail-closed，按钮静默消失。
+        expect(manifest.pluginApiVersion).toBe("^2.11.0");
+    });
+
     it("declares the permissions the code uses", () => {
         expect(manifest.permissions).toEqual([
             "ui.slot.workspace-view",
             "ui.slot.activity-tab",
             "ui.slot.global",
+            "ui.slot.header-action",
             "ui.slot.tool-call",
             "ui.slot.turn-card",
             "agent.command.run",
             "agent.session.write",
-        "agent.session.read",
+            "agent.session.read",
             "agent.tools.register",
             "agent.toolHandler.execute",
             "storage.read",

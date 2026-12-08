@@ -33,6 +33,12 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const probe = useProjectProbe(deps.probes, null);
     const [tab, setTab] = useState<TabId>("inbox");
     const [selected, setSelected] = useState<WorkItem | null>(null);
+
+    // 切换 tab 必须丢掉上一条选中：否则「仓库」页右侧仍挂着看板里点开的条目，看起来就像两个页面串了。
+    const changeTab = (next: TabId) => {
+        setTab(next);
+        setSelected(null);
+    };
     const [loginHost, setLoginHost] = useState<string | null>(null);
     const [, setTick] = useState(0);
 
@@ -67,9 +73,6 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                     {snapshot ? <span className="mr-1 text-[11px] text-muted-foreground">{t("view.updated", { time: relativeTime(new Date(snapshot.fetchedAt).toISOString(), locale) })}</span> : null}
                     <Button variant="ghost" size="icon-sm" aria-label={t("view.refresh")} onClick={() => void store.refresh()} disabled={state.refreshing}>
                         <span aria-hidden="true" className={`icon-[solar--refresh-linear] size-4 ${state.refreshing ? "animate-spin" : ""}`} />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" aria-label={t("view.backToPanel")} onClick={deps.openActivityTab}>
-                        <span aria-hidden="true" className="icon-[solar--sidebar-minimalistic-linear] size-4" />
                     </Button>
                 </div>
             ),
@@ -135,13 +138,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                 {t("view.subtitle")}
                             </p>
                         </div>
-                        <Button variant="ghost" size="sm" onClick={deps.openActivityTab}>
-                            <span aria-hidden="true" className="icon-[solar--sidebar-minimalistic-linear] size-3.5" />
-                            {t("view.backToPanel")}
-                        </Button>
                     </div>
                     <div className="px-6 pb-1">
-                        <TabBar tabs={tabs} active={tab} onChange={setTab} label={t("view.title")} />
+                        <TabBar tabs={tabs} active={tab} onChange={changeTab} label={t("view.title")} />
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
                         {tab === "inbox" ? (

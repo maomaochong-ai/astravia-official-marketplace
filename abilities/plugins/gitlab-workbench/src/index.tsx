@@ -5,12 +5,16 @@ import { DEFAULT_HOST } from "./domain/instance";
 import { planHandoff } from "./domain/handoff-target";
 import { WorkbenchStore, type TextStorage } from "./domain/workbench-store";
 import { ProjectPanel } from "./features/current-project/components/project-panel";
+import { ProjectPresenceHost } from "./features/current-project/components/project-presence-host";
+import { createPanelHeaderAction } from "./features/current-project/hooks/use-panel-header-action";
 import { ProjectProbeCache } from "./features/current-project/services/project-probe-cache";
+import { createProjectTabVisibility } from "./features/current-project/services/project-tab-presence";
 import { InboxToolCall } from "./features/conversation/components/inbox-tool-call";
 import { ProjectTurnCard } from "./features/conversation/components/project-turn-card";
 import { ProjectPreviewHost } from "./features/workbench/components/project-preview-host";
 import { WorkbenchView } from "./features/workbench/components/workbench-view";
 import type { WorkbenchDeps } from "./shared/state/workbench-deps";
+import { leaveWorkspaceView, panelReturnCwd } from "./shared/state/panel-return";
 import { gitlabInboxTool } from "./tools/gitlab-inbox";
 // Tailwind pipeline only — business CSS here would leak into the host page.
 import "./style.css";
@@ -35,6 +39,7 @@ const REQUIRED = [
 /** 缺了只丢一个功能，不能因此报警。 */
 const OPTIONAL = [
     "ui.slot.global",
+    "ui.slot.header-action",
     "ui.slot.tool-call",
     "ui.slot.turn-card",
     "agent.session.write",
@@ -125,7 +130,13 @@ export default definePlugin({
             },
             setHeader: (header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header),
             openWorkbench: () => ctx.ui.openWorkspaceView(VIEW_ID),
-            openActivityTab: () => ctx.ui.openActivityTab("project", { width: "max" }),
+            openActivityTab: (cwd) => {
+                const workCwd = cwd ?? panelReturnCwd();
+                ctx.ui.openActivityTab("project", workCwd ? { cwd: workCwd, width: "max" } : { width: "max" });
+                // 整页工作区路由上没有活动面板：先把目标状态写好，再退一步回到会话页，
+                // 否则按钮只是给一个不存在的面板写状态（宿主 openActivityTab 不做导航）。
+                leaveWorkspaceView();
+            },
             insertPrompt: (text) => {
                 void (async () => {
                     const settings = store.getSettings();
@@ -161,6 +172,9 @@ export default definePlugin({
             },
         };
 
+        const applyTabVisibility = createProjectTabVisibility(ctx);
+        const usePanelAction = createPanelHeaderAction(probes, (cwd) => deps.openActivityTab(cwd));
+
         const disposables = [
             conversationSub,
             ctx.ui.registerWorkspaceView({
@@ -179,14 +193,32 @@ export default definePlugin({
             }),
             ctx.agent.registerTool(gitlabInboxTool(store)),
         ];
+        // 会话页顶栏右侧的「回到面板」：只在当前目录是 GitLab 克隆时出现。
+        // 旧宿主没有 registerHeaderAction（需 Plugin API ^2.9.0）：缺了只是少一个按钮。
+        if (typeof ctx.ui.registerHeaderAction === "function") {
+            try {
+                disposables.push(
+                    ctx.ui.registerHeaderAction({
+                        id: "project-panel",
+                        order: 30,
+                        pin: "prefer",
+                        useAction: usePanelAction,
+                    }),
+                );
+            } catch (error) {
+                log.warn("Could not register the panel header action", { error });
+            }
+        }
         // The inbox tool answers with JSON; in the conversation it should look like a list.
         // Without `ui.slot.tool-call` the transcript keeps the host's default row — degraded, not broken.
         // 面板矩形内不能 portal，合并请求的完整界面由 global slot 承载。
         if (ctx.permissions.has("ui.slot.global")) {
             try {
                 disposables.push(ctx.ui.registerGlobalSlot({ id: "gitlab-preview", component: () => <ProjectPreviewHost deps={deps} /> }));
+                // 常驻无头 slot：跟随当前会话目录，决定 project 标签上不上栏。
+                disposables.push(ctx.ui.registerGlobalSlot({ id: "project-presence", component: () => <ProjectPresenceHost probes={probes} apply={applyTabVisibility} /> }));
             } catch (error) {
-                log.warn("Could not register the preview overlay", { error });
+                log.warn("Could not register the global slots", { error });
             }
         }
         // 对话区里的项目摘要：只读一行，点开进工作台。

@@ -1,9 +1,7 @@
 import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
-import type { InboxItem } from "../../../domain/inbox";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import type { MergeRequestRow } from "../../../domain/merge-requests";
-import { itemFromInbox, itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
 import { listIssues } from "../../../domain/issues";
 import { listMergeRequests } from "../../../domain/merge-requests";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -12,24 +10,36 @@ import { SectionHeading } from "../../../shared/components/section-heading";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 import { useProjectProbe } from "../hooks/use-project-probe";
 import { BranchCard } from "./branch-card";
-import { ItemRow } from "../../workbench/components/item-row";
 import { ItemPreviewDialog } from "./item-preview-dialog";
 import { ProjectStatsCard } from "./project-stats-card";
+import { RepoPanel } from "../../workbench/components/repo-panel";
+import type { WorkItem } from "../../../domain/work-item";
 
 const POLL_MS = 60_000;
 
 /**
  * 活动面板 —— 结构与 GitHub 插件的 CurrentRepoPanel 一致：
- * 一行项目头（名字 / 刷新 / 展开到工作台）→ 统计卡 → 分支卡 → 分区标题 + 条目列表。
+ * 一行项目头（名字 / 刷新 / 展开到工作台）→ 统计卡 → 分支卡 → 条目浏览器。
+ *
+ * 列表本身交给 `RepoPanel compact`（自己拉页、自己筛选分页），这里只负责统计与分支卡，
+ * 避免「标题写一个数、列表是另一份数据」。
  */
 export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const { t, locale } = useTranslation();
     const { cwd, active } = useActivityTab();
     const probe = useProjectProbe(deps.probes, cwd);
     const target = probe?.kind === "project" ? probe.target : null;
-    const [rows, setRows] = useState<WorkItem[]>([]);
     const [mrForBranch, setMrForBranch] = useState<MergeRequestRow | null>(null);
-    const [overview, setOverview] = useState<{ openIssues: number | null; openMrs: number | null; assigned: number | null; members: string[] } | null>(null);
+    const [overview, setOverview] = useState<{
+        openIssues: number | null;
+        openMrs: number | null;
+        assigned: number | null;
+        members: string[];
+        defaultBranch: string | null;
+        stars: number | null;
+        forks: number | null;
+        description: string | null;
+    } | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
     const [openItem, setOpenItem] = useState<WorkItem | null>(null);
@@ -47,29 +57,28 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         setLoading(true);
         setError(null);
         try {
-            const [mrs, issues, mine, members] = await Promise.all([
+            const projectRef = await deps.client.projectRef(target.host, target.path);
+            const [mrs, issues, mine, members, facts] = await Promise.all([
                 listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 10 }).catch(() => null),
-                listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 10, scope: "all" }).catch(() => null),
+                listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "all" }).catch(() => null),
                 listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "assigned_to_me" }).catch(() => null),
-                deps.client
-                    .api<Array<{ username?: string }>>(`projects/${await deps.client.projectRef(target.host, target.path)}/members/all`, { host: target.host, fields: { per_page: 20 } })
-                    .catch(() => []),
+                deps.client.api<Array<{ username?: string }>>(`projects/${projectRef}/members/all`, { host: target.host, fields: { per_page: 20 } }).catch(() => []),
+                // 分支卡要说「这个分支是往哪个分支提的」，默认分支只能从项目本身读。
+                deps.client.api<{ default_branch?: string; star_count?: number; forks_count?: number; description?: string | null }>(`projects/${projectRef}`, { host: target.host }).catch(() => null),
             ]);
-            const items: WorkItem[] = [
-                ...(mrs?.items ?? []).map((row) => itemFromMr(target.host, target.path, row)),
-                ...(issues?.items ?? []).map((row) => itemFromIssue(target.host, target.path, row)),
-            ];
-            setRows(items);
             setMrForBranch(mrs?.items[0] ?? null);
             setOverview({
                 openMrs: mrs ? (mrs.total ?? mrs.items.length) : null,
                 openIssues: issues ? (issues.total ?? issues.items.length) : null,
                 assigned: mine ? (mine.total ?? mine.items.length) : null,
                 members: (Array.isArray(members) ? members : []).map((member) => member.username ?? "").filter(Boolean),
+                defaultBranch: facts?.default_branch ?? null,
+                stars: facts?.star_count ?? 0,
+                forks: facts?.forks_count ?? 0,
+                description: facts?.description ?? null,
             });
         } catch (reason) {
             setError(reason);
-            setRows([]);
         } finally {
             setLoading(false);
         }
@@ -86,12 +95,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         return () => clearInterval(timer);
     }, [active, reload, target]);
 
-    const grouped = useMemo(() => rows.slice(0, 12), [rows]);
-
     if (!cwd) {
-        return (
-            <EmptyState title={t("repo.noFolder.title")}>{t("repo.noFolder.body")}</EmptyState>
-        );
+        return <EmptyState title={t("repo.noFolder.title")}>{t("repo.noFolder.body")}</EmptyState>;
     }
     if (probe === undefined) {
         return (
@@ -145,26 +150,19 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                     assignedToMe={overview.assigned}
                                     openIssues={overview.openIssues}
                                     members={overview.members}
+                                    stars={overview.stars}
+                                    forks={overview.forks}
+                                    description={overview.description}
                                     locale={locale}
                                 />
-                                <BranchCard deps={deps} target={target} mr={mrForBranch} cwd={cwd} />
+                                <BranchCard deps={deps} target={target} mr={mrForBranch} cwd={cwd} defaultBranch={overview.defaultBranch} />
                             </div>
                         ) : (
                             <DetailSkeleton />
                         )}
-                        <SectionHeading title={t("repo.items")} count={rows.length} />
+                        <SectionHeading title={t("repo.items")} />
                         <div className="px-1">
-                            {loading && !rows.length ? (
-                                <InboxSkeleton rows={4} />
-                            ) : grouped.length ? (
-                                <div className="flex flex-col gap-0.5">
-                                    {grouped.map((item) => (
-                                        <ItemRow key={item.key} item={item} selected={openItem?.key === item.key} hideRepo onSelect={setOpenItem} />
-                                    ))}
-                                </div>
-                            ) : (
-                                <p className="m-0 px-2 py-1 text-[11px] text-muted-foreground">{t("items.empty.mr")}</p>
-                            )}
+                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact />
                         </div>
                     </>
                 )}
@@ -174,7 +172,3 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         </div>
     );
 }
-
-/** 未使用的导入保护：InboxItem 只在类型层面参与，保留以便后续收件箱聚合。 */
-export type { InboxItem };
-export { itemFromInbox };

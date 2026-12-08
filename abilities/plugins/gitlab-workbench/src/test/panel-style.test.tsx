@@ -39,7 +39,7 @@ const project = {
  */
 describe("project stats card", () => {
     it("shows the four numbers GitLab actually has, with zero instead of a dash", () => {
-        render(<ProjectStatsCard openIssues={7} openMergeRequests={12} assignedToMe={3} members={["zhaoyue", "liwei"]} locale="en" />);
+        render(<ProjectStatsCard openIssues={7} openMergeRequests={12} assignedToMe={3} members={["zhaoyue", "liwei"]} stars={3} forks={1} locale="en" />);
         expect(screen.getByText("12")).toBeTruthy();
         expect(screen.getByText("7")).toBeTruthy();
         expect(screen.getByText("2")).toBeTruthy();
@@ -47,7 +47,7 @@ describe("project stats card", () => {
     });
 
     it("never renders a dash when a number is unknown", () => {
-        render(<ProjectStatsCard openIssues={null} openMergeRequests={null} assignedToMe={null} members={[]} locale="en" />);
+        render(<ProjectStatsCard openIssues={null} openMergeRequests={null} assignedToMe={null} members={[]} stars={null} forks={null} locale="en" />);
         expect(screen.queryByText("—")).toBeNull();
         expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(3);
     });

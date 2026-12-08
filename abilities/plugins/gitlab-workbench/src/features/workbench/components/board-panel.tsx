@@ -70,10 +70,15 @@ export function BoardPanel({
     }, [load, query]);
 
     const grouped = useMemo(() => {
+        // 服务端只按标题/描述匹配；作者名与项目名要在本地补上，否则「搜得到人、搜不到条目」。
+        const needle = query.trim().toLowerCase();
+        const visible = needle
+            ? rows.filter((row) => row.title.toLowerCase().includes(needle) || (row.author ?? "").toLowerCase().includes(needle) || row.repo.toLowerCase().includes(needle))
+            : rows;
         const map = new Map<string, WorkItem[]>();
-        for (const row of rows) map.set(row.repo, [...(map.get(row.repo) ?? []), row]);
+        for (const row of visible) map.set(row.repo, [...(map.get(row.repo) ?? []), row]);
         return [...map.entries()].sort((a, b) => b[1].length - a[1].length);
-    }, [rows]);
+    }, [rows, query]);
 
     return (
         <div className="flex flex-col gap-2">

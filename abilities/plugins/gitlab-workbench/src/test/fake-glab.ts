@@ -38,6 +38,8 @@ export interface FakeProject {
     details?: Record<number, Json>;
     /** `/issues` 的条目，按 `state` / `scope` 过滤。 */
     issues?: Json[];
+    /** `/labels` 的返回体：筛选下拉与详情栏标签选择器的数据源。 */
+    labels?: Json[];
     /** `/pipelines` 列表（项目级）。 */
     pipelineList?: Json[];
     /** `/merge_requests/:iid/pipelines`。 */
@@ -256,6 +258,10 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             }
             if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === "notes") {
                 return ok([]);
+            }
+
+            if (segments[2] === "labels" && segments[3] === undefined) {
+                return ok(paginate(project.labels ?? [], args));
             }
 
             if (segments[2] === "merge_requests" && segments[3] === undefined) {
