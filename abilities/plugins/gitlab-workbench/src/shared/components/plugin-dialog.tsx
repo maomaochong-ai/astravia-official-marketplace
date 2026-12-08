@@ -13,12 +13,16 @@ import { createPortal } from "react-dom";
  * portal 只影响 DOM 位置，不影响 React 上下文——`useTranslation` 仍然可用；样式靠外层
  * `data-astravia-plugin-root` 恢复插件作用域。
  */
-const WIDTH: Record<"md" | "lg" | "xl" | "2xl", string> = {
-    md: "30rem",
-    lg: "42rem",
-    xl: "48rem",
-    "2xl": "72rem",
-};
+const WIDTH = {
+    sm: "26rem",
+    md: "34rem",
+    lg: "44rem",
+    xl: "56rem",
+    /** 横宽档：宽度明显大于高度，适合设置与详情这类两栏内容。 */
+    wide: "62rem",
+} as const;
+
+export type DialogSize = keyof typeof WIDTH;
 
 export function PluginDialog({
     title,
@@ -36,7 +40,7 @@ export function PluginDialog({
     /** 宽版：diff、代码这类内容在 512px 里读不了。 */
     wide?: boolean;
     /** 显式宽度档位；`wide` 等价于 xl。 */
-    size?: "md" | "lg" | "xl" | "2xl";
+    size?: DialogSize;
     /**
      * true：相对插件面板定位（侧栏里的抽屉式弹窗）。
      * false：全窗口弹层，portal 到 body 保证在最上层。
@@ -65,10 +69,10 @@ export function PluginDialog({
                 aria-label={title}
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
-                style={{ width: `min(${WIDTH[size ?? (wide ? "2xl" : "md")] ?? "36rem"}, 100%)` }}
-                className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-popover text-popover-foreground shadow-2xl"
+                style={{ width: `min(${WIDTH[size ?? (wide ? "wide" : "md")]}, 100%)`, maxHeight: "min(82vh, 46rem)" }}
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-popover/85 text-popover-foreground shadow-2xl ring-1 ring-border/40 backdrop-blur-2xl"
             >
-                <header className="flex shrink-0 items-center gap-2 border-b border-border/50 px-4 py-3">
+                <header className="flex shrink-0 items-center gap-2 bg-foreground/[0.03] px-5 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
                     <button
                         type="button"
@@ -80,8 +84,8 @@ export function PluginDialog({
                         <span aria-hidden="true" className="icon-[solar--close-circle-linear] size-4" />
                     </button>
                 </header>
-                <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-[13px] leading-relaxed">{children}</div>
-                {footer ? <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border/50 px-4 py-3">{footer}</footer> : null}
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[13px] leading-relaxed">{children}</div>
+                {footer ? <footer className="flex shrink-0 items-center gap-2 bg-foreground/[0.03] px-5 py-3">{footer}</footer> : null}
             </div>
         </div>
     );

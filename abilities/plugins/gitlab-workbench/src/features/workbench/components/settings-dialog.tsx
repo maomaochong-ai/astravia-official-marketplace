@@ -16,7 +16,7 @@ const POLL_OPTIONS = [0, 5, 15, 30, 60];
 /** 一张软卡片，装一组相关设置。 */
 function Card({ icon, title, hint, action, children }: { icon: string; title: string; hint?: string; action?: ReactNode; children: ReactNode }): ReactElement {
     return (
-        <section aria-label={title} className="flex flex-col gap-3 rounded-2xl bg-muted/40 p-4">
+        <section aria-label={title} className="flex flex-col gap-3 rounded-2xl bg-foreground/[0.035] p-4">
             <div className="flex items-start gap-2">
                 <span aria-hidden="true" className={`${icon} mt-0.5 size-4 shrink-0 text-muted-foreground`} />
                 <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
         <PluginDialog
             title={t("settings.title")}
             onClose={onClose}
-            size="lg"
+            size="wide"
             contained={false}
             footer={
                 <div className="flex w-full items-center gap-2">
@@ -174,7 +174,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                     />
                 </div>
             ) : null}
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-2">
                 {/* 左列：账号 / 目录 / 映射 */}
                 <div className="flex min-w-0 flex-col gap-4">
                     <Card

@@ -90,7 +90,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
         <PluginDialog
             title={t(item.kind === "mr" ? "preview.title.mr" : "preview.title.issue")}
             onClose={onClose}
-            size="lg"
+            size="xl"
             contained={false}
             footer={
                 <div className="flex w-full flex-wrap items-center gap-1.5">
@@ -159,7 +159,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                 </div>
             }
         >
-            <div className="flex h-[min(72vh,640px)] min-h-0 flex-col gap-3">
+            <div className="flex h-[min(60vh,520px)] min-h-0 flex-col gap-3">
                 {/* 头部：一条信息带，不画分隔线 */}
                 <header className="flex shrink-0 items-start gap-2.5">
                     <span className="pt-0.5">
@@ -186,7 +186,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                     <div className="flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto pr-0.5">
                         {loading && !detail && !issue ? <InboxSkeleton rows={5} /> : null}
 
-                        <section aria-label={t("dialog.tab.overview")} className="rounded-2xl bg-muted/40 px-3.5 py-3">
+                        <section aria-label={t("dialog.tab.overview")} className="rounded-2xl bg-foreground/[0.035] px-3.5 py-3">
                             <h4 className="m-0 mb-1.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.overview")}</h4>
                             <p className="m-0 text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
                                 {(item.kind === "issue" ? issue?.description : detail?.description) || t("dialog.noDescription")}
@@ -194,14 +194,14 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         </section>
 
                         {discussion.length ? (
-                            <section aria-label={t("dialog.tab.discussion")} className="rounded-2xl bg-muted/40 px-3.5 py-3">
+                            <section aria-label={t("dialog.tab.discussion")} className="rounded-2xl bg-foreground/[0.035] px-3.5 py-3">
                                 <h4 className="m-0 mb-1.5 flex items-center gap-1.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
                                     {t("dialog.tab.discussion")}
                                     <span className="font-normal normal-case">· {discussion.length}</span>
                                 </h4>
                                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                     {discussion.map((note) => (
-                                        <li key={note.id} className="rounded-xl bg-background/50 px-2.5 py-1.5">
+                                        <li key={note.id} className="rounded-xl bg-background/45 px-2.5 py-1.5">
                                             <p className="m-0 text-[10px] text-muted-foreground">
                                                 @{note.author?.username ?? "?"}
                                                 {note.created_at ? ` · ${relativeTime(note.created_at, locale)}` : ""}
@@ -214,7 +214,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         ) : null}
 
                         {files.length ? (
-                            <section aria-label={t("dialog.tab.changes")} className="rounded-2xl bg-muted/40 px-3.5 py-3">
+                            <section aria-label={t("dialog.tab.changes")} className="rounded-2xl bg-foreground/[0.035] px-3.5 py-3">
                                 <h4 className="m-0 mb-1.5 flex items-center gap-1.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
                                     {t("dialog.tab.changes")}
                                     <span className="font-normal normal-case">· {files.length}</span>
@@ -229,7 +229,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                     </div>
 
                     <aside aria-label={t("preview.meta")} className="flex min-h-0 flex-col gap-2.5 overflow-y-auto">
-                        <section className="rounded-2xl bg-muted/40 px-3 py-2.5">
+                        <section className="rounded-2xl bg-foreground/[0.035] px-3 py-2.5">
                             <h4 className="m-0 mb-1.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("preview.meta")}</h4>
                             <dl className="m-0 flex flex-col gap-1 text-[11.5px]">
                                 {stats.map((stat) => (
@@ -242,7 +242,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         </section>
 
                         {item.labels.length ? (
-                            <section className="rounded-2xl bg-muted/40 px-3 py-2.5">
+                            <section className="rounded-2xl bg-foreground/[0.035] px-3 py-2.5">
                                 <h4 className="m-0 mb-1.5 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.addLabels")}</h4>
                                 <p className="m-0 flex flex-wrap gap-1">
                                     {item.labels.slice(0, 6).map((label) => (
@@ -253,7 +253,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         ) : null}
 
                         {failedJobs.length ? (
-                            <section className="rounded-2xl bg-red-500/8 px-3 py-2.5">
+                            <section className="rounded-2xl bg-red-500/10 px-3 py-2.5">
                                 <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.pipeline")}</h4>
                                 <p className="m-0 text-[11px] text-red-600 dark:text-red-400">{failedJobs.join(", ")}</p>
                             </section>
