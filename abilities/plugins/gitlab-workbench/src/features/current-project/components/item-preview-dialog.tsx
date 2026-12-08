@@ -90,7 +90,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
         <PluginDialog
             title={t(item.kind === "mr" ? "preview.title.mr" : "preview.title.issue")}
             onClose={onClose}
-            size="xl"
+            size="wide"
             contained={false}
             footer={
                 <div className="flex w-full flex-wrap items-center gap-1.5">
@@ -159,7 +159,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                 </div>
             }
         >
-            <div className="flex h-[min(60vh,520px)] min-h-0 flex-col gap-3">
+            <div className="flex h-[min(66vh,580px)] min-h-0 flex-col gap-3.5">
                 {/* 头部：一条信息带，不画分隔线 */}
                 <header className="flex shrink-0 items-start gap-2.5">
                     <span className="pt-0.5">

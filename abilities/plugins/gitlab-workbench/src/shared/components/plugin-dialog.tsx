@@ -59,7 +59,7 @@ export function PluginDialog({
 
     const content = (
         <div
-            className={`${contained ? "absolute" : "fixed"} inset-0 z-[9999] flex items-center justify-center bg-black/45 px-4 py-10`}
+            className={`${contained ? "absolute" : "fixed"} inset-0 z-[9999] flex items-center justify-center bg-black/60 px-6 py-10 backdrop-blur-sm`}
             role="presentation"
             onClick={onClose}
         >
@@ -70,7 +70,8 @@ export function PluginDialog({
                 onClick={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 style={{ width: `min(${WIDTH[size ?? (wide ? "wide" : "md")]}, 100%)`, maxHeight: "min(82vh, 46rem)" }}
-                className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-popover/85 text-popover-foreground shadow-2xl ring-1 ring-border/40 backdrop-blur-2xl"
+                /* 面板几乎不透明：玻璃只做边缘质感，正文背后不能透出宿主界面。 */
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-border/50 backdrop-blur-xl"
             >
                 <header className="flex shrink-0 items-center gap-2 bg-foreground/[0.03] px-5 py-3">
                     <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>

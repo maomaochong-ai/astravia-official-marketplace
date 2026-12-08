@@ -66,7 +66,7 @@ export function SelectMenu({
                 <ul
                     role="listbox"
                     aria-label={label}
-                    className={`absolute z-50 mt-1 max-h-56 w-full min-w-[7rem] overflow-y-auto rounded-lg border border-border/60 bg-popover/95 p-1 shadow-lg backdrop-blur-xl ${align === "right" ? "right-0" : "left-0"}`}
+                    className={`absolute z-50 mt-1 max-h-56 w-full min-w-[7rem] overflow-y-auto rounded-lg border border-border/60 bg-popover p-1 shadow-xl ${align === "right" ? "right-0" : "left-0"}`}
                 >
                     {options.map((option) => (
                         <li key={option.value}>
