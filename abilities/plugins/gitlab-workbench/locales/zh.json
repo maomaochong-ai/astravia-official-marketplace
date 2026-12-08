@@ -10,7 +10,7 @@
   "branch.label": "分支",
   "branch.next.clean.body": "与远端一致，也没有未提交的改动。",
   "branch.next.clean.title": "这个分支没有待办",
-  "branch.next.commit-and-mr.action": "起草提交",
+  "branch.next.commit-and-mr.action": "起草 PR 提交",
   "branch.next.commit-and-mr.body": "改动还没提交；AI 可以把它整理成一个提交并起草描述。",
   "branch.next.commit-and-mr.title": "提交 {{changed}} 个文件并开合并请求",
   "branch.next.create-mr.action": "起草合并请求",
