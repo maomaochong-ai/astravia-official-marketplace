@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "ASK ON THE SIDE",
+      "title": "Ask about the work without stopping it",
+      "description": "Side Chat sits in the activity panel next to your conversation. Ask what the agent is doing, why it chose an approach, or what is left — and get a quick answer while the agent keeps working.",
+      "layout": "stacked",
+      "badges": [
+        "Never interrupts",
+        "No tools",
+        "Your own models"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-over-canvas",
+        "canvas": "code",
+        "user_prompt": "Why did it switch to a streaming parser?",
+        "assistant_reply": "It said the old parser loaded the whole file, so it now reads line by line."
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "What it can do",
+      "items": [
+        {
+          "icon": "solar:chat-round-dots-linear",
+          "title": "Reads this conversation",
+          "description": "Your messages, the agent's replies, and the names of tools it used."
+        },
+        {
+          "icon": "solar:shield-check-linear",
+          "title": "Stays out of the way",
+          "description": "No tools, no file access, no changes. It answers from the transcript only."
+        },
+        {
+          "icon": "solar:tuning-2-linear",
+          "title": "Pick depth and model",
+          "description": "Read the last 3, 10 or 30 turns, or the whole conversation, with the model you choose."
+        },
+        {
+          "icon": "solar:square-share-line-linear",
+          "title": "Hand answers back",
+          "description": "One click puts a useful answer into the main input box for you to send."
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "Getting started",
+      "items": [
+        {
+          "title": "Open the panel",
+          "description": "Use the chat button in the header, or add the Side Chat tab from the panel menu."
+        },
+        {
+          "title": "Ask something",
+          "description": "Type a question or pick a suggestion such as “What is the agent doing right now?”"
+        },
+        {
+          "title": "Keep working",
+          "description": "The main agent is never interrupted; replies appear in the panel as it runs."
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "It cannot see tool inputs or outputs, file contents or command results, and it cannot run anything. If an answer depends on those, it will say so."
+    }
+  ]
+}
