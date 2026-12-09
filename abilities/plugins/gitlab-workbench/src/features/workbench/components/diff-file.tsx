@@ -12,7 +12,7 @@ import { highlightToHtml, languageOf } from "../services/syntax-highlight";
  * 与 GitHub 插件的文件列表同一目标：先让人扫一眼改了哪些文件，再按需点开看代码。
  * 语法高亮走行内样式（见 services/syntax-highlight），不会把主题类漏进宿主页面。
  */
-export function DiffFile({ file }: { file: FileDiff }): ReactElement {
+export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: string) => void }): ReactElement {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const hunks = useMemo(() => parseUnifiedDiff(file.diff), [file.diff]);
@@ -21,7 +21,7 @@ export function DiffFile({ file }: { file: FileDiff }): ReactElement {
     const language = useMemo(() => languageOf(path), [path]);
 
     return (
-        <div className="overflow-hidden rounded-lg border border-border/40 bg-card/40">
+        <div className="group overflow-hidden rounded-lg border border-border/40 bg-card/40">
             <button
                 type="button"
                 onClick={() => setOpen((value) => !value)}
@@ -34,6 +34,28 @@ export function DiffFile({ file }: { file: FileDiff }): ReactElement {
                 </span>
                 <span className="shrink-0 text-emerald-600 tabular-nums dark:text-emerald-400">+{stat.added}</span>
                 <span className="shrink-0 text-red-600 tabular-nums dark:text-red-400">−{stat.removed}</span>
+                {/* 每个文件单独给一个外部打开入口：比在一处堆「链接」更直接。 */}
+                {onOpen ? (
+                    <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`在 GitLab 中打开 ${path}`}
+                        title={`在 GitLab 中打开 ${path}`}
+                        onClick={(event) => {
+                            event.stopPropagation();
+                            onOpen(path);
+                        }}
+                        onKeyDown={(event) => {
+                            if (event.key !== "Enter" && event.key !== " ") return;
+                            event.preventDefault();
+                            event.stopPropagation();
+                            onOpen(path);
+                        }}
+                        className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100"
+                    >
+                        <span aria-hidden="true" className="icon-[solar--square-arrow-right-up-linear] size-3" />
+                    </span>
+                ) : null}
             </button>
             {open ? (
                 <div className="max-h-[28rem] overflow-auto border-t border-border/40 font-mono text-[10.5px] leading-relaxed">

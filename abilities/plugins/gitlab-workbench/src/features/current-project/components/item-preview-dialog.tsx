@@ -73,6 +73,18 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
         };
     }, [deps.client, target.host, target.path, item.kind, item.number, tick]);
 
+    const totals = useMemo(() => {
+        let added = 0;
+        let removed = 0;
+        for (const file of files) {
+            for (const line of file.diff.split("\n")) {
+                if (line.startsWith("+") && !line.startsWith("+++")) added += 1;
+                else if (line.startsWith("-") && !line.startsWith("---")) removed += 1;
+            }
+        }
+        return { added, removed };
+    }, [files]);
+
     const failedJobs = jobs.filter((job) => job.status === "failed").map((job) => job.name);
     const discussion = item.kind === "issue" ? (issue?.notes ?? []) : notes;
     const hand = (prompt: string) => {
@@ -152,27 +164,63 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                             </DialogTitle>
                             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
                                 <span className="truncate">{item.repo}</span>
-                                <span>{t(`mr.state.${item.state === "open" ? "opened" : item.state}`)}</span>
                                 {item.author ? <span>@{item.author}</span> : null}
                                 {item.updatedAt ? <span>{relativeTime(item.updatedAt, locale)}</span> : null}
-                                {item.ci ? (
-                                    <span
-                                        className={cn(
-                                            "rounded-full px-1.5 py-px text-[10px]",
-                                            pipelineTone(item.ci) === "ok" ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" : "bg-red-500/12 text-red-600 dark:text-red-400",
-                                        )}
-                                    >
-                                        {t(`pipeline.status.${item.ci}`)}
+                                {/* 第二行右端：总的改动量，GitHub 也是在标题区给这个数。 */}
+                                {files.length ? (
+                                    <span className="ml-auto flex shrink-0 items-center gap-1.5 tabular-nums">
+                                        <span>{t("preview.fileCount", { count: files.length })}</span>
+                                        <span className="text-emerald-600 dark:text-emerald-400">+{totals.added}</span>
+                                        <span className="text-red-600 dark:text-red-400">−{totals.removed}</span>
                                     </span>
                                 ) : null}
                             </div>
                             {item.sourceBranch && item.targetBranch ? (
                                 <p className="m-0 mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
-                                    <span className="rounded bg-muted px-1 py-px text-foreground">{item.sourceBranch}</span>
+                                    <span className="inline-flex items-center gap-1 rounded bg-muted px-1 py-px text-foreground">
+                                        {item.sourceBranch}
+                                        <button
+                                            type="button"
+                                            aria-label={`在 GitLab 中打开 ${item.sourceBranch}`}
+                                            title={`在 GitLab 中打开 ${item.sourceBranch}`}
+                                            onClick={() => webUrl && deps.openExternal(`${webUrl.replace(/\/merge_requests\/.*$/, "")}/-/tree/${encodeURIComponent(item.sourceBranch!)}`)}
+                                            className="inline-flex size-3.5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                                        >
+                                            <span aria-hidden="true" className="icon-[solar--square-arrow-right-up-linear] size-2.5" />
+                                        </button>
+                                    </span>
                                     <span aria-hidden="true">→</span>
-                                    <span className="rounded bg-muted px-1 py-px">{item.targetBranch}</span>
+                                    <span className="inline-flex items-center gap-1 rounded bg-muted px-1 py-px">
+                                        {item.targetBranch}
+                                        <button
+                                            type="button"
+                                            aria-label={`在 GitLab 中打开 ${item.targetBranch}`}
+                                            title={`在 GitLab 中打开 ${item.targetBranch}`}
+                                            onClick={() => webUrl && deps.openExternal(`${webUrl.replace(/\/merge_requests\/.*$/, "")}/-/tree/${encodeURIComponent(item.targetBranch!)}`)}
+                                            className="inline-flex size-3.5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                                        >
+                                            <span aria-hidden="true" className="icon-[solar--square-arrow-right-up-linear] size-2.5" />
+                                        </button>
+                                    </span>
                                 </p>
                             ) : null}
+                            {/* 状态胶囊：不同状态用不同辅助色，包裹主文字。 */}
+                            <p className="m-0 mt-2">
+                                <span
+                                    className={cn(
+                                        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                                        item.state === "merged"
+                                            ? "bg-violet-500/12 text-violet-600 dark:text-violet-400"
+                                            : item.state === "closed"
+                                              ? "bg-red-500/12 text-red-600 dark:text-red-400"
+                                              : "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+                                    )}
+                                >
+                                    <span aria-hidden="true" className="icon-[solar--git-pull-request-linear] size-3" />
+                                    {t(`mr.state.${item.state === "open" ? "opened" : item.state}`)}
+                                    {item.ci ? <span className="opacity-70">· {t(`pipeline.status.${item.ci}`)}</span> : null}
+                                </span>
+                            </p>
                         </div>
                         <DialogClose asChild>
                             <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4" aria-label={t("common.close")} title={t("common.close")}>
@@ -181,11 +229,11 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         </DialogClose>
                     </header>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">
+                    <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
                         {error ? <p className="m-0 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
                         {loading && !detail && !issue ? <InboxSkeleton rows={5} /> : null}
 
-                        <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_15rem]">
+                        <div className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
                             {/* 左：描述与讨论 */}
                             <div className="flex min-w-0 flex-col gap-4">
                                 <section aria-label={t("dialog.tab.overview")}>
@@ -256,7 +304,11 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                     {files.length ? (
                                         <div className="flex flex-col gap-1">
                                             {files.slice(0, 40).map((file) => (
-                                                <DiffFile key={`${file.old_path}-${file.new_path}`} file={file} />
+                                                <DiffFile
+                                                    key={`${file.old_path}-${file.new_path}`}
+                                                    file={file}
+                                                    onOpen={(path) => webUrl && deps.openExternal(`${webUrl}/diffs?file_path=${encodeURIComponent(path)}`)}
+                                                />
                                             ))}
                                         </div>
                                     ) : (
@@ -264,27 +316,6 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                     )}
                                 </section>
 
-                                <section>
-                                    <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{t("preview.links")}</h4>
-                                    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px]">
-                                        {webUrl ? (
-                                            <li>
-                                                <button type="button" onClick={() => deps.openExternal(webUrl)} className="text-primary hover:underline">
-                                                    {t("common.openInGitlab")}
-                                                </button>
-                                            </li>
-                                        ) : null}
-                                        <li>
-                                            <button
-                                                type="button"
-                                                onClick={() => deps.openExternal(`${rewriteWebUrl(webUrl, publicHost(item.host, deps.store.getSettings().instances)) ?? webUrl}`)}
-                                                className="text-primary hover:underline"
-                                            >
-                                                {item.repo}
-                                            </button>
-                                        </li>
-                                    </ul>
-                                </section>
                             </aside>
                         </div>
                     </div>
@@ -300,6 +331,11 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                             <Button size="sm" variant="ghost" aria-label={t("view.refresh")} title={t("view.refresh")} onClick={() => setTick((value) => value + 1)} disabled={loading}>
                                 <span aria-hidden="true" className={cn("icon-[solar--refresh-linear] size-3.5", loading && "animate-spin")} />
                             </Button>
+                            {webUrl ? (
+                                <Button size="sm" variant="secondary" title={t("common.openInGitlab")} onClick={() => deps.openExternal(webUrl)}>
+                                    {t("common.openInGitlab")}
+                                </Button>
+                            ) : null}
                             <Button
                                 size="sm"
                                 variant="primary"

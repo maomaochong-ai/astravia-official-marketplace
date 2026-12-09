@@ -16,7 +16,7 @@ const POLL_OPTIONS = [0, 5, 15, 30, 60];
 /** 一张软卡片，装一组相关设置。 */
 function Card({ icon, title, hint, action, children }: { icon: string; title: string; hint?: string; action?: ReactNode; children: ReactNode }): ReactElement {
     return (
-        <section aria-label={title} className="flex flex-col gap-3 rounded-2xl bg-foreground/[0.035] p-4">
+        <section aria-label={title} className="flex flex-col gap-3 rounded-2xl bg-muted/30 p-4">
             <div className="flex items-start gap-2">
                 <span aria-hidden="true" className={`${icon} mt-0.5 size-4 shrink-0 text-muted-foreground`} />
                 <div className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
         >
             <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("settings.description")}</p>
             {instances.status !== "ok" ? (
-                <div className="mb-3 overflow-hidden rounded-xl bg-muted/40">
+                <div className="mb-3 overflow-hidden rounded-2xl bg-muted/30">
                     <ConnectPanel
                         need={instances.status === "checking" ? "not-authenticated" : instances.status === "signed-out" ? "not-authenticated" : "error"}
                         host={settings.instances[0] ?? DEFAULT_HOST}
