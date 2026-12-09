@@ -38,17 +38,32 @@ const project = {
  * 列表行（图标 + 标题 + !编号 / 分支 / 作者 / 时间 + 右侧流水线状态）。
  */
 describe("project stats card", () => {
-    it("shows only the counts that are actually there", () => {
-        render(<ProjectStatsCard openIssues={7} openMergeRequests={12} assignedToMe={3} members={["zhaoyue", "liwei"]} stars={0} forks={0} locale="en" />);
+    it("shows all six numbers, zeros included, and opens the matching GitLab page", async () => {
+        const onOpen = vi.fn();
+        render(
+            <ProjectStatsCard
+                baseUrl="https://gitlab.example.com/group/proj"
+                openIssues={7}
+                openMergeRequests={12}
+                assignedToMe={3}
+                members={["zhaoyue", "liwei"]}
+                stars={0}
+                forks={0}
+                locale="en"
+                onOpen={onOpen}
+            />,
+        );
+
         expect(screen.getByText("12")).toBeTruthy();
         expect(screen.getByText("7")).toBeTruthy();
-        // 星标与派生为 0 时不占位置——自建实例上它们恒为 0，摆出来只是噪音。
-        expect(screen.queryByText(/星标|Stars/)).toBeNull();
-    });
+        // 0 也要显示：隐藏会让人以为「没这项」，而不是「就是 0」。
+        expect(screen.getAllByText("0").length).toBe(2);
 
-    it("renders nothing but the meta line when every count is zero", () => {
-        render(<ProjectStatsCard openIssues={null} openMergeRequests={null} assignedToMe={null} members={[]} stars={null} forks={null} defaultBranch="main" locale="en" />);
-        expect(screen.queryByText("—")).toBeNull();
-        expect(screen.getByText("main")).toBeTruthy();
+        await userEvent.click(screen.getByTitle(/Stars/));
+        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/stargazers");
+        await userEvent.click(screen.getByTitle(/Open issues/));
+        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/issues");
+        // 经典路由，不是 `/-/issues`：老实例没有 `/-/` 前缀，点了会 404。
+        expect(onOpen.mock.calls.every(([url]) => !String(url).includes("/-/"))).toBe(true);
     });
 });

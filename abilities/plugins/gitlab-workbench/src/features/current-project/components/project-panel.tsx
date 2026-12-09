@@ -15,6 +15,7 @@ import { useProjectProbe } from "../hooks/use-project-probe";
 import { BranchCard } from "./branch-card";
 import { ItemPreviewDialog } from "./item-preview-dialog";
 import { ProjectStatsCard } from "./project-stats-card";
+import { publicHost, webBase } from "../../../domain/web-links";
 import { RepoPanel } from "../../workbench/components/repo-panel";
 import { itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
 
@@ -217,18 +218,16 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         {overview ? (
                             <div className="flex flex-col gap-2">
                                 <ProjectStatsCard
-                                    openMergeRequests={overview.openMrs}
-                                    assignedToMe={overview.assigned}
-                                    openIssues={overview.openIssues}
-                                    members={overview.members}
-                                    stars={overview.stars}
-                                    defaultBranch={overview.defaultBranch}
-                                    language={overview.language}
-                                    lastActivityAt={overview.lastActivityAt}
-                                    forks={overview.forks}
-                                    description={overview.description}
-                                    locale={locale}
-                                />
+                                baseUrl={`${webBase(publicHost(target.host, deps.store.getSettings().instances))}/${target.path}`}
+                                openMergeRequests={overview.openMrs}
+                                assignedToMe={overview.assigned}
+                                openIssues={overview.openIssues}
+                                members={overview.members}
+                                stars={overview.stars}
+                                forks={overview.forks}
+                                locale={locale}
+                                onOpen={deps.openExternal}
+                            />
                                 <BranchCard deps={deps} target={target} mr={mrForBranch} cwd={cwd} defaultBranch={overview.defaultBranch} />
                             </div>
                         ) : (
