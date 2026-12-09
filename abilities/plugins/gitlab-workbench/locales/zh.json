@@ -353,6 +353,7 @@
   "pipelines.status": "流水线状态",
   "preview.actions": "操作",
   "preview.confirmInWorkbench": "评论、批准或合并请在工作台里完成。",
+  "preview.fileCount": "{{count}} 个文件",
   "preview.links": "链接",
   "preview.loading": "正在加载合并请求…",
   "preview.meta": "详情",
