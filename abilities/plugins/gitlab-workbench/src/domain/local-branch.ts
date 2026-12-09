@@ -19,8 +19,11 @@ export function parseStatusV2(output: string): Omit<BranchStatus, "lastCommit"> 
     let ahead: number | null = null;
     let behind: number | null = null;
     let changed = 0;
-    for (const line of output.split("\n")) {
-        if (!line) continue;
+    // 按空白行拆分：Windows 上 `git status` 输出是 CRLF，只按 "\n" 切会把每行末尾的 "\r"
+    // 留下，最后那行就成了一个既不以 "#" 开头、也不为空的「改动」——界面上永远显示 1 个未提交。
+    for (const raw of output.split(/\r?\n/)) {
+        const line = raw.replace(/\r$/, "");
+        if (!line.trim()) continue;
         if (line.startsWith("# branch.head ")) name = line.slice(14).trim();
         else if (line.startsWith("# branch.upstream ")) upstream = line.slice(18).trim();
         else if (line.startsWith("# branch.ab ")) {

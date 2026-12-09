@@ -1,19 +1,14 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import type { ReactElement } from "react";
 import { compactNumber } from "../../../shared/formatters/compact-number";
-
-interface Metric {
-    key: string;
-    icon: string;
-    value: number;
-    label: string;
-}
+import { relativeTime } from "../../../shared/formatters/relative-time";
 
 /**
- * 仓库一眼可见的数字。
+ * 仓库摘要 —— 按 GitLab 项目页的形态重做。
  *
- * 与 GitHub 插件的 RepoStatsCard 完全同规格：**三列两行共 6 格**，图标 + 标签在上、数字在下。
- * 之前是 4 格一行，接在分支卡的 3 格下面，行宽对不齐，看着像两套布局。
+ * 原来抄的是 GitHub 插件的六宫格（星标 / 派生 / 成员 / Issue / MR / 指派），其中星标与派生在
+ * 自建实例上恒为 0、成员与指派在侧栏里点不开，六格里有四格是噪音。现在改成 GitLab 自己那种
+ * 「描述 + 一行事实」：默认分支、语言、许可证、最近活动，然后**只显示真的有的计数**。
  */
 export function ProjectStatsCard({
     openIssues,
@@ -23,6 +18,9 @@ export function ProjectStatsCard({
     stars,
     forks,
     description,
+    defaultBranch,
+    language,
+    lastActivityAt,
     locale,
 }: {
     openIssues: number | null;
@@ -32,44 +30,51 @@ export function ProjectStatsCard({
     stars: number | null;
     forks: number | null;
     description?: string | null;
+    defaultBranch?: string | null;
+    language?: string | null;
+    lastActivityAt?: string | null;
     locale: string;
 }): ReactElement {
     const { t } = useTranslation();
-    const metrics: Metric[] = [
-        { key: "issues", icon: "icon-[solar--clipboard-list-linear]", value: openIssues ?? 0, label: t("project.stat.openIssues") },
-        { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests ?? 0, label: t("project.stat.openMrs") },
-        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe ?? 0, label: t("project.stat.mine") },
-        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: members.length, label: t("project.stat.members") },
-        { key: "stars", icon: "icon-[solar--star-linear]", value: stars ?? 0, label: t("project.stat.stars") },
-        { key: "forks", icon: "icon-[solar--code-square-linear]", value: forks ?? 0, label: t("project.stat.forks") },
-    ];
+
+    // 只在有值时出现：0 不占位置，这正是 GitLab 自己的做法。
+    const counts = [
+        { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests, label: t("project.stat.openMrs") },
+        { key: "issues", icon: "icon-[solar--clipboard-list-linear]", value: openIssues, label: t("project.stat.openIssues") },
+        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe, label: t("project.stat.mine") },
+        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: members.length || null, label: t("project.stat.members") },
+        { key: "stars", icon: "icon-[solar--star-linear]", value: stars, label: t("project.stat.stars") },
+        { key: "forks", icon: "icon-[solar--code-square-linear]", value: forks, label: t("project.stat.forks") },
+    ].filter((entry) => (entry.value ?? 0) > 0);
 
     return (
-        <section aria-label={t("stats.label")} className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-3">
+        <section aria-label={t("stats.label")} className="flex flex-col gap-2 rounded-2xl bg-muted/40 p-3">
             {description ? <p className="m-0 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{description}</p> : null}
-            <div className="grid grid-cols-3 gap-1.5">
-                {metrics.map((metric) => (
-                    <div
-                        key={metric.key}
-                        className="flex flex-col items-start gap-0.5 rounded-xl bg-background/70 px-2.5 py-2"
-                        title={`${metric.label}: ${metric.value.toLocaleString(locale)}`}
-                    >
-                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-                            <span aria-hidden="true" className={`${metric.icon} size-3`} />
-                            <span className="truncate">{metric.label}</span>
-                        </span>
-                        <span className="text-[15px] leading-tight font-semibold tabular-nums">{compactNumber(metric.value, locale)}</span>
-                    </div>
-                ))}
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                {defaultBranch ? (
+                    <span className="inline-flex items-center gap-1 font-mono">
+                        <span aria-hidden="true" className="icon-[solar--branching-paths-up-linear] size-3" />
+                        {defaultBranch}
+                    </span>
+                ) : null}
+                {language ? <span>{language}</span> : null}
+                {lastActivityAt ? <span>{relativeTime(lastActivityAt, locale)}</span> : null}
             </div>
-            {members.length ? (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                    {members.slice(0, 6).map((name) => (
-                        <span key={name} className="font-mono">
-                            @{name}
+
+            {counts.length ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {counts.map((entry) => (
+                        <span
+                            key={entry.key}
+                            title={`${entry.label}: ${(entry.value ?? 0).toLocaleString(locale)}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-foreground"
+                        >
+                            <span aria-hidden="true" className={`${entry.icon} size-3 text-muted-foreground`} />
+                            <span className="tabular-nums">{compactNumber(entry.value ?? 0, locale)}</span>
+                            <span className="text-muted-foreground">{entry.label}</span>
                         </span>
                     ))}
-                    {members.length > 6 ? <span>+{members.length - 6}</span> : null}
                 </div>
             ) : null}
         </section>

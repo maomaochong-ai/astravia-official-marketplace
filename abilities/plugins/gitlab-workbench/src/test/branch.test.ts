@@ -74,3 +74,17 @@ describe("next step on a branch", () => {
         expect(prompt).toContain("先给我看一遍要执行的动作");
     });
 });
+
+describe("CRLF status output", () => {
+    it("does not count the trailing carriage return as a changed file", () => {
+        // Windows 的 `git status --porcelain=v2` 输出是 CRLF；按 "\n" 切会留下结尾的 "\r"，
+        // 于是干净的工作区也永远显示「1 个未提交」。
+        const output = ["# branch.oid abc", "# branch.head main", "# branch.upstream origin/main", "# branch.ab +0 -0", ""].join("\r\n");
+        expect(parseStatusV2(output)?.changed).toBe(0);
+    });
+
+    it("still counts real changes with CRLF line endings", () => {
+        const output = ["# branch.head main", "1 .M N... 100644 100644 100644 aaa bbb src/a.ts", "? notes.txt", ""].join("\r\n");
+        expect(parseStatusV2(output)?.changed).toBe(2);
+    });
+});

@@ -42,7 +42,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                 onChange={(event) => filters.setQuery(event.target.value)}
                 placeholder={t("items.searchHint")}
                 aria-label={t("items.search")}
-                className="h-7 min-w-0 flex-1 rounded-md border border-border/40 bg-muted/40 px-2 text-[11px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-7 min-w-0 flex-1 rounded-lg bg-muted/60 px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:bg-muted focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div className="relative shrink-0">
                 <button
@@ -51,8 +51,8 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                     aria-expanded={open}
                     title={t("items.filters")}
                     onClick={() => setOpen((value) => !value)}
-                    className={`flex size-7 items-center justify-center rounded-md border border-border/40 bg-muted/40 hover:bg-accent ${
-                        open ? "border-border/70 bg-accent text-foreground" : "text-muted-foreground"
+                    className={`flex size-7 items-center justify-center rounded-lg bg-muted/60 transition-colors hover:bg-muted ${
+                        open ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
                     <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />

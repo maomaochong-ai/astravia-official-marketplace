@@ -29,6 +29,8 @@ interface PanelPayload {
         assigned: number | null;
         members: string[];
         defaultBranch: string | null;
+        language: string | null;
+        lastActivityAt: string | null;
         stars: number | null;
         forks: number | null;
         description: string | null;
@@ -68,6 +70,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         stars: number | null;
         forks: number | null;
         description: string | null;
+        language: string | null;
+        lastActivityAt: string | null;
     } | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<unknown>(null);
@@ -114,7 +118,12 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "assigned_to_me" }).catch(() => null),
                 deps.client.api<Array<{ username?: string }>>(`projects/${projectRef}/members/all`, { host: target.host, fields: { per_page: 20 } }).catch(() => []),
                 // 分支卡要说「这个分支是往哪个分支提的」，默认分支只能从项目本身读。
-                deps.client.api<{ default_branch?: string; star_count?: number; forks_count?: number; description?: string | null }>(`projects/${projectRef}`, { host: target.host }).catch(() => null),
+                deps.client
+            .api<{ default_branch?: string; star_count?: number; forks_count?: number; description?: string | null; language?: string | null; last_activity_at?: string | null }>(
+                `projects/${projectRef}`,
+                { host: target.host },
+            )
+            .catch(() => null),
             ]);
             const nextRows: WorkItem[] = [
                 ...((mrs?.items ?? []) as MergeRequestRow[]).map((row) => itemFromMr(target.host, target.path, row)),
@@ -132,6 +141,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 stars: facts?.star_count ?? 0,
                 forks: facts?.forks_count ?? 0,
                 description: facts?.description ?? null,
+                language: facts?.language ?? null,
+                lastActivityAt: facts?.last_activity_at ?? null,
             };
             setOverview(nextOverview);
             PANEL_CACHE.set(cacheKey, { rows: nextRows, overview: nextOverview, mrForBranch: nextMr });
@@ -211,6 +222,9 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                     openIssues={overview.openIssues}
                                     members={overview.members}
                                     stars={overview.stars}
+                                    defaultBranch={overview.defaultBranch}
+                                    language={overview.language}
+                                    lastActivityAt={overview.lastActivityAt}
                                     forks={overview.forks}
                                     description={overview.description}
                                     locale={locale}

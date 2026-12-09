@@ -38,17 +38,17 @@ const project = {
  * 列表行（图标 + 标题 + !编号 / 分支 / 作者 / 时间 + 右侧流水线状态）。
  */
 describe("project stats card", () => {
-    it("shows the four numbers GitLab actually has, with zero instead of a dash", () => {
-        render(<ProjectStatsCard openIssues={7} openMergeRequests={12} assignedToMe={3} members={["zhaoyue", "liwei"]} stars={3} forks={1} locale="en" />);
+    it("shows only the counts that are actually there", () => {
+        render(<ProjectStatsCard openIssues={7} openMergeRequests={12} assignedToMe={3} members={["zhaoyue", "liwei"]} stars={0} forks={0} locale="en" />);
         expect(screen.getByText("12")).toBeTruthy();
         expect(screen.getByText("7")).toBeTruthy();
-        expect(screen.getByText("2")).toBeTruthy();
-        expect(screen.queryByText("—")).toBeNull();
+        // 星标与派生为 0 时不占位置——自建实例上它们恒为 0，摆出来只是噪音。
+        expect(screen.queryByText(/星标|Stars/)).toBeNull();
     });
 
-    it("never renders a dash when a number is unknown", () => {
-        render(<ProjectStatsCard openIssues={null} openMergeRequests={null} assignedToMe={null} members={[]} stars={null} forks={null} locale="en" />);
+    it("renders nothing but the meta line when every count is zero", () => {
+        render(<ProjectStatsCard openIssues={null} openMergeRequests={null} assignedToMe={null} members={[]} stars={null} forks={null} defaultBranch="main" locale="en" />);
         expect(screen.queryByText("—")).toBeNull();
-        expect(screen.getAllByText("0").length).toBeGreaterThanOrEqual(3);
+        expect(screen.getByText("main")).toBeTruthy();
     });
 });
