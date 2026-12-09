@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "在旁边提问",
+      "title": "不打断工作，也能问清楚",
+      "description": "Side Chat 挂在对话旁的活动面板里。问它在做什么、为什么这样改、还差哪一步，主会话继续跑，回答就在旁边出现。",
+      "layout": "stacked",
+      "badges": [
+        "不打断",
+        "不调工具",
+        "可选模型"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-over-canvas",
+        "canvas": "code",
+        "user_prompt": "它为什么改成流式解析？",
+        "assistant_reply": "它说旧解析器把整个文件读进内存，所以改成逐行读。"
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "能做什么",
+      "items": [
+        {
+          "icon": "solar:chat-round-dots-linear",
+          "title": "读这段对话",
+          "description": "你的消息、它的回复，以及它调用过的工具名。"
+        },
+        {
+          "icon": "solar:shield-check-linear",
+          "title": "不插手工作",
+          "description": "不调工具、不读文件、不改任何东西，只按记录回答。"
+        },
+        {
+          "icon": "solar:tuning-2-linear",
+          "title": "自选深度与模型",
+          "description": "读最近 3 / 10 / 30 轮或整段对话，模型自己挑。"
+        },
+        {
+          "icon": "solar:square-share-line-linear",
+          "title": "答案可回填",
+          "description": "一键把有用的回答放进主输入框，发不发由你决定。"
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "开始使用",
+      "items": [
+        {
+          "title": "打开面板",
+          "description": "点顶栏的聊天按钮，或从面板菜单里添加「Side Chat」标签。"
+        },
+        {
+          "title": "问一句",
+          "description": "直接输入，或点建议问题，例如「它现在在做什么？」"
+        },
+        {
+          "title": "继续干活",
+          "description": "主会话不会被打断，回答在面板里随生成出现。"
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "它看不到工具输入输出、文件内容与命令结果，也不能执行任何操作；答案依赖这些时它会直说。"
+    }
+  ]
+}

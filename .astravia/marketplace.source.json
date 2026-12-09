@@ -2412,6 +2412,45 @@
           }
         }
       }
+    },
+    {
+      "type": "plugin",
+      "slug": "side-chat",
+      "name": "Side Chat",
+      "description": "A side panel for quick questions about the conversation on screen: what the agent is doing, why it chose an approach, what is left. Answers stream in while the main agent keeps working.",
+      "version": "0.2.0",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Productivity",
+      "categoryI18n": {
+        "zh": "效率",
+        "en": "Productivity"
+      },
+      "tags": [
+        "chat",
+        "side-chat",
+        "questions",
+        "context"
+      ],
+      "source": {
+        "path": "abilities/plugins/side-chat"
+      },
+      "minAppVersion": "0.6.41",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "侧边问答",
+            "description": "挂在对话旁的小问答面板：问它在做什么、为什么这样改、还差哪一步。主会话继续跑，回答在面板里流式出现。",
+            "tags": [
+              "问答",
+              "侧边",
+              "提问",
+              "上下文"
+            ]
+          }
+        }
+      }
     }
   ],
   "version": "0.4.88"

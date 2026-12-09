@@ -45,3 +45,6 @@ abilities/plugins/*/web/
 
 # 本地临时产物（原型、截图、草稿）：不提交、不推送。
 .tmp/
+
+# 插件工程的依赖不进仓库（CI 自己装）。
+abilities/plugins/*/node_modules/
