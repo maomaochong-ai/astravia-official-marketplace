@@ -233,23 +233,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         ) : (
                             <DetailSkeleton />
                         )}
-                        <SectionHeading
-                            title={t("repo.items")}
-                            action={
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    title={t("panel.draftIssue")}
-                                    onClick={() => {
-                                        deps.insertPrompt(draftIssuePrompt({ target, title: branchInfo?.lastCommit?.subject ?? undefined }), { local: true });
-                                        deps.notify(t("handoff.inserted"));
-                                    }}
-                                >
-                                    <span aria-hidden="true" className="icon-[solar--clipboard-list-linear] size-3.5" />
-                                    {t("panel.draftIssue")}
-                                </Button>
-                            }
-                        />
+                        <SectionHeading title={t("repo.items")} />
                         <div className="px-1">
                             <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact refreshKey={tick} filters={repoFilters} />
                         </div>

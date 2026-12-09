@@ -7,7 +7,8 @@ interface Metric {
     icon: string;
     value: number;
     label: string;
-    /** GitLab 的经典路由（不带 `/-/`）。新版会自动 301 到 `/-/…`，老实例只认这一种。 */
+    /** GitLab 的 `/-/` 路由。本实例把 `/issues` 301 到 `/-/issues`，而经典路由里的
+     * stargazers / forks / project_members 已被移除——用不带前缀的地址点开就是 404。 */
     path: string;
 }
 
@@ -17,8 +18,8 @@ interface Metric {
  *
  * 两点与上一版不同：
  * - **0 也显示**。GitHub 那份面板不隐藏 0，隐藏会让人以为「没这项」而不是「就是 0」。
- * - 链接用 GitLab 的经典路由（`/group/proj/issues`），不用 `/-/issues`：老实例没有 `/-/` 前缀，
- *   点进去会 404；新版 GitLab 会把经典路由 301 到新地址，两边都能开。
+ * - 链接统一走 `/-/` 前缀：本实例已把经典路由重定向到它，而星标 / 派生 / 成员三页在经典
+ *   路由下已经不存在（点开 404）。
  */
 export function ProjectStatsCard({
     baseUrl,
@@ -45,12 +46,12 @@ export function ProjectStatsCard({
     const { t } = useTranslation();
 
     const metrics: Metric[] = [
-        { key: "stars", icon: "icon-[solar--star-linear]", value: stars ?? 0, label: t("project.stat.stars"), path: "/stargazers" },
-        { key: "forks", icon: "icon-[solar--code-square-linear]", value: forks ?? 0, label: t("project.stat.forks"), path: "/forks" },
-        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: members.length, label: t("project.stat.members"), path: "/project_members" },
-        { key: "issues", icon: "icon-[solar--clipboard-list-linear]", value: openIssues ?? 0, label: t("project.stat.openIssues"), path: "/issues" },
-        { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests ?? 0, label: t("project.stat.openMrs"), path: "/merge_requests" },
-        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe ?? 0, label: t("project.stat.mine"), path: "/merge_requests?scope=assigned_to_me" },
+        { key: "stars", icon: "icon-[solar--star-linear]", value: stars ?? 0, label: t("project.stat.stars"), path: "/-/stargazers" },
+        { key: "forks", icon: "icon-[solar--code-square-linear]", value: forks ?? 0, label: t("project.stat.forks"), path: "/-/forks" },
+        { key: "members", icon: "icon-[solar--users-group-rounded-linear]", value: members.length, label: t("project.stat.members"), path: "/-/project_members" },
+        { key: "issues", icon: "icon-[solar--clipboard-list-linear]", value: openIssues ?? 0, label: t("project.stat.openIssues"), path: "/-/issues" },
+        { key: "mrs", icon: "icon-[solar--git-pull-request-linear]", value: openMergeRequests ?? 0, label: t("project.stat.openMrs"), path: "/-/merge_requests" },
+        { key: "mine", icon: "icon-[solar--user-check-linear]", value: assignedToMe ?? 0, label: t("project.stat.mine"), path: "/-/merge_requests?scope=assigned_to_me" },
     ];
 
     return (
@@ -62,7 +63,7 @@ export function ProjectStatsCard({
                         type="button"
                         title={`${metric.label}: ${metric.value.toLocaleString(locale)}`}
                         onClick={() => onOpen(`${baseUrl}${metric.path}`)}
-                        className="flex flex-col items-start gap-0.5 rounded-xl bg-background/70 px-2.5 py-2 text-left transition-colors hover:bg-background"
+                        className="flex flex-col items-start gap-1 rounded-xl bg-background/70 px-2.5 py-2.5 text-left transition-colors hover:bg-background"
                     >
                         <span className="flex w-full items-center gap-1 text-[10px] text-muted-foreground">
                             <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />

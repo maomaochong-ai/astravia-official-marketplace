@@ -4,26 +4,23 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { fetchIssue } from "../../../domain/issues";
 import type { RemoteTarget } from "../../../domain/instance";
 import { type DiscussionNote, type FileDiff, type MergeRequestDetail, fetchMergeRequestDetail, fetchMergeRequestDiscussions, fetchMergeRequestDiffs, fetchPipeline } from "../../../domain/merge-requests";
-import { issuePrompt, replyPrompt, reviewPrompt, triagePrompt, fixPipelinePrompt } from "../../../domain/handoff-prompts";
+import { draftIssuePrompt, fixPipelinePrompt, issuePrompt, replyPrompt, reviewPrompt, triagePrompt } from "../../../domain/handoff-prompts";
 import { pipelineTone } from "../../../domain/gitlab-types";
-import { type WorkItem } from "../../../domain/work-item";
+import type { WorkItem } from "../../../domain/work-item";
 import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { InboxSkeleton } from "../../../shared/components/column-skeletons";
 import { ItemKindIcon, LabelChip } from "../../../shared/components/item-kind-icon";
-import { PLUGIN_SCOPE_PROPS } from "../../../shared/state/plugin-scope";
 import { relativeTime } from "../../../shared/formatters/relative-time";
+import { PLUGIN_SCOPE_PROPS } from "../../../shared/state/plugin-scope";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
+import { DiffFile } from "../../workbench/components/diff-file";
 
 /**
- * 条目详情弹窗。
+ * 条目详情弹窗 —— 与 GitHub 插件的预览面板同尺寸、同分区。
  *
- * 用宿主的 `Dialog`（与 GitHub 插件的弹窗同一个外壳）：遮罩、焦点陷阱、Esc 都由宿主提供，
- * 背景因此是那层模糊而不是插件的半透明黑。尺寸固定 `min(64rem, 100vw-4rem)` × `min(82vh, 760px)`，
- * 与 GitHub 插件一致。
- *
- * 结构：头部（图标 / 标题 / 编号·状态·作者 / **分支流向**）→ 左内容（说明 · 讨论 · 变更）
- * → 右信息（标签 · 流水线）→ 页脚（AI 动作 / 刷新 / 在 GitLab 打开 / 在工作台打开）。
- * 弹窗里不再摆「详情 / 变更 / 批准」这类计数——它们在 GitLab 网页里是导航，不是结论。
+ * 外壳用宿主的 `Dialog`（遮罩 / 焦点 / Esc 由宿主给，背景是那层模糊），尺寸 `min(64rem)` ×
+ * `min(85vh, 800px)`。分区：头部（图标 / 标题 / 元信息 / 分支流向）→ 左内容（描述 · 讨论）
+ * → 右栏（检查 · 改动文件 · 链接）→ 页脚（AI 动作 / 刷新 / 在 GitLab 打开 / 在工作台打开）。
  */
 export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps; item: WorkItem; onClose: () => void }): ReactElement {
     const { t, locale } = useTranslation();
@@ -85,7 +82,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
 
     const mr = { iid: item.number, title: item.title, source_branch: item.sourceBranch ?? "?", target_branch: item.targetBranch ?? "?" };
 
-    // 页脚只放「读完这一条之后能做的事」，与 GitHub 插件同一顺序。
+    // 页脚动作：与 GitHub 插件一致，顺序固定，且「起草回复 / 起草 Issue」始终在。
     const actions: Array<{ key: string; label: string; onClick: () => void; primary?: boolean }> = [];
     if (item.kind === "mr") {
         actions.push({ key: "review", label: t("mr.action.review"), primary: true, onClick: () => hand(reviewPrompt({ target, mr, pipeline: item.ci ? { id: 0, status: item.ci } : undefined })) });
@@ -105,21 +102,22 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
             onClick: () => hand(issuePrompt({ target, issue: { iid: item.number, title: item.title }, description: issue?.description })),
         });
     }
-    if (discussion.length) {
-        actions.push({
-            key: "reply",
-            label: t("items.action.draftReply"),
-            onClick: () =>
-                hand(
-                    replyPrompt({
-                        target,
-                        item: { iid: item.number, title: item.title },
-                        kind: item.kind,
-                        latest: discussion.slice(-2).map((note) => `${note.author?.username ?? "?"}：${(note.body ?? "").slice(0, 120)}`),
-                    }),
-                ),
-        });
-    }
+    // 起草回复：没有讨论也保留——用户会想先起草再发。
+    actions.push({
+        key: "reply",
+        label: t("items.action.draftReply"),
+        onClick: () =>
+            hand(
+                replyPrompt({
+                    target,
+                    item: { iid: item.number, title: item.title },
+                    kind: item.kind,
+                    latest: discussion.slice(-2).map((note) => `${note.author?.username ?? "?"}：${(note.body ?? "").slice(0, 120)}`),
+                }),
+            ),
+    });
+    // 起草 Issue：从这条条目出发提一个新问题（原本在面板标题旁，移到这里更贴合「读完再说」）。
+    actions.push({ key: "draft-issue", label: t("panel.draftIssue"), onClick: () => hand(draftIssuePrompt({ target, context: `${item.title}${discussion[0]?.body ? `\n\n${String(discussion[0].body).slice(0, 400)}` : ""}` })) });
 
     return (
         <Dialog
@@ -139,7 +137,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                     overflow: "hidden",
                     width: "100%",
                     maxWidth: "min(64rem, calc(100vw - 4rem))",
-                    height: "min(82vh, 760px)",
+                    height: "min(85vh, 800px)",
                 }}
             >
                 <div {...PLUGIN_SCOPE_PROPS} style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, minWidth: 0 }}>
@@ -152,18 +150,22 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                 {item.title}
                                 <span className="ml-1.5 font-normal tabular-nums text-muted-foreground">{marker}</span>
                             </DialogTitle>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted-foreground">
                                 <span className="truncate">{item.repo}</span>
                                 <span>{t(`mr.state.${item.state === "open" ? "opened" : item.state}`)}</span>
                                 {item.author ? <span>@{item.author}</span> : null}
                                 {item.updatedAt ? <span>{relativeTime(item.updatedAt, locale)}</span> : null}
                                 {item.ci ? (
-                                    <span className={cn("rounded-full px-1.5 py-px text-[10px]", pipelineTone(item.ci) === "ok" ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" : "bg-red-500/12 text-red-600 dark:text-red-400")}>
+                                    <span
+                                        className={cn(
+                                            "rounded-full px-1.5 py-px text-[10px]",
+                                            pipelineTone(item.ci) === "ok" ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" : "bg-red-500/12 text-red-600 dark:text-red-400",
+                                        )}
+                                    >
                                         {t(`pipeline.status.${item.ci}`)}
                                     </span>
                                 ) : null}
                             </div>
-                            {/* 分支流向：GitLab 就放在标题下面，不在右栏。 */}
                             {item.sourceBranch && item.targetBranch ? (
                                 <p className="m-0 mt-1.5 flex flex-wrap items-center gap-1 font-mono text-[11px] text-muted-foreground">
                                     <span className="rounded bg-muted px-1 py-px text-foreground">{item.sourceBranch}</span>
@@ -183,43 +185,36 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         {error ? <p className="m-0 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
                         {loading && !detail && !issue ? <InboxSkeleton rows={5} /> : null}
 
-                        <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_11rem]">
+                        <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,1fr)_15rem]">
+                            {/* 左：描述与讨论 */}
                             <div className="flex min-w-0 flex-col gap-4">
                                 <section aria-label={t("dialog.tab.overview")}>
-                                    <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.overview")}</h4>
-                                    <p className="m-0 text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
+                                    <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.overview")}</h4>
+                                    <p className="m-0 text-[12.5px] leading-[1.65] whitespace-pre-wrap text-foreground/90">
                                         {(item.kind === "issue" ? issue?.description : detail?.description) || t("dialog.noDescription")}
                                     </p>
+                                    {item.labels.length ? (
+                                        <p className="m-0 mt-2 flex flex-wrap gap-1">
+                                            {item.labels.slice(0, 6).map((label) => (
+                                                <LabelChip key={label.name} label={label} />
+                                            ))}
+                                        </p>
+                                    ) : null}
                                 </section>
 
                                 {discussion.length ? (
                                     <section aria-label={t("dialog.tab.discussion")}>
-                                        <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
                                             {t("dialog.tab.discussion")} · {discussion.length}
                                         </h4>
                                         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                                             {discussion.map((note) => (
-                                                <li key={note.id} className="rounded-xl bg-muted/40 px-2.5 py-1.5">
-                                                    <p className="m-0 text-[10px] text-muted-foreground">
+                                                <li key={note.id} className="rounded-xl bg-muted/40 px-3 py-2">
+                                                    <p className="m-0 text-[10.5px] text-muted-foreground">
                                                         @{note.author?.username ?? "?"}
                                                         {note.created_at ? ` · ${relativeTime(note.created_at, locale)}` : ""}
                                                     </p>
-                                                    <p className="m-0 mt-0.5 text-[12px] whitespace-pre-wrap text-foreground/85">{(note.body ?? "").slice(0, 800)}</p>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                ) : null}
-
-                                {files.length ? (
-                                    <section aria-label={t("dialog.tab.changes")}>
-                                        <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">
-                                            {t("dialog.tab.changes")} · {files.length}
-                                        </h4>
-                                        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 font-mono text-[10.5px] text-muted-foreground">
-                                            {files.slice(0, 40).map((file) => (
-                                                <li key={`${file.old_path}-${file.new_path}`} className="truncate" title={file.new_path}>
-                                                    {file.new_path}
+                                                    <p className="m-0 mt-1 text-[12.5px] leading-[1.6] whitespace-pre-wrap text-foreground/90">{(note.body ?? "").slice(0, 1200)}</p>
                                                 </li>
                                             ))}
                                         </ul>
@@ -227,22 +222,13 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                 ) : null}
                             </div>
 
-                            <aside aria-label={t("preview.meta")} className="flex min-w-0 flex-col gap-3">
-                                {item.labels.length ? (
-                                    <section>
-                                        <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.addLabels")}</h4>
-                                        <p className="m-0 flex flex-wrap gap-1">
-                                            {item.labels.slice(0, 6).map((label) => (
-                                                <LabelChip key={label.name} label={label} />
-                                            ))}
-                                        </p>
-                                    </section>
-                                ) : null}
-                                {jobs.length ? (
-                                    <section>
-                                        <h4 className="m-0 mb-1 text-[10px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.pipeline")}</h4>
-                                        <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]">
-                                            {jobs.slice(0, 12).map((job) => (
+                            {/* 右：检查 / 改动文件 / 链接 */}
+                            <aside aria-label={t("preview.meta")} className="flex min-w-0 flex-col gap-4">
+                                <section>
+                                    <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{t("dialog.tab.checks")}</h4>
+                                    {jobs.length ? (
+                                        <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px]">
+                                            {jobs.slice(0, 10).map((job) => (
                                                 <li key={job.id} className="flex items-center gap-1.5">
                                                     <span
                                                         aria-hidden="true"
@@ -257,8 +243,48 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                                                 </li>
                                             ))}
                                         </ul>
-                                    </section>
-                                ) : null}
+                                    ) : (
+                                        <p className="m-0 text-[11.5px] text-muted-foreground">{t("dialog.noPipeline")}</p>
+                                    )}
+                                </section>
+
+                                <section>
+                                    <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        {t("dialog.tab.changes")}
+                                        {files.length ? <span className="ml-1 font-normal normal-case">· {files.length}</span> : null}
+                                    </h4>
+                                    {files.length ? (
+                                        <div className="flex flex-col gap-1">
+                                            {files.slice(0, 40).map((file) => (
+                                                <DiffFile key={`${file.old_path}-${file.new_path}`} file={file} />
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="m-0 text-[11.5px] text-muted-foreground">{t("mr.noChanges")}</p>
+                                    )}
+                                </section>
+
+                                <section>
+                                    <h4 className="m-0 mb-1.5 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{t("preview.links")}</h4>
+                                    <ul className="m-0 flex list-none flex-col gap-1 p-0 text-[11.5px]">
+                                        {webUrl ? (
+                                            <li>
+                                                <button type="button" onClick={() => deps.openExternal(webUrl)} className="text-primary hover:underline">
+                                                    {t("common.openInGitlab")}
+                                                </button>
+                                            </li>
+                                        ) : null}
+                                        <li>
+                                            <button
+                                                type="button"
+                                                onClick={() => deps.openExternal(`${rewriteWebUrl(webUrl, publicHost(item.host, deps.store.getSettings().instances)) ?? webUrl}`)}
+                                                className="text-primary hover:underline"
+                                            >
+                                                {item.repo}
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </section>
                             </aside>
                         </div>
                     </div>
@@ -274,11 +300,6 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                             <Button size="sm" variant="ghost" aria-label={t("view.refresh")} title={t("view.refresh")} onClick={() => setTick((value) => value + 1)} disabled={loading}>
                                 <span aria-hidden="true" className={cn("icon-[solar--refresh-linear] size-3.5", loading && "animate-spin")} />
                             </Button>
-                            {webUrl ? (
-                                <Button size="sm" variant="ghost" title={t("common.openInGitlab")} onClick={() => deps.openExternal(webUrl)}>
-                                    {t("common.openInGitlab")}
-                                </Button>
-                            ) : null}
                             <Button
                                 size="sm"
                                 variant="primary"

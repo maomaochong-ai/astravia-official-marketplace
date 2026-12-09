@@ -60,10 +60,11 @@ describe("project stats card", () => {
         expect(screen.getAllByText("0").length).toBe(2);
 
         await userEvent.click(screen.getByTitle(/Stars/));
-        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/stargazers");
+        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/-/stargazers");
         await userEvent.click(screen.getByTitle(/Open issues/));
-        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/issues");
-        // 经典路由，不是 `/-/issues`：老实例没有 `/-/` 前缀，点了会 404。
-        expect(onOpen.mock.calls.every(([url]) => !String(url).includes("/-/"))).toBe(true);
+        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/-/issues");
+        // 必须带 `/-/`：本实例把 `/issues` 301 到 `/-/issues`，而星标 / 派生 / 成员三页
+        // 在经典路由下已移除（点开 404）。
+        expect(onOpen.mock.calls.every(([url]) => String(url).includes("/-/"))).toBe(true);
     });
 });
