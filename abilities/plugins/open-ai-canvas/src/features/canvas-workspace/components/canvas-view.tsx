@@ -115,7 +115,13 @@ export function CanvasView({
 
 			<div className="flex min-h-0 flex-1 flex-col">
 				{tab === "overview" ? (
-					<CanvasRunPanel state={state} busy={busy} controller={controller} onGoTools={() => setTab("tools")} />
+				<CanvasRunPanel
+					state={state}
+					busy={busy}
+					controller={controller}
+					onGoTools={() => setTab("tools")}
+					onGoModels={() => setTab("models")}
+				/>
 				) : null}
 				{tab === "models" ? <CanvasBridgePanel state={state} busy={busy} controller={controller} /> : null}
 				{tab === "tools" ? <CanvasCapabilitiesPanel state={state} busy={busy} controller={controller} /> : null}

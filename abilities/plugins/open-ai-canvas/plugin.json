@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "assets/icon.png",
-  "version": "0.1.36",
+  "version": "0.1.37",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -24,8 +24,7 @@
     "ai.complete",
     "media.provider.register",
     "agent.skills.control",
-    "ui.slot.input-action",
-    "ui.slot.tool-call"
+    "ui.slot.input-action"
   ],
   "providers": {
     "services": [
