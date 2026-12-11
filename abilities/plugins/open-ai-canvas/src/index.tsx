@@ -9,9 +9,28 @@ import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
+import { CanvasMediaToolCall } from "./features/conversation-media/components/canvas-media-tool-call";
 
 /** 活动面板里的画布 tab id。 */
 const TAB_ID = "canvas";
+
+/**
+ * 会在结果里带回成品的画布工具。
+ *
+ * 宿主按 `toolName` 精确匹配（第一个注册者胜出），所以这里只能逐个列：多列一个不存在的
+ * 工具不会报错，少列一个就少一处内联显示。
+ */
+const CANVAS_MEDIA_TOOLS = [
+	"generate_image",
+	"generate_video",
+	"text_to_image",
+	"text_to_video",
+	"image_to_image",
+	"image_to_video",
+	"get_task",
+	"get_generation_task",
+	"list_artifacts",
+];
 
 /**
  * 一次激活独占的资源。宿主升级插件时会先激活新版本、再拆旧版本，两段生命周期
@@ -122,6 +141,19 @@ export default definePlugin({
 				})
 			: null;
 
+		// 对话里显示生成物：宿主对 MCP 工具只画一段 JSON，图片与视频要插件自己画。
+		// 逐工具注册（第一个注册者胜出），没有 `ui.slot.tool-call` 权限时整块跳过，
+		// 其余功能不受影响。
+		const toolCallSlots = ctx.permissions.has("ui.slot.tool-call")
+			? CANVAS_MEDIA_TOOLS.map((toolName) =>
+					ctx.ui.registerToolCallSlot({
+						id: `open-ai-canvas:media:${toolName}`,
+						toolName,
+						component: CanvasMediaToolCall,
+					}),
+				)
+			: [];
+
 		// 先把它拉回「不上栏」再加载：`initiallyVisible` 只管「没记录时」，而用户先前用过
 		// 输入栏开关后宿主会把 attach 记录按工作区持久化 —— 那些记录会让 tab 每次启动都
 		// 自己回来，白白多一份 iframe。需要时用输入栏开关或面板的「+」打开。
@@ -134,7 +166,7 @@ export default definePlugin({
 		// 整套资源建好后才入册：中途抛错不会留下半份注册。
 		const activation: Activation = {
 			controller,
-			disposables: [...[view, tab], ...(action ? [action] : [])],
+			disposables: [...[view, tab], ...(action ? [action] : []), ...toolCallSlots],
 			timer,
 			released: false,
 		};
