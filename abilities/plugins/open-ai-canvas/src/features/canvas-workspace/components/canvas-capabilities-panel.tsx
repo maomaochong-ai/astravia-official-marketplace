@@ -1,51 +1,16 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useEffect, type JSX } from "react";
-import type { CanvasController, CanvasState, ToolSummary } from "../../../runtime.ts";
+import type { JSX } from "react";
+import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
-import { PanelCard } from "../../../shared/components/panel-card.tsx";
-import { StatusPill } from "../../../shared/components/status-pill.tsx";
-
-/** 展示顺序 = 使用顺序：先找项目，再摆节点，接起来，跑生成，最后才是批量与工作区。 */
-const GROUP_ORDER = ["projects", "nodes", "connections", "generation", "skills", "batch", "workspace", "other"];
-
-/** 拼一段可直接粘给智能体的说明：比让用户自己念工具名有用得多。 */
-function briefText(
-	tools: ToolSummary[],
-	header: string,
-	describe: (tool: ToolSummary) => string,
-): string {
-	const lines = [header, ""];
-	for (const group of GROUP_ORDER) {
-		const items = tools.filter((tool) => tool.group === group);
-		if (items.length === 0) continue;
-		lines.push(`## ${group}`);
-		for (const item of items) lines.push(`- ${item.name}: ${describe(item)}`);
-		lines.push("");
-	}
-	return lines.join("\n").trim();
-}
+import { MetricPill, ScaleDots, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { briefText, describeTool } from "./capability-brief.ts";
 
 /**
- * 工具描述的唯一来源：英文原文由服务端下发，页面和「复制说明」必须用同一份文案，
- * 否则同一句话在界面上是中文、粘给智能体又变回英文。SDK 的 `t()` 缺键时原样返回键名。
- */
-function describeTool(translate: (key: string) => string, tool: ToolSummary): string {
-	const key = `tool.${tool.name}.description`;
-	const translated = translate(key);
-	return translated === key ? tool.description : translated;
-}
-
-function featureLabel(translate: (key: string) => string, key: string): string {
-	const translated = translate(`features.name.${key}`);
-	return translated === `features.name.${key}` ? key : translated;
-}
-
-/**
- * 能力页：把「画布开了哪些功能」和「智能体能拿这张画布做什么」放在一张屏幕上。
+ * 能力（工具与功能开关）。
  *
- * 两件事都属于「这台画布对外提供什么」，此前分散在概览和工具两个 Tab 里：
- * 用户在概览看到「图片生成已关闭」时，往往正是因为找不到对应工具。
+ * 版式与另两页一致：分区标题在卡片外，卡片里只有行。工具按组聚合成行，右侧是「点串 + 数量」，
+ * 不再是每条工具占一行的大清单——28 个工具铺开会把功能开关挤到屏幕外。
  */
 export function CanvasCapabilitiesPanel({
 	state,
@@ -59,139 +24,86 @@ export function CanvasCapabilitiesPanel({
 	const { t } = useTranslation();
 	const tools = state.tools;
 	const failed = state.toolsError === "unreachable";
-	const describe = (tool: ToolSummary): string => describeTool(t, tool);
 	const featureItems = Object.entries(state.features?.items ?? {});
 	const featureOff = featureItems.filter(([, on]) => !on);
 	const running = state.phase === "running";
 
-	useEffect(() => {
-		void controller.loadToolCatalog();
-	}, [controller, state.phase]);
-
-	const groups = GROUP_ORDER.map((group) => ({
-		group,
-		items: (tools ?? []).filter((tool) => tool.group === group),
-	})).filter((entry) => entry.items.length > 0);
+	const groups = new Map<string, { count: number; sample: string[] }>();
+	for (const tool of tools ?? []) {
+		const entry = groups.get(tool.group) ?? { count: 0, sample: [] as string[] };
+		entry.count += 1;
+		if (entry.sample.length < 3) entry.sample.push(tool.name);
+		groups.set(tool.group, entry);
+	}
+	const ordered = [...groups.entries()].sort((a, b) => b[1].count - a[1].count);
+	const max = ordered[0]?.[1].count ?? 0;
 
 	return (
-		<div className="grid min-h-0 flex-1 grid-cols-1 items-start gap-4 overflow-y-auto p-4 @[880px]:grid-cols-2">
-			<PanelCard
-				className="h-full"
-				title={t("features.title")}
-				meta={
-					featureItems.length > 0
-						? t("features.count", { enabled: featureItems.length - featureOff.length, total: featureItems.length })
-						: undefined
-				}
-				actions={
-					<>
-						<Button
-							size="xs"
-							variant="ghost"
-							disabled={busy || state.featuresError === "pending"}
-							onClick={() => void controller.loadFeatures(true)}
-						>
+		<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-6">
+			<section>
+				<SectionHeading title={t("features.title")} hint={t("features.count", { enabled: featureItems.length - featureOff.length, total: featureItems.length })} />
+				<div className="overflow-hidden rounded-xl bg-card">
+					{state.featuresError === "pending" ? (
+						<SettingRow title={t("features.loading")} />
+					) : state.featuresError === "loginRequired" ? (
+						<SettingRow title={t("features.loginRequired")} description={t("features.description")} />
+					) : featureItems.length ? (
+						featureItems.map(([key, on]) => (
+							<SettingRow key={key} title={t(`features.name.${key}`)} description={on ? undefined : t("features.settingsHint")}>
+								<MetricPill value={on ? t("status.running") : t("features.off")} tone={on ? "success" : "muted"} />
+							</SettingRow>
+						))
+					) : (
+						<SettingRow title={failed ? t("tools.unreachable") : t("features.unavailable")} description={t("features.description")} />
+					)}
+					<SettingRow title={t("features.openSettings")} description={t("features.settingsHint")}>
+						<Button size="sm" variant="outline" disabled={busy || state.featuresError === "pending"} onClick={() => void controller.loadFeatures(true)}>
 							{t("features.retry")}
 						</Button>
 						<Button
-							size="xs"
-							variant="ghost"
-							disabled={busy}
+							size="sm"
+							variant="primary"
+							disabled={busy || !running}
 							onClick={() => void controller.openCanvasPath(state.features?.settingsPath ?? "/admin/settings/features")}
 						>
 							{t("features.openSettings")}
 						</Button>
-					</>
-				}
-				footer={t("features.settingsHint")}
-			>
-				{state.featuresError === "pending" ? (
-					<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("features.loading")}</p>
-				) : state.featuresError === "loginRequired" ? (
-					<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("features.loginRequired")}</p>
-				) : state.featuresError ? (
-					<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("features.unavailable")}</p>
-				) : featureItems.length === 0 ? (
-					<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">
-						{running ? t("features.loading") : t("features.unavailable")}
-					</p>
-				) : (
-					<>
-						<ul className="divide-y divide-border">
-							{featureItems.map(([key, on]) => (
-								<li key={key} className="flex h-[28px] items-center gap-2 px-3.5">
-									<span
-										className={`min-w-0 flex-1 truncate text-[12px] ${on ? "text-card-foreground" : "text-muted-foreground"}`}
-									>
-										{featureLabel(t, key)}
-									</span>
-									{on ? (
-										<span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />
-									) : (
-										<span className="text-[10.5px] text-amber-700 dark:text-amber-400">{t("features.off")}</span>
-									)}
-								</li>
-							))}
-						</ul>
-						{state.features?.configured ? null : (
-							<p className="border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground">{t("features.defaults")}</p>
-						)}
-					</>
-				)}
-			</PanelCard>
+					</SettingRow>
+				</div>
+			</section>
 
-			<PanelCard
-				className="h-full"
-				title={t("tools.title")}
-				meta={tools && tools.length > 0 ? t("tools.count", { count: tools.length }) : undefined}
-				actions={
-					<>
-						{tools && tools.length > 0 ? (
-							<CopyButton
-								text={() => briefText(tools, t("tools.briefHeader"), describe)}
-								label={t("tools.copyBrief")}
-								copiedLabel={t("action.diagnosticsCopied")}
-								failedLabel={t("action.diagnosticsFailed")}
-							/>
-						) : null}
-						{!tools && failed ? (
-							<Button size="xs" variant="ghost" onClick={() => void controller.loadToolCatalog()}>
+			<section>
+				<SectionHeading title={t("tools.title")} hint={tools && tools.length > 0 ? t("tools.count", { count: tools.length }) : t("tools.loading")} />
+				<div className="overflow-hidden rounded-xl bg-card">
+					{ordered.length ? (
+						ordered.map(([group, entry]) => (
+							<SettingRow
+								key={group}
+								title={t(`tools.group.${group}`)}
+								description={entry.sample.length ? entry.sample.join(" · ") : undefined}
+							>
+								<ScaleDots filled={max ? Math.max(1, Math.round((entry.count / max) * 4)) : 1} />
+								<MetricPill value={entry.count} />
+							</SettingRow>
+						))
+					) : (
+						<SettingRow title={failed ? t("tools.unreachable") : t("tools.loading")} description={t("tools.description")}>
+							<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.loadToolCatalog()}>
 								{t("tools.retry")}
 							</Button>
-						) : null}
-					</>
-				}
-				footer={t("tools.usageHint")}
-			>
-				{!tools && !failed ? (
-					<p className="px-3.5 py-3 text-[11.5px] text-muted-foreground">{t("tools.loading")}</p>
-				) : null}
-				{failed ? (
-					<p className="px-3.5 py-3 text-[11.5px] leading-relaxed text-muted-foreground">{t("tools.unreachable")}</p>
-				) : null}
-				{groups.map((entry) => (
-					<div key={entry.group}>
-						<div className="flex h-8 items-center gap-2 border-y border-border bg-muted/40 px-3.5 text-[10.5px] text-muted-foreground">
-							<span className="min-w-0 flex-1 truncate">{t(`tools.group.${entry.group}`)}</span>
-							<span className="font-mono tabular-nums">{entry.items.length}</span>
-						</div>
-						<ul className="divide-y divide-border">
-							{entry.items.map((tool) => (
-								<li key={tool.name} className="px-3.5 py-2">
-									<p className="truncate font-mono text-[11px] text-card-foreground">{tool.name}</p>
-									<p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{describe(tool)}</p>
-								</li>
-							))}
-						</ul>
-					</div>
-				))}
-				{tools && tools.length > 0 ? (
-					<div className="flex items-center gap-2 border-t border-border px-3.5 py-2">
-						<StatusPill tone="primary">{t("tools.count", { count: tools.length })}</StatusPill>
-						<span className="truncate text-[11px] text-muted-foreground">{t("tools.description")}</span>
-					</div>
-				) : null}
-			</PanelCard>
+						</SettingRow>
+					)}
+					<SettingRow title={t("tools.copyBrief")} description={t("tools.usageHint")}>
+						<CopyButton
+							text={() => briefText(tools, t("tools.briefHeader"), (tool) => describeTool(tool, t))}
+							label={t("tools.copyBrief")}
+							copiedLabel={t("action.diagnosticsCopied")}
+							failedLabel={t("action.diagnosticsFailed")}
+							className="h-6 px-1.5 text-[11px]"
+						/>
+					</SettingRow>
+				</div>
+			</section>
 		</div>
 	);
 }
