@@ -147,6 +147,11 @@ export interface BridgeState {
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
 }
 
+/** 同一个错误码的提示间隔：桥重试很密，不合并就会堆出几十条一样的气泡。 */
+const NOTIFY_DEDUPE_MS = 60_000;
+/** 气泡自动消失时间；不给这个值宿主会当成常驻错误。 */
+const NOTIFY_DURATION_MS = 8_000;
+
 export type CanvasStateListener = (state: CanvasState) => void;
 
 const READY_TIMEOUT_MS = 130_000;
@@ -314,6 +319,8 @@ function tailLog(output: string | undefined, lines = 40): string | undefined {
 export class CanvasController {
   private readonly ctx: PluginContext;
   private readonly listeners = new Set<CanvasStateListener>();
+  /** 每个错误码上次弹气泡的时间，用来给持续重试的失败合并提示。 */
+  private readonly notifiedAt = new Map<string, number>();
   private state: CanvasState = {
     phase: "idle",
     busy: false,
@@ -1242,17 +1249,39 @@ export class CanvasController {
     } catch (error) {
       const code = error instanceof BridgeChannelError ? error.code : "canvas-channel-write-failed";
       this.patchBridge({ noticeKey: `bridge.error.${code}`, detail: error instanceof Error ? error.message : undefined });
+      // 「需要登录」是一次状态变化，不是一次性失败：标到 state 上，界面顶部会出现登录入口。
+      // 只靠气泡的话，用户关掉气泡就再也找不到该做什么。
+      if (code === "canvas-login-required") this.setState({ loginRequired: true });
       void this.notifyError(error);
     } finally {
       this.patchBridge({ busy: false });
     }
   }
 
+  /**
+   * 失败时的气泡。
+   *
+   * 两个约束来自实测：桥会**持续重试**（通道没连上时每秒一次），而 `notify({ error })` 不带
+   * `durationMs` 时宿主把它当常驻错误，于是右下角几分钟内堆出几十条一模一样的气泡。
+   * 因此：
+   * - 同一个错误码在一个窗口内只提示一次；窗口内再失败只更新状态，不再弹气泡；
+   * - 明确给 `durationMs`，气泡会自己消失；
+   * - 「需要登录」不发气泡，改成状态（`loginRequired`），界面上本来就有对应的一行入口。
+   */
   private async notifyError(error: unknown): Promise<void> {
+    const code = error instanceof BridgeChannelError ? error.code : "canvas-channel-write-failed";
+    if (code === "canvas-login-required") return;
+
+    const now = Date.now();
+    const seen = this.notifiedAt.get(code);
+    if (seen !== undefined && now - seen < NOTIFY_DEDUPE_MS) return;
+    this.notifiedAt.set(code, now);
+
     try {
       this.ctx.ui.notify({
         message: this.ctx.i18n.t("error.toast"),
         error: error instanceof Error ? error : new Error(String(error)),
+        durationMs: NOTIFY_DURATION_MS,
       });
     } catch {
       // 通知失败不改变业务流程结果
