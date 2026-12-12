@@ -4,6 +4,7 @@ import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { featureLabel } from "../feature-label.ts";
 import { briefText, describeTool } from "./capability-brief.ts";
 
 /**
@@ -48,7 +49,7 @@ export function CanvasCapabilitiesPanel({
 						<SettingRow title={t("features.loginRequired")} description={t("features.description")} />
 					) : featureItems.length ? (
 						featureItems.map(([key, on]) => (
-							<SettingRow key={key} title={t(`features.name.${key}`)} description={on ? undefined : t("features.settingsHint")}>
+							<SettingRow key={key} title={featureLabel(t, key)} description={on ? undefined : t("features.settingsHint")}>
 								<MetricPill value={on ? t("status.running") : t("features.off")} tone={on ? "success" : "muted"} />
 							</SettingRow>
 						))

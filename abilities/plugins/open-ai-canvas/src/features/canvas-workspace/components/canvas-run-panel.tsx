@@ -4,6 +4,7 @@ import { useSyncExternalStore, type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
+import { featureLabel } from "../feature-label.ts";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**
@@ -214,7 +215,7 @@ export function CanvasRunPanel({
 				<div className="overflow-hidden rounded-xl bg-card">
 					{featureItems.length ? (
 						featureItems.slice(0, 6).map(([key, on]) => (
-							<SettingRow key={key} title={t(`features.name.${key}`)}>
+							<SettingRow key={key} title={featureLabel(t, key)}>
 								<MetricPill value={on ? t("status.running") : t("features.off")} tone={on ? "success" : "muted"} />
 							</SettingRow>
 						))

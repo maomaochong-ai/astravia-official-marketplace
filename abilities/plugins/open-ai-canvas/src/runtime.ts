@@ -157,6 +157,7 @@ export type CanvasStateListener = (state: CanvasState) => void;
 const READY_TIMEOUT_MS = 130_000;
 const READY_POLL_INTERVAL_MS = 500;
 /** 单次状态探测的超时。端口没监听时 fetch 会立刻失败，这个值只兜住半开连接。 */
+const SYNC_RETRY_MS = 45_000;
 const PROBE_TIMEOUT_MS = 2_500;
 /**
  * 检查更新的超时。shim 那一侧要先去取一次清单，离线或 CDN 卡住时它会挂很久；
@@ -1052,6 +1053,9 @@ export class CanvasController {
       }
       const items: Record<string, boolean> = {};
       for (const [key, value] of Object.entries(body.features)) {
+        // `configured` 是「管理员改过没有」的标记，不是开关：当成开关会多出一行
+        // `features.name.configured`，既没含义也没有对应的后端功能。
+        if (key === "configured") continue;
         if (typeof value === "boolean") items[key] = value;
       }
       this.patchFeatures({
@@ -1203,15 +1207,45 @@ export class CanvasController {
       // 先探一次状态，shim 的 origin 就在它的自述里（旧 shim 没有这个字段时退回 baseUrl）。
       const probe = await this.probeState();
       const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
-      await this.syncBothWays(baseUrl, pinOrigin);
-      this.autoSyncDone = true;
+      const ok = await this.syncBothWays(baseUrl, pinOrigin);
+      // 只有「两个方向都没报错」才算同步完成。上一版无论成败都置 true：一次 401（会话还没
+      // 捕获）就把自愈永久关掉，之后登录了也不会再同步——用户看到的就是「同步一直不正常」。
+      if (ok) {
+        this.autoSyncDone = true;
+        this.clearSyncRetry();
+      } else {
+        this.scheduleSyncRetry();
+      }
     } finally {
       this.syncing = false;
     }
   }
 
-  /** 真正的双向同步：两个方向各自 try/catch，一个方向失败不影响另一个。 */
-  private async syncBothWays(baseUrl: string, pinOrigin = baseUrl): Promise<void> {
+  /** 同步失败后的补试定时器；就绪阶段的重试不做，等 phases 到 running 再说。 */
+  private syncRetryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private scheduleSyncRetry(): void {
+    if (this.disposed || this.syncRetryTimer) return;
+    this.syncRetryTimer = setTimeout(() => {
+      this.syncRetryTimer = undefined;
+      if (this.state.phase === "running") void this.autoSyncModels();
+    }, SYNC_RETRY_MS);
+  }
+
+  private clearSyncRetry(): void {
+    if (!this.syncRetryTimer) return;
+    clearTimeout(this.syncRetryTimer);
+    this.syncRetryTimer = undefined;
+  }
+
+  /**
+   * 真正的双向同步：两个方向各自 try/catch，一个方向失败不影响另一个。
+   *
+   * 返回值是「两个方向都成功」。启动早期的 `bridge-token-missing` 与「画布没有媒体模型」
+   * 不算失败：前者是桥还没握手，后者是用户的画布本来就没配图片/视频模型——都不该挡住
+   * 下次补试，也不该盖掉另一个方向已经成功的事实。
+   */
+  private async syncBothWays(baseUrl: string, pinOrigin = baseUrl): Promise<boolean> {
     const patch: Partial<BridgeState> = {};
     const notes: string[] = [];
     let failure: unknown;
@@ -1242,7 +1276,8 @@ export class CanvasController {
       patch.mediaRegistered = result.supported;
       notes.push(`${result.supported} canvas→host`);
     } catch (error) {
-      failure ??= error;
+      const code = error instanceof BridgeChannelError ? error.code : undefined;
+      if (code !== "no-media-models" && code !== "bridge-token-missing") failure ??= error;
     }
 
     if (notes.length > 0) {
@@ -1257,6 +1292,7 @@ export class CanvasController {
     this.patchBridge(patch);
     // 顺手查一次版本：清单在准备阶段已经取过，peek 走的是同一份缓存，不会多一次网络往返。
     void this.checkForUpdates();
+    return failure === undefined;
   }
 
   private async runBridgeAction(action: () => Promise<void>): Promise<void> {
@@ -1324,6 +1360,7 @@ export class CanvasController {
     this.disposed = true;
     this.pendingNotify = false;
     this.subscribed = false;
+    this.clearSyncRetry();
     this.bridgeExecutor?.stop();
     this.bridgeExecutor = undefined;
     // 插件卸载后宿主不该继续拿到已失效的媒体 Provider（ADR-0013）。
