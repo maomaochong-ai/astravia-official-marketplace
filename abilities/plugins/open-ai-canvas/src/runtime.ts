@@ -9,6 +9,7 @@ import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
 import { BridgeChannelError, provisionBridgeChannel } from "./features/canvas-workspace/bridge-channel";
 import {
+  CANVAS_MEDIA_PROVIDER_ID,
   readCanvasCatalog,
   registerCanvasMediaProvider,
   type CanvasCatalogEntry,
@@ -143,6 +144,16 @@ export interface BridgeState {
   catalog?: CanvasCatalogEntry[];
   /** 已经接进宿主的媒体模型数；undefined 表示本次会话还没注册。 */
   mediaRegistered?: number;
+  /**
+   * 宿主侧读回确认的模型数。
+   *
+   * `mediaRegistered` 是插件**发出去**的条数，这个是 `ctx.media.listProviders()` 读回来
+   * 的数——两者不一致就说明宿主没接受这次注册（权限被撤、id 冲突、激活已释放）。只报前者
+   * 等于拿自己发的请求当成功证据，正是 CWE-602 那类错误。
+   */
+  hostModels?: number;
+  /** 宿主列表里到底有没有我们的 Provider。false 时界面要明说「宿主没接上」。 */
+  hostVerified?: boolean;
   /** 上一次「让画布用上 Astravia 的模型」的读回结果（ADR-0015）：只算画布目录确认可用的。 */
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
 }
@@ -1145,17 +1156,42 @@ export class CanvasController {
       this.canvasMediaRegistration = undefined;
       const { result, dispose, view } = await registerCanvasMediaProvider(this.ctx);
       this.canvasMediaRegistration = { dispose };
+      const host = await this.verifyHostRegistration();
       this.patchBridge({
         counts: result.counts,
         catalog: view.models,
         mediaRegistered: result.supported,
-        noticeKey: "bridge.mediaRegistered",
+        hostModels: host?.models,
+        hostVerified: host?.verified,
+        noticeKey: host && !host.verified ? "bridge.hostMissing" : "bridge.mediaRegistered",
         detail:
           result.unsupported > 0
             ? `image ${result.counts.image}, video ${result.counts.video} · ${result.unsupported} unsupported`
             : `image ${result.counts.image}, video ${result.counts.video}`,
       });
     });
+  }
+
+  /**
+   * 读回宿主侧实际登记的模型数。
+   *
+   * 宿主把插件 Provider 的 id 记成 `<pluginId>:<localId>`，所以按后缀匹配。读不到列表
+   * 时返回 undefined（不是 0）：那说明查询本身失败，不能据此说「宿主一个都没接」。
+   */
+  private async verifyHostRegistration(): Promise<{ verified: boolean; models: number } | undefined> {
+    const listed = await Promise.resolve()
+      .then(() => this.ctx.media.listProviders())
+      .catch(() => undefined);
+    if (!listed) return undefined;
+    const mine = listed.find(
+      (provider) => provider.id === CANVAS_MEDIA_PROVIDER_ID || provider.id.endsWith(`:${CANVAS_MEDIA_PROVIDER_ID}`),
+    );
+    if (!mine) return { verified: false, models: 0 };
+    const models = mine.capabilities.reduce((total, capability) => {
+      if (capability.operation !== "generate") return total;
+      return total + (capability.models?.length ?? 1);
+    }, 0);
+    return { verified: true, models };
   }
 
   /**
@@ -1169,6 +1205,8 @@ export class CanvasController {
       this.canvasMediaRegistration = undefined;
       this.patchBridge({
         mediaRegistered: undefined,
+        hostModels: undefined,
+        hostVerified: undefined,
         noticeKey: "bridge.mediaDisconnected",
       });
     });
@@ -1274,6 +1312,9 @@ export class CanvasController {
       patch.counts = result.counts;
       patch.catalog = view.models;
       patch.mediaRegistered = result.supported;
+      const host = await this.verifyHostRegistration();
+      patch.hostModels = host?.models;
+      patch.hostVerified = host?.verified;
       notes.push(`${result.supported} canvas→host`);
     } catch (error) {
       const code = error instanceof BridgeChannelError ? error.code : undefined;

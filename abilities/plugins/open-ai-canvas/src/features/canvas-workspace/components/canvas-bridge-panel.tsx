@@ -30,6 +30,22 @@ export function CanvasBridgePanel({
 	const counts = bridge.counts;
 	const projection = bridge.projection;
 	const registered = bridge.mediaRegistered;
+	/**
+	 * 「已接入」以宿主读回为准，不是以发出去的条数为准。
+	 *
+	 * 三种情况要分得清：宿主确认了（hostVerified true）、插件发了但宿主列表里没有
+	 * （false，权限被撤或 id 冲突）、还没读（undefined，未接入过）。
+	 */
+	const hostVerified = bridge.hostVerified;
+	const hostState =
+		hostVerified === true
+			? { value: bridge.hostModels ?? registered ?? 0, unit: t("bridge.mediaRow.unitModels"), tone: "success" as const }
+			: hostVerified === false
+				? { value: t("bridge.mediaRow.unverified"), unit: undefined, tone: "warning" as const }
+				: registered !== undefined
+					? { value: t("bridge.mediaRow.unverified"), unit: undefined, tone: "warning" as const }
+					: { value: t("bridge.mediaRow.idle"), unit: undefined, tone: "muted" as const };
+	const hostHint = hostVerified === true ? t("bridge.hostConfirmed", { count: bridge.hostModels ?? 0 }) : t("bridge.mediaIdle");
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -65,33 +81,37 @@ export function CanvasBridgePanel({
 				</div>
 			</section>
 
-			<section>
-				<SectionHeading title={t("bridge.channel.media")} hint={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegistered", { count: registered })} />
-				<div className="overflow-hidden rounded-xl bg-card">
-					<SettingRow title={t("run.registered")} description={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegisteredModels", { count: registered })}>
-						<MetricPill value={registered ?? 0} tone={registered ? "success" : "muted"} />
-					</SettingRow>
-					<SettingRow title={t("bridge.connectMedia")} description={t("bridge.limitNoHostMedia")}>
-						<Button size="sm" variant="primary" disabled={busy || !running} onClick={() => void controller.connectCanvasMediaToHost()}>
-							{registered === undefined ? t("bridge.connectMedia") : t("bridge.reconnectMedia")}
-						</Button>
-						<Button size="sm" variant="destructive" disabled={busy || registered === undefined} onClick={() => void controller.disconnectCanvasMediaFromHost()}>
-							{t("bridge.disconnectMedia")}
-						</Button>
-					</SettingRow>
-					<SettingRow
-						title={t("bridge.catalogTitle")}
-						description={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
-					>
-						<Button size="sm" variant="outline" disabled={busy || !running || bridge.busy} onClick={() => void controller.refreshCanvasCatalog()}>
-							{t("bridge.refreshCatalog")}
-						</Button>
-					</SettingRow>
-					<SettingRow title={t("bridge.limitNoReference")} description={t("bridge.caveat")}>
-						<MetricPill value={t("bridge.kind.image")} unit={`+ ${t("bridge.kind.video")}`} tone="muted" />
-					</SettingRow>
-				</div>
-			</section>
+<section>
+	<SectionHeading title={t("bridge.channel.media")} hint={hostHint} />
+	<div className="overflow-hidden rounded-xl bg-card">
+		<SettingRow title={t("bridge.mediaRow.state")} description={t("bridge.mediaRow.stateHint")}>
+			<MetricPill value={hostState.value} unit={hostState.unit} tone={hostState.tone} />
+		</SettingRow>
+		<SettingRow title={t("bridge.mediaRow.kinds")} description={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegisteredModels", { count: registered })}>
+			<MetricPill value={counts ? counts.image : 0} unit={t("bridge.kind.image")} tone={counts && counts.image > 0 ? "success" : "muted"} />
+			<MetricPill value={counts ? counts.video : 0} unit={t("bridge.kind.video")} tone={counts && counts.video > 0 ? "success" : "muted"} />
+		</SettingRow>
+		<SettingRow title={t("bridge.mediaRow.connect")} description={t("bridge.limitNoHostMedia")}>
+			<Button size="sm" variant="primary" disabled={busy || !running || bridge.busy} onClick={() => void controller.connectCanvasMediaToHost()}>
+				{hostVerified ? t("bridge.mediaRow.reconnect") : t("bridge.mediaRow.doConnect")}
+			</Button>
+			<Button size="sm" variant="destructive" disabled={busy || hostVerified === undefined} onClick={() => void controller.disconnectCanvasMediaFromHost()}>
+				{t("bridge.disconnectMedia")}
+			</Button>
+		</SettingRow>
+		<SettingRow
+			title={t("bridge.catalogTitle")}
+			description={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
+		>
+			<Button size="sm" variant="outline" disabled={busy || !running || bridge.busy} onClick={() => void controller.refreshCanvasCatalog()}>
+				{t("bridge.refreshCatalog")}
+			</Button>
+		</SettingRow>
+		<SettingRow title={t("bridge.limitNoReference")} description={t("bridge.caveat")}>
+			<MetricPill value={t("bridge.kind.image")} unit={`+ ${t("bridge.kind.video")}`} tone="muted" />
+		</SettingRow>
+	</div>
+</section>
 
 			{!running ? <p className="m-0 px-0.5 text-[11px] text-muted-foreground">{t("models.needsRunning")}</p> : null}
 		</div>

@@ -45,9 +45,21 @@ describe("bridge panel", () => {
 	it("wires each direction to its own action", () => {
 		const { controller } = mount();
 		screen.getByRole("button", { name: "action.bridgeModels" }).click();
-		screen.getByRole("button", { name: "bridge.connectMedia" }).click();
+		screen.getByRole("button", { name: "bridge.mediaRow.doConnect" }).click();
 		expect(controller.connectHostModelsToCanvas).toHaveBeenCalledTimes(1);
 		expect(controller.connectCanvasMediaToHost).toHaveBeenCalledTimes(1);
+	});
+
+	it("reads the media state back from the host instead of trusting what it sent", () => {
+		mount({ bridge: { mediaRegistered: 8, hostVerified: false, hostModels: 0 } });
+		// 插件发了 8 条，宿主列表里没有 → 必须显示「宿主未确认」，不能显示「已接入 8」
+		expect(screen.getByText("bridge.mediaRow.unverified")).toBeTruthy();
+	});
+
+	it("shows the host-confirmed count when the host lists the provider", () => {
+		mount({ bridge: { mediaRegistered: 8, hostVerified: true, hostModels: 6 } });
+		expect(screen.getByText("6")).toBeTruthy();
+		expect(screen.getByText("bridge.mediaRow.unitModels")).toBeTruthy();
 	});
 
 	it("renders the last sync outcome", () => {
