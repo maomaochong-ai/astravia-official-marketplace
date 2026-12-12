@@ -2418,7 +2418,7 @@
       "slug": "side-chat",
       "name": "Side Chat",
       "description": "A side panel for quick questions about the conversation on screen: what the agent is doing, why it chose an approach, what is left. Answers stream in while the main agent keeps working.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2440,7 +2440,7 @@
       "detail": {
         "i18n": {
           "zh": {
-            "name": "侧边问答",
+            "name": "侧聊",
             "description": "挂在对话旁的小问答面板：问它在做什么、为什么这样改、还差哪一步。主会话继续跑，回答在面板里流式出现。",
             "tags": [
               "问答",

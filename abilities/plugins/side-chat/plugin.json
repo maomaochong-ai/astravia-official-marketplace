@@ -1,7 +1,7 @@
 {
   "id": "side-chat",
   "name": "%plugin.name%",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -18,7 +18,9 @@
     "agent.session.write",
     "ai.complete",
     "storage.read",
-    "storage.write"
+    "storage.write",
+    "agent.hooks.register",
+    "agent.hookHandler.execute"
   ],
   "description": "%plugin.description%",
   "author": "Astravia",

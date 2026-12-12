@@ -3,6 +3,7 @@ import type { ConversationMessage } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { SideChatPanel } from "./features/side-chat/components/side-chat-panel";
 import { SideChatStore } from "./features/side-chat/services/side-chat-store";
+import { createTranscriptMirror } from "./domain/main-transcript-mirror";
 import { SolarIcon } from "./shared/components/solar-icon";
 import type { SideChatDeps } from "./shared/state/side-chat-deps";
 import type { TextStorage } from "./features/side-chat/services/side-chat-store";
@@ -17,6 +18,8 @@ const DECLARED = [
     "ui.slot.header-action",
     "agent.session.read",
     "agent.session.write",
+    "agent.hooks.register",
+    "agent.hookHandler.execute",
     "ai.complete",
     "storage.read",
     "storage.write",
@@ -33,48 +36,6 @@ function memoryStorage(): TextStorage {
     };
 }
 
-/**
- * 主对话的本地镜像。
- *
- * 宿主没有「把整段对话交给我」的接口，只有事件流：`message-added` 给完整消息，
- * `message-updated` 只给增量。所以这里自己按 id 累积，切会话时整体作废——不累积就
- * 等于侧聊永远只看见最近一句话。
- */
-function createTranscript() {
-    let conversationId: string | null = null;
-    let messages: ConversationMessage[] = [];
-
-    return {
-        apply(event: { type: string } & Record<string, unknown>): void {
-            if (event.type === "conversation-changed") {
-                const next = (event.conversation as { id?: string | null } | undefined)?.id ?? null;
-                if (next !== conversationId) {
-                    // 换了会话：旧消息不属于新的上下文，直接丢弃。
-                    conversationId = next;
-                    messages = [];
-                }
-                return;
-            }
-            if (event.type === "message-added") {
-                const message = event.message as ConversationMessage | undefined;
-                if (!message) return;
-                const index = messages.findIndex((entry) => entry.id === message.id);
-                messages = index >= 0 ? messages.map((entry) => (entry.id === message.id ? message : entry)) : [...messages, message];
-                return;
-            }
-            if (event.type === "message-updated") {
-                const delta = typeof event.delta === "string" ? event.delta : "";
-                if (!delta) return;
-                const last = messages[messages.length - 1];
-                // 增量属于「正在生成的那一条」：没有就丢弃，别把它拼到上一条用户消息上。
-                if (!last || last.role === "user") return;
-                messages = [...messages.slice(0, -1), { ...last, text: last.text + delta }];
-            }
-        },
-        messages: () => messages,
-    };
-}
-
 export default definePlugin({
     activate(ctx) {
         const t = (key: string, params?: Record<string, string | number>) => ctx.i18n.t(key, params);
@@ -88,8 +49,23 @@ export default definePlugin({
         }
         const canStore = ctx.permissions.has("storage.read") && ctx.permissions.has("storage.write");
 
-        const transcript = createTranscript();
+        // 主对话镜像：事件流只有助手侧，用户提问要靠 UserPromptSubmit hook 补上。
+        const transcript = createTranscriptMirror();
         const transcriptSub = ctx.conversation.on((event) => transcript.apply(event as never));
+        // 没有这个权限就只是「看不到用户提问」，助手侧内容照常；不要因此整块功能消失。
+        const promptHook = ctx.permissions.has("agent.hooks.register")
+            ? ctx.agent.registerHook({
+                  id: "main-prompt-mirror",
+                  eventName: "UserPromptSubmit",
+                  scope_use: ["conversation", "project", "batch", "automation"],
+                  handler: (context) => {
+                      const event = context.event as { turnId?: string; prompt?: string };
+                      if (typeof event.turnId === "string" && typeof event.prompt === "string") {
+                          transcript.applyPrompt(event.turnId, event.prompt);
+                      }
+                  },
+              })
+            : null;
 
         const store = new SideChatStore({
             stream: (request, options) => ctx.ai.stream(request, options),
@@ -115,6 +91,7 @@ export default definePlugin({
 
         const disposables = [
             transcriptSub,
+            ...(promptHook ? [promptHook] : []),
             ctx.ui.registerActivityTab({
                 id: TAB_ID,
                 label: "%tab.label%",
