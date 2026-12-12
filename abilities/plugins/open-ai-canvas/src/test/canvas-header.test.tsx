@@ -47,41 +47,26 @@ const idle = {
 } as unknown as Parameters<typeof CanvasHeaderLeft>[0]["state"];
 
 function renderHeader(overrides: Partial<Parameters<typeof CanvasHeaderActions>[0]> = {}) {
-	const onExternalBrowserChange = vi.fn();
-	render(
-		<CanvasHeaderActions
-			state={idle}
-			busy={false}
-			externalBrowser={false}
-			onExternalBrowserChange={onExternalBrowserChange}
-			onRestart={vi.fn()}
-			onStop={vi.fn()}
-			onOpen={vi.fn()}
-			onGoModels={vi.fn()}
-			{...overrides}
-		/>,
-	);
-	return { onExternalBrowserChange };
+	const onOpen = vi.fn();
+	render(<CanvasHeaderActions state={idle} busy={false} onOpen={onOpen} {...overrides} />);
+	return { onOpen };
 }
 
 afterEach(cleanup);
 
 describe("canvas header", () => {
-	it("shows the phase pill and the address", () => {
-		render(<CanvasHeaderLeft state={{ ...idle, origin: "http://127.0.0.1:47811" } as never} />);
-		expect(screen.getByText("status.idle")).toBeTruthy();
-		expect(screen.getByText("http://127.0.0.1:47811")).toBeTruthy();
-	});
+		it("shows only the phase pill", () => {
+			render(<CanvasHeaderLeft state={{ ...idle, origin: "http://127.0.0.1:47811" } as never} />);
+			expect(screen.getByText("status.idle")).toBeTruthy();
+			// 地址属于概览与诊断，页头不重复。
+			expect(screen.queryByText("http://127.0.0.1:47811")).toBeNull();
+		});
 
-	it("keeps the external-browser switch in the header actions", () => {
-		renderHeader();
-		expect(screen.getByRole("switch", { name: "settings.externalBrowser" })).toBeTruthy();
-	});
-
-	it("reports the new value when the switch is clicked", () => {
-		const { onExternalBrowserChange } = renderHeader();
-		screen.getByRole("switch", { name: "settings.externalBrowser" }).click();
-		expect(onExternalBrowserChange).toHaveBeenCalledWith(true);
+	it("keeps the header to two things: the phase and opening the canvas", () => {
+		renderHeader({ state: { ...idle, baseUrl: "http://127.0.0.1:47811" } as never });
+		// 地址、载荷版本、重启、停止、切页都各自在概览/诊断里有行，页头不再重复。
+		expect(screen.queryByRole("switch")).toBeNull();
+		expect(screen.getAllByRole("button")).toHaveLength(1);
 	});
 
 	it("enables open as soon as the canvas is reachable, even before phase flips", () => {

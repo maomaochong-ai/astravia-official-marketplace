@@ -27,9 +27,9 @@ export function CanvasBridgePanel({
 	const registered = bridge.mediaRegistered;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-6">
+		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
 			<section>
-				<SectionHeading title={t("run.bridgeToCanvas")} hint={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
+				<SectionHeading title={t("bridge.channel.text")} hint={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
 				<div className="overflow-hidden rounded-xl bg-card">
 					<SettingRow title={t("bridge.metric.title")} description={t("bridge.description")}>
 						<MetricPill value={projection?.usable ?? 0} unit={`/ ${projection?.requested ?? 0}`} tone={projection && projection.blocked > 0 ? "warning" : "success"} />
@@ -54,7 +54,7 @@ export function CanvasBridgePanel({
 			</section>
 
 			<section>
-				<SectionHeading title={t("run.bridgeToHost")} hint={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegistered", { count: registered })} />
+				<SectionHeading title={t("bridge.channel.media")} hint={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegistered", { count: registered })} />
 				<div className="overflow-hidden rounded-xl bg-card">
 					<SettingRow title={t("run.registered")} description={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegisteredModels", { count: registered })}>
 						<MetricPill value={registered ?? 0} tone={registered ? "success" : "muted"} />

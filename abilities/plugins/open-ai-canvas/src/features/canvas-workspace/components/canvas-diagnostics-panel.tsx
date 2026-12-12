@@ -43,7 +43,7 @@ export function CanvasDiagnosticsPanel({
 	const reason = state.messageKey ? t(state.messageKey) : undefined;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-6">
+		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
 			{failed || state.loginRequired ? (
 				<section>
 					<SectionHeading title={t("diag.actionsTitle")} hint={t(`status.${state.phase}`)} />

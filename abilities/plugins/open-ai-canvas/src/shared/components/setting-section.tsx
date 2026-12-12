@@ -69,20 +69,3 @@ export function MetricPill({ value, unit, tone = "default" }: { value: ReactNode
 		</span>
 	);
 }
-
-/**
- * 规模指示：四格点串。
- *
- * 替代进度条：条目之间是并列的规模关系，不是「完成度」，用条会误导。四格足够表达
- * 「这一组比那一组多」，且在任何宽度下都是同一个形状。
- */
-export function ScaleDots({ filled, total = 4 }: { filled: number; total?: number }): JSX.Element {
-	const on = Math.max(0, Math.min(total, filled));
-	return (
-		<span aria-hidden className="inline-flex items-center gap-0.5">
-			{Array.from({ length: total }, (_, index) => (
-				<span key={index} className={cn("size-[3px] rounded-full", index < on ? "bg-foreground/60" : "bg-foreground/20")} />
-			))}
-		</span>
-	);
-}

@@ -3,7 +3,7 @@ import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
-import { MetricPill, ScaleDots, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 import { briefText, describeTool } from "./capability-brief.ts";
 
 /**
@@ -36,10 +36,9 @@ export function CanvasCapabilitiesPanel({
 		groups.set(tool.group, entry);
 	}
 	const ordered = [...groups.entries()].sort((a, b) => b[1].count - a[1].count);
-	const max = ordered[0]?.[1].count ?? 0;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-6">
+		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
 			<section>
 				<SectionHeading title={t("features.title")} hint={t("features.count", { enabled: featureItems.length - featureOff.length, total: featureItems.length })} />
 				<div className="overflow-hidden rounded-xl bg-card">
@@ -82,8 +81,7 @@ export function CanvasCapabilitiesPanel({
 								title={t(`tools.group.${group}`)}
 								description={entry.sample.length ? entry.sample.join(" · ") : undefined}
 							>
-								<ScaleDots filled={max ? Math.max(1, Math.round((entry.count / max) * 4)) : 1} />
-								<MetricPill value={entry.count} />
+								<MetricPill value={entry.count} unit={t("bridge.unitTools")} />
 							</SettingRow>
 						))
 					) : (

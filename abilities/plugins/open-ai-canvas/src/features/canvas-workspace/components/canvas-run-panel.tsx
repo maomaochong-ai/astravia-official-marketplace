@@ -4,7 +4,7 @@ import { useSyncExternalStore, type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
-import { MetricPill, ScaleDots, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**
  * 运行（概览）。
@@ -48,7 +48,7 @@ export function CanvasRunPanel({
 	const attention = (state.loginRequired ? 1 : 0) + (workbenchOff ? 1 : 0) + blocked;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-4 pb-6">
+		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.title")} hint={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
@@ -133,7 +133,7 @@ export function CanvasRunPanel({
 						<MetricPill value={state.payloadVersion ?? "—"} tone={state.payloadVersion ? "success" : "muted"} />
 					</SettingRow>
 					<SettingRow title={t("run.metric.tools")} description={tools.length ? t("tools.count", { count: tools.length }) : t("tools.loading")}>
-						<ScaleDots filled={Math.min(4, Math.max(1, toolGroupCount))} />
+						<MetricPill value={toolGroupCount} unit={t("bridge.unitGroups")} />
 						<Button size="sm" variant="ghost" onClick={onGoTools}>
 							{t("run.openCapabilities")}
 						</Button>

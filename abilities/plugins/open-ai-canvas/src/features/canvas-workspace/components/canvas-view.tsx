@@ -93,16 +93,7 @@ export function CanvasView({
 			hideTitle: true,
 			left: <CanvasHeaderLeft state={headerState} />,
 			right: (
-				<CanvasHeaderActions
-					state={headerState}
-					busy={busy}
-					externalBrowser={externalBrowser}
-					onExternalBrowserChange={setExternalBrowser}
-					onRestart={() => void controller.restart()}
-					onStop={() => void controller.stop()}
-					onOpen={() => void controller.openInBrowser()}
-					onGoModels={() => setTab("models")}
-				/>
+				<CanvasHeaderActions state={headerState} busy={busy} onOpen={() => void controller.openInBrowser()} />
 			),
 		});
 	}, [controller, phase, origin, baseUrl, payloadVersion, busy, externalBrowser, setHeader]);
