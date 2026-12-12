@@ -27,7 +27,7 @@ export function CanvasBridgePanel({
 	const registered = bridge.mediaRegistered;
 
 	return (
-		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
+		<div className="flex flex-col gap-6">
 			<section>
 				<SectionHeading title={t("bridge.channel.text")} hint={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
 				<div className="overflow-hidden rounded-xl bg-card">

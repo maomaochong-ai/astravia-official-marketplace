@@ -43,8 +43,8 @@ export function CanvasDiagnosticsPanel({
 	const reason = state.messageKey ? t(state.messageKey) : undefined;
 
 	return (
-		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
-			{failed || state.loginRequired ? (
+		<div className="flex flex-col gap-6">
+			{failed || state.featuresError === "loginRequired" ? (
 				<section>
 					<SectionHeading title={t("diag.actionsTitle")} hint={t(`status.${state.phase}`)} />
 					<div className="overflow-hidden rounded-xl bg-card">
@@ -106,6 +106,11 @@ export function CanvasDiagnosticsPanel({
 			<section>
 				<SectionHeading title={t("diag.actionsTitle")} hint={t("diag.actionsDescription")} />
 				<div className="overflow-hidden rounded-xl bg-card">
+					<SettingRow title={t("action.reloadAll")} description={t("diag.actionsDescription")}>
+						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.reloadAll()}>
+							{t("action.reloadAll")}
+						</Button>
+					</SettingRow>
 					<SettingRow title={t("action.restart")} description={t("diag.actionsDescription")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}

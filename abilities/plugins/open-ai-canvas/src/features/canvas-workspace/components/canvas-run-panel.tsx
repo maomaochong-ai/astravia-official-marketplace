@@ -45,15 +45,23 @@ export function CanvasRunPanel({
 	);
 
 	const blocked = projection ? projection.blocked : 0;
-	const attention = (state.loginRequired ? 1 : 0) + (workbenchOff ? 1 : 0) + blocked;
+	/**
+	 * 「需要登录」只在后端真的回了 401 时才当告警。
+	 *
+	 * shim 记的 session.present 只代表「它自己有没有捕获过会话」：浏览器里明明登录着，
+	 * 换了端口或重启过 shim 就是 false。上一版据此无条件摆出登录提示，于是每次进页面
+	 * 都被要求重新登录一次。会话状态照样在「浏览器会话」行里如实显示。
+	 */
+	const loginConfirmed = state.featuresError === "loginRequired";
+	const attention = (loginConfirmed ? 1 : 0) + (workbenchOff ? 1 : 0) + blocked;
 
 	return (
-		<div className="mx-auto flex min-h-0 w-full max-w-[42rem] flex-1 flex-col gap-6 overflow-y-auto px-6 pt-6 pb-10">
+		<div className="flex flex-col gap-6">
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.title")} hint={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
 					<div className="overflow-hidden rounded-xl bg-card">
-						{state.loginRequired ? (
+						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
 									{t("login.action")}
@@ -116,23 +124,37 @@ export function CanvasRunPanel({
 							/>
 						</SettingRow>
 					) : null}
-					<SettingRow title={t("run.row.session")}>
+					<SettingRow title={t("run.row.session")} description={t("run.session.hint")}>
 						<MetricPill value={state.loginRequired ? t("run.session.missing") : t("run.session.ready")} tone={state.loginRequired ? "warning" : "success"} />
+						<Button size="sm" variant="ghost" disabled={busy} onClick={() => void controller.reloadAll()}>
+							{t("session.recheck")}
+						</Button>
+					</SettingRow>
+					<SettingRow title={t("run.row.external")} description={t("run.row.externalHint")}>
 						<label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
 							<input
-								type="checkbox"
-								role="switch"
-								aria-label={t("run.row.session")}
-								className="size-3.5 accent-[var(--primary)]"
-								checked={externalBrowser}
-								onChange={(event) => setExternalBrowser(event.target.checked)}
+							type="checkbox"
+							role="switch"
+							aria-label={t("run.row.external")}
+							className="size-3.5 accent-[var(--primary)]"
+							checked={externalBrowser}
+							onChange={(event) => setExternalBrowser(event.target.checked)}
 							/>
 						</label>
 					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
 						<MetricPill value={state.payloadVersion ?? "—"} tone={state.payloadVersion ? "success" : "muted"} />
 					</SettingRow>
-					<SettingRow title={t("run.metric.tools")} description={tools.length ? t("tools.count", { count: tools.length }) : t("tools.loading")}>
+					<SettingRow
+						title={t("run.metric.tools")}
+						description={
+							tools.length
+								? t("tools.count", { count: tools.length })
+								: state.toolsError === "unreachable"
+									? t("tools.unreachable")
+									: t("tools.loading")
+						}
+					>
 						<MetricPill value={toolGroupCount} unit={t("bridge.unitGroups")} />
 						<Button size="sm" variant="ghost" onClick={onGoTools}>
 							{t("run.openCapabilities")}
@@ -150,13 +172,13 @@ export function CanvasRunPanel({
 					hint={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
 				/>
 				<div className="overflow-hidden rounded-xl bg-card">
-					<SettingRow title={t("run.bridgeToCanvas")} description={t("run.metric.models", { count: bridge.models })}>
+					<SettingRow title={t("bridge.channel.text")} description={t("run.metric.models", { count: bridge.models })}>
 						<MetricPill
 							value={projection ? t("run.bridgeProjected", { usable: projection.usable, requested: projection.requested }) : "—"}
 							tone={projection && projection.blocked > 0 ? "warning" : "success"}
 						/>
 					</SettingRow>
-					<SettingRow title={t("run.bridgeToHost")} description={t("run.metric.media")}>
+					<SettingRow title={t("bridge.channel.media")} description={t("run.metric.media")}>
 						<MetricPill value={bridge.mediaRegistered ?? 0} tone={bridge.mediaRegistered ? "success" : "muted"} />
 					</SettingRow>
 					<SettingRow title={t("run.catalog")} description={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}>

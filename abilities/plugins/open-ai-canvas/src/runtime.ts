@@ -993,8 +993,12 @@ export class CanvasController {
    * 只拉一次：工具集随 shim 版本变，而 shim 在插件生命周期内不会换。失败不报错，
    * 只置 toolsError——「服务没起」本来就是这个页面的常态。
    */
-  async loadToolCatalog(): Promise<void> {
-    if (this.disposed || this.state.tools || this.state.toolsError === "pending") return;
+  async loadToolCatalog(force = false): Promise<void> {
+    if (this.disposed) return;
+    if (!force && (this.state.tools || this.state.toolsError === "pending")) return;
+    // force 才清缓存：失败后再点「重试」原本会命中 `this.state.tools` 的短路，
+    // 按钮点了没反应——这正是「工具列表永远 0 组」的成因。
+    if (force) this.setState({ tools: undefined });
     this.setState({ toolsError: "pending" });
     const baseUrl = await this.resolveBaseUrl();
     if (!baseUrl) {
@@ -1059,6 +1063,20 @@ export class CanvasController {
     } catch {
       this.setState({ featuresError: "unreachable" });
     }
+  }
+
+  /**
+   * 重新读取全部读数：会话、功能开关、工具目录、画布模型目录。
+   *
+   * 这四个读数的失败原因通常是同一个（画布没起、会话没捕获、地址变了）。上一版各自
+   * 一条「重试」，用户得逐个点、逐个等，漏掉一个就以为页面坏了。这里先问一次 shim
+   * 拿会话与端口，再把能拉的都重拉一遍。
+   */
+  async reloadAll(): Promise<void> {
+    if (this.disposed) return;
+    await this.probeState();
+    await Promise.all([this.loadFeatures(true), this.loadToolCatalog(true)]);
+    if (this.state.phase === "running") await this.refreshCanvasCatalog();
   }
 
   /**
