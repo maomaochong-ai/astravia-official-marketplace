@@ -86,6 +86,11 @@
       "type": "callout",
       "tone": "warning",
       "content": "First launch downloads the native runtime for your platform from GitHub Releases and verifies its checksum before starting. Expect several minutes on a slow connection; later launches start immediately. The host does not hold the canvas's API keys, so revoking access means removing the registration in the workspace view."
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Ask the assistant to change the canvas while the canvas page is open and a pointer follows each tool call to the node it touches, with a ripple where it lands. The same page shows it whether it runs in the activity tab or in your own browser. To turn the pointer off, set localStorage key openAiCanvas.agentCursor to off on the canvas origin."
     }
   ]
 }
