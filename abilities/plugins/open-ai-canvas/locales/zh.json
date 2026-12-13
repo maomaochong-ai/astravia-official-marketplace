@@ -474,7 +474,9 @@
   "bridge.mediaDirection": "方向：画布的图片/视频模型 → 宿主生成入口。反方向（宿主图片模型 → 画布）已支持图片生成，写在独立的图片渠道里。",
   "bridge.mediaRow.connectHint": "把画布已配好的图片/视频模型登记给宿主；宿主选模型，画布执行，密钥留在画布。",
   "bridge.hostToCanvasTitle": "反方向（宿主模型 → 画布）",
-  "bridge.hostToCanvasBody": "还没做：画布只接受它自己支持的那几种渠道协议，宿主的图片/视频模型写不进去。宿主的文本模型已经可以，走上面「文本通道」。",
-  "bridge.hostToCanvasState": "未支持",
-  "tools.group.media": "画布模型与额度"
+  "bridge.hostToCanvasBody": "宿主的图片模型会在同步时写进画布的独立图片渠道（Astravia 分组），渲染走插件执行器；视频暂不投影——时长/分辨率合同还没验证。文本走上面「文本通道」。",
+  "bridge.hostToCanvasState": "{{count}} 个图片模型可用",
+  "tools.group.media": "画布模型与额度",
+  "bridge.hostToCanvasStateVideo": "视频未支持",
+  "bridge.hostToCanvasSynced": "已写进画布图片渠道：画布目录确认 {{usable}}/{{requested}} 个可用。视频暂不投影。"
 }

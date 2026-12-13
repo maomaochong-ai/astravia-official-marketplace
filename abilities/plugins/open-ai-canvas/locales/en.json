@@ -474,7 +474,9 @@
   "bridge.mediaDirection": "Direction: canvas image/video models → host generation entry. The reverse (host image models → canvas) now works for image generation: their models appear in a separate canvas channel.",
   "bridge.mediaRow.connectHint": "Registers the image/video models already configured in the canvas with the host. The host picks, the canvas runs, keys stay in the canvas.",
   "bridge.hostToCanvasTitle": "Reverse direction (host model → canvas)",
-  "bridge.hostToCanvasBody": "Not built yet: the canvas only accepts its own channel protocols, so host image/video models cannot be written into it. Host text models already work — see Text channel above.",
-  "bridge.hostToCanvasState": "Not supported",
-  "tools.group.media": "Canvas models and quota"
+  "bridge.hostToCanvasBody": "Host image models are written into a dedicated canvas image channel (Astravia group) during sync and run through the plugin executor. Video is not projected yet — its duration/resolution contract is unverified. Text uses the Text channel above.",
+  "bridge.hostToCanvasState": "{{count}} image models usable",
+  "tools.group.media": "Canvas models and quota",
+  "bridge.hostToCanvasStateVideo": "Video unsupported",
+  "bridge.hostToCanvasSynced": "Written into the canvas image channel: the canvas catalog confirms {{usable}}/{{requested}} usable. Video is not projected yet."
 }
