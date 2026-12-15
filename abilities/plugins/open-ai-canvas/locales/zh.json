@@ -478,5 +478,10 @@
   "bridge.hostToCanvasState": "画布里可用 {{count}} 个",
   "tools.group.media": "画布模型与额度",
   "bridge.hostToCanvasStateVideo": "视频未支持",
-  "bridge.hostToCanvasSynced": "已写入画布图片渠道：画布目录确认 {{usable}}/{{requested}} 个可用。视频暂不支持。"
+  "bridge.hostToCanvasSynced": "已写入画布图片渠道：画布目录确认 {{usable}}/{{requested}} 个可用。视频暂不支持。",
+  "run.agentControl.title": "智能体同时操控活动栏与外部浏览器",
+  "run.agentControl.hint": "开启后两处打开的画布会同时执行智能体的点击与定位；关闭后只由活动栏内嵌页执行，外部浏览器仅同步显示过程。",
+  "run.agentControl.on": "同时操控：开",
+  "run.agentControl.off": "同时操控：关",
+  "run.agentControl.viewers": "活动栏 {{tab}} · 外部 {{external}}"
 }

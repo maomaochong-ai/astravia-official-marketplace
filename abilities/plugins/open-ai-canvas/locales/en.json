@@ -478,5 +478,10 @@
   "bridge.hostToCanvasState": "{{count}} usable in canvas",
   "tools.group.media": "Canvas models and quota",
   "bridge.hostToCanvasStateVideo": "Video unsupported",
-  "bridge.hostToCanvasSynced": "Written into the canvas image channel: the canvas catalog confirms {{usable}}/{{requested}} usable. Video is not supported yet."
+  "bridge.hostToCanvasSynced": "Written into the canvas image channel: the canvas catalog confirms {{usable}}/{{requested}} usable. Video is not supported yet.",
+  "run.agentControl.title": "Let the agent control both the activity tab and the external browser",
+  "run.agentControl.hint": "When on, both open canvas pages execute agent clicks and focus together. When off, only the activity-tab page acts; the external browser mirrors the progress.",
+  "run.agentControl.on": "Both surfaces: on",
+  "run.agentControl.off": "Both surfaces: off",
+  "run.agentControl.viewers": "tab {{tab}} · external {{external}}"
 }
