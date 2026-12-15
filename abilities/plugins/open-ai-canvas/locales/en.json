@@ -483,5 +483,13 @@
   "run.agentControl.hint": "When on, both open canvas pages execute agent clicks and focus together. When off, only the activity-tab page acts; the external browser mirrors the progress.",
   "run.agentControl.on": "Both surfaces: on",
   "run.agentControl.off": "Both surfaces: off",
-  "run.agentControl.viewers": "tab {{tab}} · external {{external}}"
+  "run.agentControl.viewers": "tab {{tab}} · external {{external}}",
+  "tool.canvas_page_snapshot.description": "Snapshot the open canvas page: visible interactive elements with stable refs (role, name, rect) for click_canvas {ref}. Call again after the page changes.",
+  "tool.wait_for_ui.description": "Wait until an element on the canvas page is visible, hidden, enabled or disabled (by ref, selector or visible text).",
+  "tool.scroll_canvas.description": "Scroll the canvas page, or bring a ref or node into view (dx/dy deltas, positive scrolls down).",
+  "tool.canvas_keyboard.description": "Send keyboard input to the canvas page: mode=type writes text, mode=press presses one key; optional ref/selector focuses first.",
+  "card.tool.canvas_page_snapshot": "Snapshot page",
+  "card.tool.wait_for_ui": "Wait for UI",
+  "card.tool.scroll_canvas": "Scroll canvas",
+  "card.tool.canvas_keyboard": "Keyboard input"
 }
