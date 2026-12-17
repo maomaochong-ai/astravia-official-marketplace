@@ -515,5 +515,14 @@
   "diag.copyTitle": "诊断信息",
   "bridge.matrix.breakdown": "可用 {usable} · 宿主 {requested} · 被画布拦下 {blocked} · 未出现 {missing}",
   "run.agentControl.tabShort": "活动栏页",
-  "run.agentControl.externalShort": "外部页"
+  "run.agentControl.externalShort": "外部页",
+  "bridge.picker.title": "勾选宿主模型并同步到画布",
+  "bridge.picker.selectAll": "全选",
+  "bridge.picker.clearAll": "清空",
+  "bridge.picker.empty": "宿主当前没有可同步的模型（先在宿主设置里配置模型服务）。",
+  "bridge.picker.syncSelected": "同步所选（{{count}}）",
+  "bridge.picker.syncAll": "一键同步",
+  "bridge.picker.kind.text": "文本",
+  "bridge.picker.kind.image": "图片",
+  "bridge.picker.kind.video": "视频"
 }

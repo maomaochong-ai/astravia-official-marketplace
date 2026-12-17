@@ -515,5 +515,14 @@
   "diag.copyTitle": "Diagnostic info",
   "bridge.matrix.breakdown": "usable {usable} · host {requested} · blocked {blocked} · missing {missing}",
   "run.agentControl.tabShort": "tab pages",
-  "run.agentControl.externalShort": "external pages"
+  "run.agentControl.externalShort": "external pages",
+  "bridge.picker.title": "Pick host models to sync to canvas",
+  "bridge.picker.selectAll": "Select all",
+  "bridge.picker.clearAll": "Clear",
+  "bridge.picker.empty": "No host models to sync yet (configure model services in host settings first).",
+  "bridge.picker.syncSelected": "Sync selected ({{count}})",
+  "bridge.picker.syncAll": "Sync all",
+  "bridge.picker.kind.text": "Text",
+  "bridge.picker.kind.image": "Image",
+  "bridge.picker.kind.video": "Video"
 }
