@@ -524,5 +524,6 @@
   "bridge.picker.syncAll": "Sync all",
   "bridge.picker.kind.text": "Text",
   "bridge.picker.kind.image": "Image",
-  "bridge.picker.kind.video": "Video"
+  "bridge.picker.kind.video": "Video",
+  "tool.build_drama_workflow.description": "Build a complete short-drama workflow in one call: style text, character/scene images, and one image + one video node per shot, connected and auto-selected to available models. Use it instead of text-only nodes."
 }

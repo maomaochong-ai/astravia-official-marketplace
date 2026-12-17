@@ -524,5 +524,6 @@
   "bridge.picker.syncAll": "一键同步",
   "bridge.picker.kind.text": "文本",
   "bridge.picker.kind.image": "图片",
-  "bridge.picker.kind.video": "视频"
+  "bridge.picker.kind.video": "视频",
+  "tool.build_drama_workflow.description": "一次把短剧工作流落成完整图：画风文本 + 角色/场景图 + 每镜一张首帧 image 和一条 video 节点并自动连线、自动选模型。制作短剧必须用它，不要只写文本/脚本节点。"
 }
