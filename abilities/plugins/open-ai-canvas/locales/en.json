@@ -480,7 +480,7 @@
   "bridge.hostToCanvasStateVideo": "Video unsupported",
   "bridge.hostToCanvasSynced": "Written into the canvas image channel: the canvas catalog confirms {{usable}}/{{requested}} usable. Video is not supported yet.",
   "run.agentControl.title": "Let the agent control both the activity tab and the external browser",
-  "run.agentControl.hint": "When on, both open canvas pages execute agent clicks and focus together. When off, only the activity-tab page acts; the external browser mirrors the progress.",
+  "run.agentControl.hint": "When on, open canvas pages immediately show the takeover dock and virtual pointer and accept agent clicks; off hides them.",
   "run.agentControl.on": "Both surfaces: on",
   "run.agentControl.off": "Both surfaces: off",
   "run.agentControl.viewers": "tab {{tab}} · external {{external}}",
@@ -513,5 +513,7 @@
   "run.attentionTitle": "Needs attention",
   "features.settingsEntry": "Feature settings",
   "diag.copyTitle": "Diagnostic info",
-  "bridge.matrix.breakdown": "usable {usable} · host {requested} · blocked {blocked} · missing {missing}"
+  "bridge.matrix.breakdown": "usable {usable} · host {requested} · blocked {blocked} · missing {missing}",
+  "run.agentControl.tabShort": "tab pages",
+  "run.agentControl.externalShort": "external pages"
 }
