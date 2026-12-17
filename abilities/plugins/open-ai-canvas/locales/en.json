@@ -512,5 +512,6 @@
   "bridge.mediaRow.verified": "Verified",
   "run.attentionTitle": "Needs attention",
   "features.settingsEntry": "Feature settings",
-  "diag.copyTitle": "Diagnostic info"
+  "diag.copyTitle": "Diagnostic info",
+  "bridge.matrix.breakdown": "usable {usable} · host {requested} · blocked {blocked} · missing {missing}"
 }
