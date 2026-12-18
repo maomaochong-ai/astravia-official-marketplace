@@ -469,7 +469,7 @@
   "settings.loggedOut": "已退出 {{host}}",
   "settings.logout": "退出登录",
   "settings.logoutFailed": "退出失败",
-  "settings.mappings": "项目 → 本地克隆",
+  "settings.mappings": "项目与本地克隆",
   "settings.mappings.empty": "还没有关联。",
   "settings.mappings.hint": "已经关联的克隆。扫描会填充这张表，每行对应一个项目与它的目录。",
   "settings.noInstance": "尚未配置实例",
@@ -555,5 +555,6 @@
   "write.title.reopen": "重新打开这条合并请求",
   "write.title.retry-job": "重试这个 job",
   "write.title.retry-pipeline": "重试这条流水线",
-  "write.title.unapprove": "撤销你的批准"
+  "write.title.unapprove": "撤销你的批准",
+  "error.handoff": "无法把提示词放进会话输入框"
 }

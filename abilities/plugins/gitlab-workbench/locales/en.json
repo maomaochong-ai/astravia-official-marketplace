@@ -469,7 +469,7 @@
   "settings.loggedOut": "Signed out of {{host}}",
   "settings.logout": "Sign out",
   "settings.logoutFailed": "Could not sign out",
-  "settings.mappings": "Project → local clone",
+  "settings.mappings": "Projects and local clones",
   "settings.mappings.empty": "Nothing linked yet.",
   "settings.mappings.hint": "Clones already linked. Scanning fills this list; each row maps one project to its folder.",
   "settings.noInstance": "No instance configured",
@@ -555,5 +555,6 @@
   "write.title.reopen": "Reopen this merge request",
   "write.title.retry-job": "Retry this job",
   "write.title.retry-pipeline": "Retry this pipeline",
-  "write.title.unapprove": "Revoke your approval"
+  "write.title.unapprove": "Revoke your approval",
+  "error.handoff": "Could not put the prompt into the conversation"
 }
