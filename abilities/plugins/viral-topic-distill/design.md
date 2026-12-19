@@ -73,6 +73,8 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - 自创主色 hex（如 `#1638ff`、`#2f55ff`、`#8fa2ff`、`#eef1ff`、`#161d45`）；新增颜色必须先加语义令牌并写进本节表格。
 - 使用 `light-dark()` 时只能混合宿主中性 token 的明暗台阶，主色/状态色必须直接引用宿主 token。
 - 插件 CSS 通过 `tailwind.config.js` 的 `important: true` 输出重要声明：宿主把插件 CSS 包在 `@layer astravia-plugins.*` 中，普通工具类会被宿主 base 层（h1/button 等 reset）压掉，统一 important 才能保证字号、圆角、间距等真实生效。
+- 手写业务规则必须全部写在 `src/style.css` 的 `@layer utilities { … }` 内：`!important` 在子层中的优先级高于 unlayered，层外的 `.vt-root [class~="bg-card"]` / `[class~="rounded-xl"]` 覆盖会输给同文件的 Tailwind 工具类，导致卡片底色、圆角、hover 全部不生效（0.2.57 之前的回归根因）。
+- 所有可点击元素（tab、分段控件、列表行、小图标按钮、图层操作、开关、summary）都必须有 hover 反馈：优先用宿主 `--vt-wash` / `--vt-accent` 或相邻一阶底色，不改变布局尺寸。
 - 平台品牌色用于大面积背景：平台色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
 - 用户生成的图文画布内容色、模板预览示意色、平台图标品牌色例外；它们属于内容，不是界面主题。
 
@@ -206,6 +208,8 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 - [ ] 左侧配置栏与右侧主纸面都使用 `--vt-surface`（同为 `var(--card)`），左右底色一致
 - [ ] 卡片/侧栏/按钮没有 `shadow-*` 工具类或 `border`；层级靠 `--vt-raised` / `--vt-inset` / `--vt-well` 明度台阶；只有弹层 / toast / 弹窗用 `--vt-shadow-pop`
 - [ ] 所有 tab / 分段控件使用 `.vt-tabs`（轨道 `--vt-inset`，选中项 `--vt-surface` + 强调色文字 + `font-bold`）
+- [ ] `src/style.css` 的业务规则全部位于 `@layer utilities { … }`；卡片 `bg-card` 实际渲染为 `--vt-raised` 且圆角为 10px
+- [ ] 所有可点击控件/列表行/图标按钮都有 hover 反馈；`--vt-model-row` 之间用容器 `gap-2` 分隔
 - [ ] 模型设置弹窗保留 `data-slot="dialog-content"` 与 `overflow: visible`，文本模型选择面板出现在弹窗内、触发器正下方而不被遮罩盖住
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 与构建通过
 
