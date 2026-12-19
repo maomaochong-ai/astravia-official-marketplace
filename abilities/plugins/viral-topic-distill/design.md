@@ -67,6 +67,7 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 - **分层**：`canvas` → `inset` → `surface` → `raised` → `well` 五级；卡片不靠描边，靠 `--vt-raised` 底色 + `--vt-shadow-raise`（1px 内高光 + 近影 + 远影）。
 - **交互卡片**：模板卡 hover 上移 1px 并切换 `--vt-shadow-pop`；其他列表项 hover 只用 `--vt-wash` 或 `bg-muted/40`，不改变描边。
 - **禁止**：`border-2/4`、`ring-2`、`rounded-3xl`、`rounded-[Npx]`（固定小圆角除外）、`hover:border-*`、`hover:ring-*`、自定义 `shadow-[...]`。
+- **禁止卡片/按钮渐变**：主按钮、KPI 卡、平台指标卡、主纸面、进度卡一律使用纯色（可用 `color-mix` 做纯色淡染）；仅 Hero 插图上的阅读遮罩允许 `linear-gradient`。
 - **输入框**：`.vt-field` 使用 `--vt-inset`、透明边、9px 圆角；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + 2px 光圈。
 
 ### 2.2 阴影表
@@ -154,21 +155,24 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 - 根容器 `.vt-root.vt-workbench`：透明画布底；内部 `vt-masthead`（48px 透明报头）+ `vt-workbench-body`。
 - 宽屏（容器 ≥860px）：`sidebarWidth | 10px 拖拽条 | 1fr` 三列；窄屏：上下堆叠。
 - 右侧 `.vt-sheet` 独立滚动；侧栏 `SidebarForm` 自身是 `.vt-rail-card` 纸卡，底部 `.vt-rail-foot` 为 `--vt-well` 槽。
-- 首页平台徽章使用 `flex-wrap`，禁止横向滚动条；Hero 高度 144/176/192px（`h-36 sm:h-44 md:h-48`），圆角 10px。
-- 工作区视图隐藏宿主默认标题行（优先 `setWorkspaceViewHeader`，旧宿主用仅挂载期间生效的 `<style>` 兜底）。
+- 首页平台徽章使用 `flex-wrap`，禁止横向滚动条；Hero 高度 144/176/192px（`h-36 sm:h-44 md:h-48`），中等圆角 `rounded-[18px]`。
+- **工作区视图页头（硬规则）**：只通过 `setWorkspaceViewHeader(id, { hideTitle: true })` 隐藏宿主默认标题；旧宿主兜底也只允许隐藏 `[data-theme-surface-root="app.pageHeader"] h1`，**绝不隐藏整条宿主页头**。宿主页头同时承载 macOS 红绿灯安全区、窗口拖动区与侧栏伸缩按钮；插件工作台报头位于其下方，不得与系统窗口按钮重叠。
+- **宿主侧栏控制**：需要 `ui.sidebar.control` 权限。通过 `ctx.ui.getSidebarState()` / `onSidebarStateChanged` 订阅宿主侧栏形态；当 `collapsed=true` 时在插件报头左侧显示「展开宿主侧边栏」图标按钮，调用 `setSidebarCollapsed(false)` 让用户能把宿主侧栏收回来。
 - 禁止 Tailwind `@container`（宿主 `@scope` 下失效）；自适应布局用 ResizeObserver、内联 Grid/Flex 或 auto-fit 网格。
 
 ---
 
 ## 9. 组件使用纪律
 
-- **按钮**：必须使用 `src/shared/components/button.tsx` 的 `<Button>` + `variant`（primary / secondary / ghost / soft / dark），禁止手写按钮样式。主按钮使用 Logo 蓝紫粉渐变；模板库操作使用 `.vt-pill` 胶囊；报头按钮为透明扁平按钮（`.vt-masthead-actions` 覆盖）。
+- **按钮**：必须使用 `src/shared/components/button.tsx` 的 `<Button>` + `variant`（primary / secondary / ghost / soft / dark），禁止手写按钮样式。主按钮使用纯色 `--vt-accent-strong` + 白字 + 轻投影，**不使用渐变**；模板库操作使用 `.vt-pill` 胶囊；报头按钮为透明扁平按钮（`.vt-masthead-actions` 覆盖）。
 - **表单**：使用 `Field / TextInput / TextArea / SelectInput / Switch`；勾选逻辑一律使用胶囊 `Switch`（`role="switch"`），禁止可见 checkbox/radio。
 - **弹层**：`role="dialog" aria-modal="true"`、固定遮罩、点击遮罩与 Esc 关闭；关闭事件监听在卸载时清理。
-- **模型弹窗**：文本/图片/视频统一使用 `.vt-model-card` 卡片；刷新按钮位于弹窗标题行内，不单独占行；点击外部关闭时忽略 portal 中的 ModelPicker 菜单节点。
+- **模型弹窗**：文本/图片/视频统一使用 `.vt-model-card` 卡片；刷新按钮是弹窗标题行右上角的纯图标卡片按钮，hover 显示「重新获取宿主模型」，不单独占行；点击外部关闭时忽略 portal 中的 ModelPicker 菜单节点。
+- **宿主 AI 协作**：各面板的「交给 AI」为首选，通过 `ctx.conversation.sendPrompt` 发送并在 `onConversationEvent` 中订阅 `turn-start / message-added / message-updated / turn-end`；`store.finalizeHostTask` 解析宿主回复并渲染到对应面板（选题→TopicPane、素材→MaterialPane、复刻→RemakePane、模板→图文画布或 HostResultCard）。同时保留「插件内生成」直接调用宿主模型；需要 `agent.session.read` 权限。
 - **标签页**：无下划线分段，外层 `--vt-well` 槽，选中项 `bg-card` 抬起 + `--vt-accent-strong` 文字。
-- **平台指标卡**：独立 `.vt-platform-stat` 卡片 + `flex-wrap gap-2`，不共边不粘连；激活项 `data-active="true"` 强调色内环 + 渐变底。
-- **KPI 卡**：`.vt-kpi` 12px 圆角，三色轮换极淡渐变；间距 `gap-3`。
+- **平台指标卡**：独立 `.vt-platform-stat` 卡片 + `flex-wrap gap-2`，不共边不粘连；激活项 `data-active="true"` 纯色淡强调底 + 强调色内环。
+- **KPI 卡**：`.vt-kpi` 12px 圆角，纯色底按 nth-child 淡染蓝 / 珊瑚 / 紫 / 品红；间距 `gap-3`。
+- **模板库**：搜索 + 平台 + 分类筛选；「查看完整模板规范」必须以弹窗预览（`role=dialog`，Esc/遮罩关闭），不在卡片下方展开；「在外部浏览器预览原版 HTML」写入前必须经过 `decorateExternalHtml`，注入响应式缩放、`height:auto; overflow:visible` 与 `overflow-wrap:anywhere` 修复文字溢出，标签页说明「图文画布」是生成后打开的全屏编辑器。
 - **展开面板**：选题的「做图文 / 出封面」展开区放在行下方全宽区块，不塞在左侧内容列。
 - **封面生成**：必须有真实进度、取消（`stopCover`）与失败重试；取消进入 `cancelled` 状态不写入 error。
 - **图片**：统一 `SmartImage`（本地占位立即显示 → 真实图无缝替换）；素材卡片/列表点击打开素材预览弹窗，外部打开走 `store.openExternal`。
@@ -199,7 +203,9 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 - [ ] 所有线条 1px；无 `rounded-3xl` / `border-2` / `ring-2` / 自定义 `shadow-[...]`
 - [ ] 图标：顶栏 Solar 彩色；其余统一 `Icon`/`PlatformIcon`；纯图标有可读标签
 - [ ] 弹窗支持 Esc/遮罩关闭；外部点击关闭时忽略 portal 菜单
-- [ ] 侧栏拖拽后无横向滚动、文字不遮挡；占位文字弱于正文
+- [ ] 侧栏拖拽后无横向滚动、文字不遮挡（含 232px 最小宽度）；占位文字弱于正文
+- [ ] 工作区视图只隐藏宿主 h1，不隐藏整条页头；sidebar collapsed 时插件报头提供展开宿主侧边栏按钮
+- [ ] 无卡片/按钮渐变（Hero 遮罩除外）；无 `backdrop-filter`；模型弹窗刷新为图标按钮；模板规范为弹窗
 - [ ] 新功能有加载/空态/错误/取消/重试与 UI 入口
 - [ ] `npm run check && npm test` 通过；发版同步 5 份版本文件与 `marketplace.source.json`
 
@@ -208,5 +214,6 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 ## 12. 已知存量与清理计划
 
 - 部分旧组件仍使用 `#1638ff` / `#eef1ff` / `#161d45` 直接类名，功能正常但应逐步迁移到 `--vt-accent-*` 令牌。
+- 新增权限：`agent.session.read`（接收宿主会话事件渲染结果）、`ui.sidebar.control`（展开/收起宿主侧栏）；若宿主未自动热更新需在插件设置重新授权。
 - `remake-pane.tsx`、`material-pane.tsx` 等旧布局仍带有 `border border-border` 等冗余类，因全局卡片规则已去描边，后续改动相关区域时顺手删除。
 - 当前不包含 Popost 云端同步/计费账户与原生 TTS（见 ADR 0001），不要补写相关 UI。
