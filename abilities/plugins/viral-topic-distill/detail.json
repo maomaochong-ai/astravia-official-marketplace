@@ -63,6 +63,16 @@
           "title": "Video studio and delivery",
           "description": "Edit per-shot prompt, camera, dialogue, subtitle, sound and duration; generate shot images/videos individually or in a batch; export SRT, storyboard Markdown, timeline JSON, asset ZIP and render a WebM preview in the browser.",
           "icon": "solar:clapperboard-linear"
+        },
+        {
+          "title": "Channel distillation and AI insights",
+          "description": "Computes short/long-video view medians, title keywords and opening samples, groups comments into questions/complaints/recommendations/more, and uses the host text model for evidence-based niche insights and topics.",
+          "icon": "solar:chart-square-linear"
+        },
+        {
+          "title": "Full Popost template guidance",
+          "description": "All 204 templates carry full guidance and previews; the 5 generic templates include official HTML layout previews and one-click editable image-post generation.",
+          "icon": "solar:documents-minimalistic-linear"
         }
       ]
     },

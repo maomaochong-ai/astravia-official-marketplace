@@ -63,6 +63,16 @@
           "title": "视频成片工作台",
           "description": "逐镜头编辑画面提示词、运镜、台词、字幕、声音和时长；逐镜生成图片/视频、全部生成、SRT 字幕、分镜脚本、时间线 JSON、素材包 ZIP 与浏览器内合成 WebM 预览。",
           "icon": "solar:clapperboard-linear"
+        },
+        {
+          "title": "赛道洞察与频道蒸馏",
+          "description": "自动计算对标频道短视频/长视频播放中位数、标题高频词与开头样本，按提问/抱怨/求推荐/想要更多归类评论区，并用宿主文本模型生成带数据依据的赛道洞察与选题。",
+          "icon": "solar:chart-square-linear"
+        },
+        {
+          "title": "完整 Popost 模板规范",
+          "description": "204 个模板全部带完整模板规范与预览图，5 个通用模板可直接预览官方原版 HTML 版式，并可一键生成可编辑图文或套用到复刻方案。",
+          "icon": "solar:documents-minimalistic-linear"
         }
       ]
     },
