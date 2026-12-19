@@ -25,7 +25,7 @@
       "type": "feature-grid",
       "items": [
         {
-          "title": "爆款选题工作台",
+          "title": "爆款选题",
           "description": "左侧填关键词、对标频道、Reddit 社区和更多平台；右侧看平台爆款卡片、频道蒸馏、评论区需求、选题清单与封面。",
           "icon": "solar:chart-2-linear"
         },

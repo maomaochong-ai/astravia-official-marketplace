@@ -1,4 +1,4 @@
-# 爆款选题工作台 UI 设计规范
+# 爆款选题 UI 设计规范
 
 > 本文件是改动 `src/features/**`、`src/shared/components/**`、`src/style.css` 中任何 UI 时的必读规范，不是参考手册。
 > 单一事实源：`src/style.css` 中 `.vt-root` 的 CSS 变量与组件样式。
@@ -156,8 +156,9 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 - 宽屏（容器 ≥860px）：`sidebarWidth | 10px 拖拽条 | 1fr` 三列；窄屏：上下堆叠。
 - 右侧 `.vt-sheet` 独立滚动；侧栏 `SidebarForm` 自身是 `.vt-rail-card` 纸卡，底部 `.vt-rail-foot` 为 `--vt-well` 槽。
 - 首页平台徽章使用 `flex-wrap`，禁止横向滚动条；Hero 高度 144/176/192px（`h-36 sm:h-44 md:h-48`），中等圆角 `rounded-[18px]`。
-- **工作区视图页头（硬规则）**：只通过 `setWorkspaceViewHeader(id, { hideTitle: true })` 隐藏宿主默认标题；旧宿主兜底也只允许隐藏 `[data-theme-surface-root="app.pageHeader"] h1`，**绝不隐藏整条宿主页头**。宿主页头同时承载 macOS 红绿灯安全区、窗口拖动区与侧栏伸缩按钮；插件工作台报头位于其下方，不得与系统窗口按钮重叠。
-- **宿主侧栏控制**：需要 `ui.sidebar.control` 权限。通过 `ctx.ui.getSidebarState()` / `onSidebarStateChanged` 订阅宿主侧栏形态；当 `collapsed=true` 时在插件报头左侧显示「展开宿主侧边栏」图标按钮，调用 `setSidebarCollapsed(false)` 让用户能把宿主侧栏收回来。
+- **工作区视图全局顶栏（硬规则）**：通过 `setWorkspaceViewHeader(viewId, { hideTitle: true, left: <WorkspaceHeaderBrand/>, right: <WorkspaceHeaderActions/> })` 把「圆角 Logo + 爆款选题」和导航操作直接注册进宿主页头。宿主页头是唯一全局顶栏（GitHub 式单行：红绿灯 / 侧栏伸缩按钮 → 品牌 → 操作 → 窗口按钮），插件侧栏与主纸面整体位于其下方；工作区视图内容区不再重复渲染第二条报头，也不额外制造顶部空白。仅在老宿主不支持该 API 时，内容区才回退显示内联报头，且只允许隐藏宿主 `h1`，绝不隐藏整条宿主页头。
+- **不要自建侧栏伸缩按钮**：宿主页头自带侧栏收起/展开按钮（`setSidebarCollapsed` 由宿主管理）；插件不得再添加第二个切换按钮，也不依赖 `ui.sidebar.control` 权限。
+- **活动栏 Tab 模式**：`compact=true` 时继续在插件内容顶部渲染内联报头，功能与工作区视图一致。
 - 禁止 Tailwind `@container`（宿主 `@scope` 下失效）；自适应布局用 ResizeObserver、内联 Grid/Flex 或 auto-fit 网格。
 
 ---
@@ -204,7 +205,7 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 - [ ] 图标：顶栏 Solar 彩色；其余统一 `Icon`/`PlatformIcon`；纯图标有可读标签
 - [ ] 弹窗支持 Esc/遮罩关闭；外部点击关闭时忽略 portal 菜单
 - [ ] 侧栏拖拽后无横向滚动、文字不遮挡（含 232px 最小宽度）；占位文字弱于正文
-- [ ] 工作区视图只隐藏宿主 h1，不隐藏整条页头；sidebar collapsed 时插件报头提供展开宿主侧边栏按钮
+- [ ] 工作区视图通过宿主页头的 left/right 插槽渲染品牌与操作（单一全局顶栏）；内容区无重复报头、无额外顶部空白；不添加自建侧栏伸缩按钮；老宿主回退只隐藏 h1
 - [ ] 无卡片/按钮渐变（Hero 遮罩除外）；无 `backdrop-filter`；模型弹窗刷新为图标按钮；模板规范为弹窗
 - [ ] 新功能有加载/空态/错误/取消/重试与 UI 入口
 - [ ] `npm run check && npm test` 通过；发版同步 5 份版本文件与 `marketplace.source.json`
@@ -214,6 +215,6 @@ Tailwind 语义类仍可使用：`bg-card`、`text-foreground`、`text-muted-for
 ## 12. 已知存量与清理计划
 
 - 部分旧组件仍使用 `#1638ff` / `#eef1ff` / `#161d45` 直接类名，功能正常但应逐步迁移到 `--vt-accent-*` 令牌。
-- 新增权限：`agent.session.read`（接收宿主会话事件渲染结果）、`ui.sidebar.control`（展开/收起宿主侧栏）；若宿主未自动热更新需在插件设置重新授权。
+- 新增权限：`agent.session.read`（接收宿主会话事件渲染结果）；若宿主未自动热更新需在插件设置重新授权。
 - `remake-pane.tsx`、`material-pane.tsx` 等旧布局仍带有 `border border-border` 等冗余类，因全局卡片规则已去描边，后续改动相关区域时顺手删除。
 - 当前不包含 Popost 云端同步/计费账户与原生 TTS（见 ADR 0001），不要补写相关 UI。

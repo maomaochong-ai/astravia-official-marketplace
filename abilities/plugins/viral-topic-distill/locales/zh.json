@@ -1,7 +1,7 @@
 {
-  "name": "爆款选题工作台",
+  "name": "爆款选题",
   "description": "搜集 YouTube、TikTok、Reddit 等平台的爆款，一键出带数据依据的选题与封面；粘贴任意爆款链接即可拆解并复刻同款。全部 AI 生成复用 Astravia 已配置的国内与国外模型，不需要额外填写 Key。",
-  "view.label": "爆款选题工作台",
+  "view.label": "爆款选题",
   "view.description": "爆款选题蒸馏 + 爆款链接复刻同款",
   "tab.label": "爆款选题",
   "skill.name": "爆款选题蒸馏",
