@@ -95,6 +95,7 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - **左右两栏同 token**：左侧配置栏 `.vt-rail-card` 与右侧主纸面 `.vt-sheet` 都使用 `--vt-surface`（`var(--card)`）+ `1px solid var(--vt-line-soft)` + 10px 圆角，不再一栏用 popover、另一栏用 card，避免左灰右黑。
 - **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。基础层级不允许对单个组件临时调色；hover / active 等交互态可在所属一阶上再混 `foreground`（如 `article:hover`、`.vt-platform-stat[data-active]`）或在 `--vt-raised`/`--vt-inset` 两阶间切换。
 - **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`；`@theme inline` 已把 `--color-card` 映射到 `var(--vt-raised)`，所以 `.bg-card` 自身输出 `--vt-raised`，hover 工具类不被压掉）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
+- **布局**：宽屏左右分栏由 `.vt-workbench-body.vt-body-wide` 网格承载（侧栏宽度走 `--vt-sidebar-w`），不得用内联 `display`/`gridTemplateColumns`——会被层内 `!important` 的 flex 规则压掉；侧栏底部保持单行（开始搜集 + 更多），点击「更多」展开操作列表；教程流程连线位于节点卡片垂直中线并置于节点之下，只在卡片间隙可见。
 - **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；`.vt-pop` 同时设置 `background: var(--vt-popover)`（浅色 `var(--popover)`、暗色 `--vt-raised`），且不清除 `border`，保留 toast 的语义边框；toast 用 `.vt-toast` 仅借投影、不改语义底色；图片灯箱用 `.vt-pop[data-vt-pop-dark]` 保持深色 scrim。Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **宿主 ModelPicker 弹层**：模型设置弹窗带 `data-slot="dialog-content"` 且 `overflow: visible`，宿主 Popover 会以该弹窗为 portal 容器，落回 `.vt-root` 作用域内（`.vt-root [data-slot="popover-content"]` 统一纸面皮肤与 `z-index: 2147000002`），不会再落到遮罩层下面或屏幕底部。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
@@ -173,6 +174,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 - 弹层：
   - 历史记录/模型设置浮层：Portal 到 body，按触发按钮 `getBoundingClientRect()` 计算 fixed 位置，自动夹在视口内、超过剩余高度时内部滚动；窗口 resize 关闭。
   - 模型设置弹窗：带 `data-slot="dialog-content"`，宿主 `ModelPicker` 的 Popover 以该弹窗为 portal 容器渲染（留在插件作用域内），弹窗本身 `overflow: visible`，确保模型选择面板紧跟触发器、不被遮罩盖住或掉到屏幕底部。
+  - 顶栏所有弹层（历史记录 / 模型 / 使用教程）统一锚定在触发按钮正下方：右缘对齐按钮、夹在视口内，`.vt-anchored-pop` 用 `--vt-pop-w` / `--vt-pop-max-h` 控制尺寸，不做居中遮罩弹窗。
   - 教程/模板规范/素材预览/封面预览：Portal 到 body，`z-index: 2147000000`，容器保留插件作用域。
 - 视口 `< 700px` 时教程流程改为 2 列，避免文字在小弹窗里溢出。
 
