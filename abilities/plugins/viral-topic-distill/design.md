@@ -5,9 +5,9 @@
 
 ## 1. 布局（参考 mahua StudioShell）
 
-- **报头** `.vt-masthead`：高 48px、透明底，不放卡片背景和底边线；左侧 Logo + 标题 + 说明，右侧操作按钮为透明扁平按钮，hover 使用 `--vt-wash`。
+- **报头** `.vt-masthead`：高 48px、透明底，不放卡片背景和底边线；左侧 Logo + 标题 + 说明，右侧图标统一使用 Solar Bold Duotone 彩色图标 + 透明扁平按钮（hover 水痕底），含「使用教程」入口弹窗；原侧栏底部的数据说明移入该弹窗。
 - **工作区** `.vt-workbench-body`：底色为 `--vt-canvas`，横向为「窄栏 + 纸面」，间距 8px，左右/底部留 8–12px 托底；窄屏时纵向排列。
-- **左侧窄栏**：宽 252px，`SidebarForm` 自身是 `--vt-raised` 纸卡（圆角 12px + 1px 抬起投影），底部操作区为 `--vt-well` 内嵌槽；栏外透明，不再是大块带边框面板。
+- **左侧窄栏**：默认宽度 272px（可拖动 10px 分隔条在 232–440px 间调整并记忆到 localStorage），无横向滚动条；`SidebarForm` 自身是 `--vt-raised` 纸卡（圆角 12px + 抬起投影），文字与标签自动换行不遮挡，底部操作区为 `--vt-well` 内嵌槽；栏外透明。
 - **右侧主区** `.vt-sheet`：`--vt-surface` 圆角纸面（圆角 14px + 1px 投影），内容区统一 `px-6 py-5`，滚动只发生在纸面内部。
 - **面板四角**：`.vt-root` 根容器不设置圆角，插件宿主面板四角保持默认。
 
@@ -23,7 +23,8 @@
 | `--vt-wash` / `--vt-wash-strong` | 悬停水痕（前景 5% / 9%） |
 | `--vt-ink` / `--vt-ink-soft` / `--vt-ink-faint` | 三级墨色 |
 | `--vt-line-soft` / `--vt-line` / `--vt-line-strong` | 三级线条（默认几乎不出现） |
-| `--vt-accent` / `--vt-accent-strong` / `--vt-accent-soft` / `--vt-accent-ink` | 强调色（由宿主 primary 派生或品牌蓝） |
+| `--vt-accent` / `--vt-accent-strong` / `--vt-accent-soft` / `--vt-accent-ink` | 蓝色主强调色 |
+| `--vt-accent-warm` / `--vt-accent-pink` / `--vt-accent-violet` | 取自 Popost Logo 的珊瑚橙 / 品红 / 紫辅助色（主按钮渐变、进度条、卡片色调） |
 | `--vt-shadow-raise` / `--vt-shadow-pop` / `--vt-shadow-sheet` | 1px 抬起 / 浮层 / 弹窗投影 |
 
 圆角：tile 6px、control 9px、panel 12px、sheet 14px、pill 999px。
