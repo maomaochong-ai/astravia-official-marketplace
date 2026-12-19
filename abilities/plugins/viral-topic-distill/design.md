@@ -24,7 +24,7 @@
 插件运行在 Astravia Desktop 中，颜色、圆角、字体、阴影、明暗、主题（default / mono / sand / forest / bee / mint / parchment 等）全部由宿主决定：
 
 - 宿主在根节点写 `[data-theme]`、`[data-mode="dark|light"]` 和语义 CSS 变量。
-- 插件不得维护独立的蓝色主色、独立明暗公式或 `light-dark(...)` 自造色板。
+- 插件不得维护独立的蓝色主色或独立明暗色板；仅允许用 `light-dark()` 配合宿主 token 调整中性层级明度。
 - 插件样式只消费宿主语义 token：`--background`、`--foreground`、`--card`、`--popover`、`--primary`、`--primary-foreground`、`--secondary`、`--muted`、`--muted-foreground`、`--accent`、`--accent-foreground`、`--destructive`、`--border`、`--input`、`--ring`、`--chart-1..5`、`--radius`、`--shadow-*`。
 - 宿主切换主题/明暗时，插件不需要重新计算颜色：所有 class 与 `--vt-*` 变量直接引用宿主 token，自动跟随变化。
 
@@ -51,7 +51,7 @@
 | --- | --- | --- |
 | 画布底 | `--vt-canvas` | `var(--background)` |
 | 主纸面 / 面板 | `--vt-surface` | `var(--card)` |
-| 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(in oklab, card 90%, foreground 10%)` |
+| 抬起的卡片 / 侧栏 | `--vt-raised` | `light-dark(popover, color-mix(card 80%, foreground 20%))` |
 | 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(in oklab, card 84%, background)` |
 | 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(in oklab, card 88%, background)` |
 | 悬停水痕 | `--vt-wash` / `--vt-wash-strong` | `foreground` 6% / 10% |
@@ -68,7 +68,7 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 - 任何 `backdrop-filter` / `backdrop-blur` / 毛玻璃。
 - 自创主色 hex（如 `#1638ff`、`#2f55ff`、`#8fa2ff`、`#eef1ff`、`#161d45`）；新增颜色必须先加语义令牌并写进本节表格。
-- 使用 `light-dark()` 自定义配色；明暗与主题切换交给宿主 token。
+- 使用 `light-dark()` 时只能混合宿主中性 token 的明暗台阶，主色/状态色必须直接引用宿主 token。
 - 插件 CSS 通过 `tailwind.config.js` 的 `important: true` 输出重要声明：宿主把插件 CSS 包在 `@layer astravia-plugins.*` 中，普通工具类会被宿主 base 层（h1/button 等 reset）压掉，统一 important 才能保证字号、圆角、间距等真实生效。
 - 平台品牌色用于大面积背景：平台色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
 - 用户生成的图文画布内容色、模板预览示意色、平台图标品牌色例外；它们属于内容，不是界面主题。
@@ -85,8 +85,8 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 ## 3. 卡片、层次与阴影
 
-- **纯底色分层（参考宿主「网络代理」设置卡）**：层级只靠底色明度差表达——`canvas(background)` → `surface(card 主纸面)` → `raised(卡片)` → `inset / well(内嵌槽)`。卡片无边框、无投影；hover 只做一档底色变化，不做位移或阴影。
-- **五级明度**：全部来自宿主 token 的 `color-mix`，不写死明度，也不用 `light-dark()`。
+- **底色 + 细边 + 轻影分层**：`canvas(background)` → `surface(card 主纸面)` → `raised(卡片/侧栏)` → `inset/well(内嵌槽)` 四档明度必须肉眼可辨；卡片/侧栏/主纸面使用 `1px solid var(--vt-line)`，卡片配 `--vt-shadow-raise`，tab 选中项使用 raised 底 + line 边。
+- **五级明度**：全部来自宿主 token 的 `color-mix`，暗色通过抬亮 foreground 比例、压暗 background 比例拉开层级；浅色用浅灰 inset 与白面 raised。
 - **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`）；内嵌分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `bg-[var(--vt-well)]`，选中项用 `bg-card` + `font-bold` 而不是投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
 - **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
@@ -190,7 +190,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 ## 11. 提交前 Checklist
 
 - [ ] 没有新增 `#` 硬编码界面主色；颜色来自宿主 token 或白名单语义色
-- [ ] 没有 `light-dark()` 自造色板；切 dark/light 与主题后颜色自动跟随
+- [ ] `light-dark()` 仅用于宿主中性 token 的明暗台阶；主色/语义色直接跟随宿主；切主题后层级清晰
 - [ ] 按钮/输入框复用 `@astravia-org/ui` 或 `shared/components` 包装
 - [ ] 工作区视图已移除，插件只注册活动栏 tab
 - [ ] 所有 Portal 弹窗保留 `[data-astravia-plugin-root]` + `.vt-root` 双层结构
