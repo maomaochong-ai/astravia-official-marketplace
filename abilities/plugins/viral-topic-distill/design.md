@@ -63,7 +63,7 @@
 | 主强调色 | `--vt-accent` / `--vt-accent-strong` / `--vt-accent-ink` | `var(--primary)` |
 | 强调底色 | `--vt-accent-soft` | `color-mix(primary 14%, card)` |
 | 装饰辅助色 | `--vt-accent-warm` / `--vt-accent-pink` / `--vt-accent-violet` | `chart-1` / `chart-5` / `chart-2` |
-| 阴影 | `--vt-shadow-pop`（仅弹层） | `0 16px 38px -16px var(--vt-shadow-color)`；`--vt-shadow-raise` / `--vt-shadow-sheet` 恒为 `none` |
+| 阴影 | `--vt-shadow-pop`（仅弹层） | 宿主阴影 token `var(--shadow-xl)`；`--vt-shadow-raise` / `--vt-shadow-sheet` 恒为 `none`；不写死 `rgba()` |
 
 Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-primary`、`text-primary`、`text-primary-foreground`、`bg-primary/10`、`text-foreground`、`text-muted-foreground`、`bg-muted/xx`、`border-border`、`border-primary`、`ring-ring/xx`、`accent-[var(--primary)]`。
 
@@ -90,9 +90,9 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 - **纯底色分层（参考宿主 Coral 主题）**：层级只靠中性底色明度差表达——`canvas(background)` → `surface(card，左右两栏共用)` → `raised(卡片)` → `inset(内嵌槽/表单/标签轨道)` → `well(深槽/进度轨道)`。卡片、KPI、按钮都不使用投影；hover 只换一档底色。
 - **左右两栏同 token**：左侧配置栏 `.vt-rail-card` 与右侧主纸面 `.vt-sheet` 都使用 `--vt-surface`（`var(--card)`）+ `1px solid var(--vt-line-soft)` + 10px 圆角，不再一栏用 popover、另一栏用 card，避免左灰右黑。
-- **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。不允许对单个组件临时调色。
+- **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。基础层级不允许对单个组件临时调色；hover / active 等交互态可在所属一阶上再混 `foreground`（如 `article:hover`、`.vt-platform-stat[data-active]`）或在 `--vt-raised`/`--vt-inset` 两阶间切换。
 - **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`，`.vt-root [class~="bg-card"]` 自动映射到 `--vt-raised`）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
-- **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop` 与 `--vt-popover` 底色；Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
+- **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；`.vt-pop` 同时设置 `background: var(--vt-popover)`（浅色 `var(--popover)`、暗色 `--vt-raised`），且不清除 `border`，保留 toast 的语义边框；toast 用 `.vt-toast` 仅借投影、不改语义底色；图片灯箱用 `.vt-pop[data-vt-pop-dark]` 保持深色 scrim。Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **宿主 ModelPicker 弹层**：模型设置弹窗带 `data-slot="dialog-content"` 且 `overflow: visible`，宿主 Popover 会以该弹窗为 portal 容器，落回 `.vt-root` 作用域内（`.vt-root [data-slot="popover-content"]` 统一纸面皮肤与 `z-index: 2147000002`），不会再落到遮罩层下面或屏幕底部。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
 - **输入框**：`.vt-field` 使用 `--vt-inset` 底、静止透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
