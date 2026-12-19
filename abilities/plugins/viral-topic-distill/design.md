@@ -2,7 +2,9 @@
 
 > 本文是修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 等任何 UI 代码前必读的规范。
 > 单一事实源：宿主主题 token + `src/style.css` 中 `.vt-root` 的语义变量。
-> 插件只保留活动栏 tab（activity tab）界面，已移除侧栏工作区视图；所有 UI 统一使用同一套组件、token 与间距。
+> 插件只保留活动栏 tab（activity tab）界面，所有 UI 统一使用同一套组件、token 与间距。
+> 修订：v2（2026-12-20）校正了与实现不一致的数值（间距、Logo 圆角、按钮变体、字号区间），补充了
+> 圆角/字号/语义色/裸按钮的硬约束、全部业务 class 清单与例外清单；同步清理了 `src/` 中的违例点。
 
 ---
 
@@ -15,6 +17,8 @@
 - `src/style.css`
 - 任何包含 `className=` 的 React 文件
 
+修改后必须通过 `src/test/design-system.test.ts` 的静态审计（禁止项检查）以及 `npm run check` / `npm test`。
+
 ---
 
 ## 1. 设计体系总则
@@ -24,20 +28,22 @@
 插件运行在 Astravia Desktop 中，颜色、圆角、字体、阴影、明暗、主题（default / mono / sand / forest / bee / mint / parchment 等）全部由宿主决定：
 
 - 宿主在根节点写 `[data-theme]`、`[data-mode="dark|light"]` 和语义 CSS 变量。
-- 插件不得维护独立的蓝色主色或独立明暗色板；仅允许用 `light-dark()` 配合宿主 token 调整中性层级明度。
+- 插件不得维护独立的蓝色主色或独立明暗色板；仅允许用 `light-dark()` 混合宿主中性 token（`--card` / `--foreground`）来生成中性台阶。
 - 插件样式只消费宿主语义 token：`--background`、`--foreground`、`--card`、`--popover`、`--primary`、`--primary-foreground`、`--secondary`、`--muted`、`--muted-foreground`、`--accent`、`--accent-foreground`、`--destructive`、`--border`、`--input`、`--ring`、`--chart-1..5`、`--radius`、`--shadow-*`。
 - 宿主切换主题/明暗时，插件不需要重新计算颜色：所有 class 与 `--vt-*` 变量直接引用宿主 token，自动跟随变化。
 
 ### 1.2 复用宿主 UI 包
 
-- 按钮：`src/shared/components/button.tsx` 基于 `@astravia-org/ui` 的 `Button` 包装，保留插件语义 `data-variant="primary|secondary|ghost|soft|dark"`，视觉颜色由 `.vt-root` 下的语义规则覆盖到宿主 token。
-- 输入框：`TextInput` 基于 `@astravia-org/ui` 的 `Input`，再用 `.vt-field` 统一内嵌槽皮肤。
+- 按钮：`src/shared/components/button.tsx` 基于 `@astravia-org/ui` 的 `Button` 包装，保留插件语义 `data-variant="primary|secondary|ghost|soft"`，视觉颜色由 `.vt-root` 下的语义规则覆盖到宿主 token。
+- 输入框：`TextInput` / `TextArea` / `SelectInput` / `Switch` / `Field` 统一从 `@astravia-org/ui` 的 `Input` 与 `shared/components/field.tsx` 包装而来，再用 `.vt-field` 统一内嵌槽皮肤。
 - class 合并优先使用 `cn`（来自 `@astravia-org/ui`）。
 - 禁止在插件中复制宿主已实现的按钮/输入框/弹层基础样式；组件库缺少的东西在 `src/shared/components/` 建包装，而不是分叉一套独立皮肤。
 
 ### 1.3 视图作用域
 
-插件只提供活动栏 tab（`viral-topic`），不再注册工作区视图、页头插槽或宿主侧栏联动。界面为紧凑模式 `vt-compact`：顶栏左右 8px、主体左右/底 8px，Logo 24px、标题 13px，与宿主设计体系一致。
+插件只注册活动栏 tab（`viral-topic`），不再注册工作区视图、页头插槽或宿主侧栏联动。界面为紧凑模式 `vt-compact`：顶栏左右 8px、主体左右/底 8px，Logo 24px、标题 13px，与宿主设计体系一致。
+
+`compact` 仍保留为组件 props 的兼容开关（测试与旧调用可传），但唯一注册入口固定传 `compact`。
 
 ---
 
@@ -71,21 +77,49 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 - 任何 `backdrop-filter` / `backdrop-blur` / 毛玻璃。
 - 自创主色 hex（如 `#1638ff`、`#2f55ff`、`#8fa2ff`、`#eef1ff`、`#161d45`）；新增颜色必须先加语义令牌并写进本节表格。
-- 使用 `light-dark()` 时只能混合宿主中性 token 的明暗台阶，主色/状态色必须直接引用宿主 token。
+- `light-dark()` 只允许混合宿主中性 token 的明暗台阶；主色/状态色必须直接引用宿主 token。
 - 插件 CSS 通过 `tailwind.config.js` 的 `important: true` 输出重要声明：宿主把插件 CSS 包在 `@layer astravia-plugins.*` 中，普通工具类会被宿主 base 层（h1/button 等 reset）压掉，统一 important 才能保证字号、圆角、间距等真实生效。
 - 手写业务规则必须全部写在 `src/style.css` 的 `@layer utilities { … }` 内，并且声明统一带 `!important`：宿主把插件 CSS 包进 `astravia-plugins`（最早一层），宿主 preflight / base 层里的 `button { background: transparent }`、`* { margin: 0; padding: 0; border: 0 }` 会压掉插件里的普通声明；同时同文件 Tailwind 工具类也是 `!important`，只有同层 + important 才能稳定生效（0.2.57 之前 `bg-card`/`rounded-xl`/`vt-platform-stat` 背景丢失的根因）。
 - 卡片底色用 `@theme inline` 把 Tailwind 的 `--color-card` 映射到 `var(--vt-raised)`、`--color-popover` 映射到 `var(--vt-popover)`：`.bg-card` 工具类自身即输出 `--vt-raised`，不再靠高特异性 `!important` 覆盖它，`hover:bg-[var(--vt-wash)]` 等交互态工具类可以正常生效。
 - 所有可点击元素（tab、分段控件、列表行、小图标按钮、图层操作、开关、summary）都必须有 hover 反馈：优先用宿主 `--vt-wash` / `--vt-accent` 或相邻一阶底色，不改变布局尺寸。
-- 平台品牌色用于大面积背景：平台色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
+- 平台品牌色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
 - 用户生成的图文画布内容色、模板预览示意色、平台图标品牌色例外；它们属于内容，不是界面主题。
 
 ### 2.3 语义色白名单
 
-| 语义 | 写法 |
+语义色只允许下表四种写法（**必须成对给出 dark 变体**，不能只写亮色）：
+
+| 语义 | 背景 | 文字 |
+| --- | --- | --- |
+| 成功/运行 | `emerald-500/12` | `text-emerald-600 dark:text-emerald-400` |
+| 警告/收藏 | `amber-500/15` | `text-amber-700 dark:text-amber-400`（纯图标星号可用 `text-amber-500`） |
+| 错误 | `red-500/10` + `red-500/30`（toast 边框） | `text-red-600 dark:text-red-400` |
+| 危险操作 | `bg-red-500/10` | `text-red-500 dark:text-red-400`（按钮/行内删除） |
+
+`text-emerald-600`、`text-red-600` 不带 dark 变体的写法为违例（亮色可读、暗色对比不足）。
+
+### 2.4 业务 class 清单（`src/style.css`）
+
+以下 class 由样式表统一承载，tsx 只负责挂类名，不得在组件里复制同样的声明：
+
+| class | 作用 |
 | --- | --- |
-| 成功/运行 | `emerald-500/12`、`text-emerald-600 dark:text-emerald-400` |
-| 警告/收藏 | `amber-500/15`、`text-amber-700 dark:text-amber-400` |
-| 错误 | `red-500/10` + `red-500/30` + `text-red-600 dark:text-red-400` 或 `destructive` |
+| `.vt-root` / `.vt-compact` | 根作用域与紧凑模式；`.vt-root` 是全部规则的作用域前缀 |
+| `.vt-masthead` / `.vt-masthead-brand` / `.vt-masthead-title` / `.vt-masthead-sub` / `.vt-masthead-actions` | 48px 顶栏 |
+| `.vt-rail-card` / `.vt-rail-foot` / `.vt-sheet` | 左侧配置栏与右侧主纸面（同为 `--vt-surface`） |
+| `.vt-workbench-body` / `.vt-body-wide` / `.vt-workbench-stack` | 主体布局：宽屏 grid，窄屏纵向堆叠 |
+| `.vt-tabs` | 分段槽 / 标签轨道（轨道 `--vt-inset`，选中 `--vt-surface` + 强调色文字 + `font-bold`） |
+| `.vt-kpi` | KPI 卡片（`--vt-raised`，无投影） |
+| `.vt-platform-stat` | 平台统计块（`--vt-inset`，hover / `data-active` 换档） |
+| `.vt-field` / `.vt-field-label` | 输入控件内嵌槽皮肤与字段标签 |
+| `.vt-pill` | 胶囊按钮（`soft` 变体下为实心强调色） |
+| `.vt-pop` / `.vt-toast` / `.vt-anchored-pop` | 弹层表面、投影与锚定尺寸（`--vt-pop-w` / `--vt-pop-max-h`） |
+| `.vt-model-dialog` / `.vt-model-trigger` / `.vt-model-control` / `.vt-model-menu` / `.vt-model-option` / `.vt-model-row` | 模型设置弹窗与选择器 |
+| `.vt-flow-card` / `.vt-flow-bar` / `.vt-flow-dot` | 进度卡片 |
+| `.vt-tut-flow` / `.vt-tut-track` / `.vt-tut-node` / `.vt-tut-icon` | 使用教程流程动画 |
+| `.vt-topic-row` / `.vt-topic-action-label` | 选题行与窄宽度操作标签收起 |
+| `.vt-carousel-root` / `.vt-editor-*` / `.vt-film-item` / `.vt-page-selected` / `.vt-page-frame` / `.vt-block-handle` / `.vt-canvas-gen` | 图文画布编辑器 |
+| `.vt-btn` | 插件按钮基类钩子（当宿主样式需要覆盖时使用） |
 
 ---
 
@@ -94,13 +128,14 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - **纯底色分层（参考宿主 Coral 主题）**：层级只靠中性底色明度差表达——`canvas(background)` → `surface(card，左右两栏共用)` → `raised(卡片)` → `inset(内嵌槽/表单/标签轨道)` → `well(深槽/进度轨道)`。卡片、KPI、按钮都不使用投影；hover 只换一档底色。
 - **左右两栏同 token**：左侧配置栏 `.vt-rail-card` 与右侧主纸面 `.vt-sheet` 都使用 `--vt-surface`（`var(--card)`）+ `1px solid var(--vt-line-soft)` + 10px 圆角，不再一栏用 popover、另一栏用 card，避免左灰右黑。
 - **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。基础层级不允许对单个组件临时调色；hover / active 等交互态可在所属一阶上再混 `foreground`（如 `article:hover`、`.vt-platform-stat[data-active]`）或在 `--vt-raised`/`--vt-inset` 两阶间切换。
+- **同阶底色不得嵌套（控件可见性）**：`--vt-inset` 容器内不得再放同样取 `--vt-inset` 的控件——`.vt-field`、`variant="secondary"` 按钮、`bg-[var(--vt-inset)]` 的标签按钮都会与容器同色而“消失”。卡片用 `bg-card`（raised），其内控件用 inset；若容器本身是 inset（如方案块、导出条），外层改用 `--vt-surface`，让控件回到 inset 一阶。表单字段一律用 `Field` 包裹（标签 12px + 控件间距），长文本（台词、字幕、提示词）用 `TextArea` 换行，不得用单行 `TextInput` 截断。
 - **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`；`@theme inline` 已把 `--color-card` 映射到 `var(--vt-raised)`，所以 `.bg-card` 自身输出 `--vt-raised`，hover 工具类不被压掉）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
 - **图文画布结构**：48px 顶栏（关闭图标 + 可内联改名标题/副标题「N 页 · 画幅 · 自动保存」+ 翻页 + 撤销重做 + 画幅 + 缩放组 + 导出）；三栏网格（胶片栏：页头「页面 N + 新增/复制」、带序号徽章的当前页卡片、底部上移/下移/删除操作条；舞台：`--vt-canvas` 底 + 状态条 + 选中块 8 个控制点；属性栏：tab + 选中元素摘要 + 内容）；底部 32px 状态栏显示保存提示、操作提示与导出格式；面板用 `--vt-surface`，区块间用 `--vt-line-soft` 细线分隔。
 - **图文画布自适应**：编辑器根节点 `z-[120]` 盖过顶栏并在自身上做 `container-type: inline-size`；顶栏控件在窄宽度下换行而不横向挤出/裁切（≤860px 隐藏「图文画布」徽章）；≤1040px 收窄胶片栏/属性栏，≤860px 隐藏胶片栏并改用顶栏翻页（上一页/页码/下一页/添加新页面）；舞台尺寸变化（含容器查询切换侧栏）由 ResizeObserver 重新 fit 页面比例；AI 修改面板限定在舞台列内、`max-h` 内滚动、底栏可换行，不得盖到胶片栏或属性栏；进度条只在舞台顶部显示一份。
-- **布局**：宽屏左右分栏由 `.vt-workbench-body.vt-body-wide` 网格承载（侧栏宽度走 `--vt-sidebar-w`），不得用内联 `display`/`gridTemplateColumns`——会被层内 `!important` 的 flex 规则压掉；侧栏底部保持单行（开始搜集 + 更多），点击「更多」展开操作列表；教程流程连线位于节点卡片垂直中线并置于节点之下，只在卡片间隙可见。
+- **布局**：宽屏左右分栏由 `.vt-workbench-body.vt-body-wide` 网格承载（侧栏宽度走 `--vt-sidebar-w`），不得用内联 `display`/`gridTemplateColumns`——会被层内 `!important` 的 flex 规则压掉；窄屏用 `.vt-workbench-stack`（样式表里的纵向 flex）而不是内联 `flexDirection`；侧栏底部保持单行（开始搜集 + 更多），点击「更多」展开操作列表；教程流程连线位于节点卡片垂直中线并置于节点之下，只在卡片间隙可见。
 - **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；`.vt-pop` 同时设置 `background: var(--vt-popover)`（浅色 `var(--popover)`、暗色 `--vt-raised`），且不清除 `border`，保留 toast 的语义边框；toast 用 `.vt-toast` 仅借投影、不改语义底色；图片灯箱用 `.vt-pop[data-vt-pop-dark]` 保持深色 scrim。Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **宿主 ModelPicker 弹层**：模型设置弹窗带 `data-slot="dialog-content"` 且 `overflow: visible`，宿主 Popover 会以该弹窗为 portal 容器，落回 `.vt-root` 作用域内（`.vt-root [data-slot="popover-content"]` 统一纸面皮肤与 `z-index: 2147000002`），不会再落到遮罩层下面或屏幕底部。
-- **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
+- **禁止**：`border-2/4`、装饰性 `ring-2`（仅 focus ring 例外）、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
 - **输入框**：`.vt-field` 使用 `--vt-inset` 底、静止透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
 
 ### 阴影表
@@ -115,16 +150,16 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 ## 4. 圆角
 
-| 元素 | 圆角 |
-| --- | --- |
-| 主纸面 `.vt-sheet` | `10px`（`--vt-radius-sheet`） |
-| 普通卡片 / 面板 / 侧栏 / 弹层 | `10px`（`--vt-radius-panel`） |
-| 输入框 / 按钮 / 小控件 / 内嵌槽 | `6px`（`--vt-radius-control`） |
-| 小徽章 / 小图标容器 / 色块 | `4px`（`--vt-radius-tile`） |
-| chip / 胶囊按钮 / 开关 | `999px` |
-| 根容器 / 宿主面板四角 | 不设置圆角 |
+| 元素 | 圆角 | 令牌 |
+| --- | --- | --- |
+| 主纸面 `.vt-sheet` | `10px` | `--vt-radius-sheet` |
+| 普通卡片 / 面板 / 侧栏 / 弹层 | `10px` | `--vt-radius-panel` |
+| 输入框 / 按钮 / 小控件 / 内嵌槽 | `6px` | `--vt-radius-control` |
+| 小徽章 / 小图标容器 / 色块 | `4px` | `--vt-radius-tile` |
+| chip / 胶囊按钮 / 开关 | `999px` | 直接写 `rounded-full` |
+| 根容器 / 宿主面板四角 | 不设置圆角 | — |
 
-Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`rounded-lg/md` 落到 `6px`，`rounded` 落到 `4px`。
+Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`rounded-lg/md` 落到 `6px`，`rounded` 落到 `4px`。**禁止新增任意像素圆角**（`rounded-[8px]`、`rounded-[10px]` 等）；确需显式令牌时写 `rounded-[var(--vt-radius-*)]`。
 
 ---
 
@@ -132,14 +167,15 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 
 | 容器 | 间距 |
 | --- | --- |
-| 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 6px`；内页容器 `px-5 py-4`、`gap-4` |
+| 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 8px`（宽屏 grid 由分隔条承担间隙，`gap: 0`） |
+| 内页容器 | `px-5 py-4`、`gap-4` |
 | 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左右各 `8px`，与主体左边缘对齐 |
 | 标准卡片 | `p-4` 或 `px-3.5 py-3` |
 | 紧凑列表项 | `px-3 py-2` |
 | 侧栏卡片 | `px-4 py-4`，底部槽 `px-4 py-3` |
 | 弹层菜单项 | `px-2.5 py-1.5` |
 
-间距阶梯：`4 / 8 / 12 / 16 / 20 / 24px`；默认主节奏是 **8px**。自适应网格用 `grid-cols-[repeat(auto-fit,minmax(min(100%,Npx),1fr))]` 或 `flex flex-wrap`。侧栏宽度 272px 默认，可拖拽 232–440px。
+间距阶梯：`4 / 8 / 12 / 16 / 20 / 24px`；默认主节奏是 **8px**。自适应网格用 `grid-cols-[repeat(auto-fit,minmax(min(100%,Npx),1fr))]` 或 `flex flex-wrap`。侧栏宽度 272px 默认，可拖拽 232–440px（宽度值写 `localStorage` 的 `vt-sidebar-width`）。
 
 ---
 
@@ -149,18 +185,20 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 | --- | --- |
 | 顶栏标题 | 13px / 700（副标题 11px / 400 `--vt-ink-faint`） |
 | 页面标题 | 20–22px / 800（`text-[20px] font-extrabold tracking-tight`） |
+| 首页 Hero 主标题 | `clamp(22px, 2.6vw, 32px)` / 800（仅 `intro-hero` 允许） |
 | 分区标题 | 15px / 700（`text-[15px] font-bold`），卡片标题 14px / 700 |
 | 正文 | 12.5px / 400（`text-[12.5px]`） |
 | 辅助说明 | 11–12px / 400 `muted-foreground` |
-| 数字/KPI | 等宽或 700，使用 `font-mono` 时仅用于编号/数值 |
+| 极小徽章/画布状态 | 11px / 600–800（**不得低于 11px**） |
+| 数字 / KPI | 等宽或 700，使用 `font-mono` 时仅用于编号/数值 |
 
-字体族跟随宿主 `--font-sans` / `--font-mono` 回退链，不引入第三套字体。最小字号 11px；输入控件统一 12.5px，正文 12–13px，分区标题 14–15px。
+字体族跟随宿主 `--font-sans` / `--font-mono` 回退链，不引入第三套字体。**最小字号 11px**（`text-[10px]` / `text-[10.5px]` 为违例）；输入控件统一 12.5px（紧凑控件最低 12px），正文 12–13px，分区标题 14–15px。
 
 ---
 
 ## 7. 图标与 Logo
 
-- 顶栏 Logo：`24px`（`size-6`），圆角 `5px`，与右侧操作图标比例协调，四周保留 8px 外边距体系。
+- 顶栏 Logo：`24px`（`size-6`），圆角 `4px`（`--vt-radius-tile`），与右侧操作图标比例协调，四周保留 8px 外边距体系。
 - 顶栏操作图标：16px（`size-4`），按钮高度 28px。
 - 彩色 Solar 图标仅用于语义动作；错误/成功/警告使用语义色白名单。
 - 弹窗图标固定在标题左侧，20px（`size-5`）；关闭按钮用标准 icon button。
@@ -172,22 +210,31 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 
 - 活动栏 tab：
   - 内联 `WorkbenchTopbar`，`initiallyVisible: false`，只入池不上栏。
-  - `containerWidth` 不小于 620 才显示按钮文字；更窄时 icon-only，操作区可横向滚动。
+  - `containerWidth` 不小于 620 才显示按钮文字；小于 380 隐藏顶栏标题；更窄时 icon-only，操作区可横向滚动。
+  - 主体容器宽度 ≥ 860 走 `.vt-body-wide` 三栏（侧栏 / 6px 分隔条 / 纸面），否则走 `.vt-workbench-stack` 纵向堆叠。
 - 弹层：
   - 历史记录/模型设置浮层：Portal 到 body，按触发按钮 `getBoundingClientRect()` 计算 fixed 位置，自动夹在视口内、超过剩余高度时内部滚动；窗口 resize 关闭。
   - 模型设置弹窗：带 `data-slot="dialog-content"`，宿主 `ModelPicker` 的 Popover 以该弹窗为 portal 容器渲染（留在插件作用域内），弹窗本身 `overflow: visible`，确保模型选择面板紧跟触发器、不被遮罩盖住或掉到屏幕底部。
   - 顶栏所有弹层（历史记录 / 模型 / 使用教程）统一锚定在触发按钮正下方：右缘对齐按钮、夹在视口内，`.vt-anchored-pop` 用 `--vt-pop-w` / `--vt-pop-max-h` 控制尺寸，不做居中遮罩弹窗。
   - 教程/模板规范/素材预览/封面预览：Portal 到 body，`z-index: 2147000000`，容器保留插件作用域。
+- 图文画布容器查询断点：≤1040px 收窄胶片栏/属性栏；≤860px 隐藏胶片栏；≤620px 属性栏收窄至 184px。
 - 视口 `< 700px` 时教程流程改为 2 列，避免文字在小弹窗里溢出。
+- 动画必须尊重 `prefers-reduced-motion: reduce`（`vt-tut-*`、`vt-canvas-gen` 已降级）。
 
 ---
 
-## 9. 组件使用纪律
+## 9. 组件与交互纪律
 
-- `Button`：统一使用 `src/shared/components/button.tsx`；不允许直接写裸 `<button>` 来实现主要操作（纯文本链接式按钮除外）。
+- `Button`：统一使用 `src/shared/components/button.tsx`，变体仅 `primary | secondary | ghost | soft`，尺寸仅 `sm | md | icon`。
+- **裸 `<button>` 规则**：只有以下三类允许直接写 `<button>`：
+  1. 纯文本链接式按钮（`text-primary hover:underline`）；
+  2. tab / 分段控件（必须位于 `.vt-tabs` 容器内，选中态交给 `.vt-tabs` 规则）；
+  3. 整行可点击的列表项 / 菜单项（必须带 `hover:bg-[var(--vt-wash)]` 或相邻一阶底色，且不承担「主操作」语义）。
+  主操作、次要操作、图标按钮（含关闭 ×）一律用 `Button`。
 - `TextInput` / `TextArea` / `SelectInput` / `Switch` / `Field`：统一从 `shared/components/field.tsx` 使用。
 - 弹窗：统一 `role="dialog" aria-modal="true"`，Portal + 作用域包装；关闭按钮带 `aria-label`。
 - 图标按钮必须有 `title` 与 `aria-label`。
+- 选中 / 禁用 / 悬停 / 焦点四态齐全：hover 用 `--vt-wash` 或相邻一阶；disabled 用 `disabled:opacity-45`/`35` + `disabled:cursor-not-allowed`；全局 `:focus-visible` 由 `style.css` 统一 1px 轮廓。
 - 禁止：`ui.tsx` / `utils.tsx` 这类职责混杂的容器文件；组件按 feature/shared 目录归类，一个文件一个主组件。
 
 ---
@@ -197,25 +244,30 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 - 外部输入与持久化数据在领域层校验；UI 不假设可选字段存在。
 - 异步操作显式展示 loading / error / 成功 toast；失败不得伪造成功结果。
 - 不隐藏或吞掉关键错误；调试日志只在开发阶段保留。
+- 错误/成功提示必须用第 2.3 节的语义色白名单（含 dark 变体）。
 
 ---
 
 ## 11. 提交前 Checklist
 
 - [ ] 没有新增 `#` 硬编码界面主色；颜色来自宿主 token 或白名单语义色
+- [ ] 语义色都带 `dark:` 变体（`text-emerald-600 dark:text-emerald-400` 等）
 - [ ] `light-dark()` 仅用于宿主中性 token 的明暗台阶；主色/语义色直接跟随宿主；切主题后层级清晰
-- [ ] 按钮/输入框复用 `@astravia-org/ui` 或 `shared/components` 包装
+- [ ] 按钮/输入框复用 `@astravia-org/ui` 或 `shared/components` 包装；没有新增裸 `<button>` 承担主操作
 - [ ] 工作区视图已移除，插件只注册活动栏 tab
 - [ ] 所有 Portal 弹窗保留 `[data-astravia-plugin-root]` + `.vt-root` 双层结构
-- [ ] 窄宽度（活动栏最小宽度）下弹层不溢出、不贴底、文字不溢出容器
+- [ ] 窄宽度（活动栏最小宽度 / 860px / 620px / 700px）下弹层不溢出、不贴底、文字不溢出容器
 - [ ] 活动栏顶栏与主体左右边距一致（8px）
-- [ ] 圆角符合 10/6/4px 体系；没有 `rounded-3xl`/大圆角
+- [ ] 圆角符合 10/6/4px 体系；没有 `rounded-3xl`；没有 `rounded-[Npx]` 任意像素值
+- [ ] 字号 ≥ 11px；没有 `text-[10px]` / `text-[10.5px]`
 - [ ] 左侧配置栏与右侧主纸面都使用 `--vt-surface`（同为 `var(--card)`），左右底色一致
 - [ ] 卡片/侧栏/按钮没有 `shadow-*` 工具类或 `border`；层级靠 `--vt-raised` / `--vt-inset` / `--vt-well` 明度台阶；只有弹层 / toast / 弹窗用 `--vt-shadow-pop`
+- [ ] 没有同阶嵌套：`--vt-inset` 容器内没有 `.vt-field` / `secondary` 按钮 / inset 背景标签；字段使用 `Field`，长文本用 `TextArea`
 - [ ] 所有 tab / 分段控件使用 `.vt-tabs`（轨道 `--vt-inset`，选中项 `--vt-surface` + 强调色文字 + `font-bold`）
 - [ ] `src/style.css` 的业务规则全部位于 `@layer utilities { … }`；卡片 `bg-card` 实际渲染为 `--vt-raised` 且圆角为 10px
 - [ ] 所有可点击控件/列表行/图标按钮都有 hover 反馈；`--vt-model-row` 之间用容器 `gap-2` 分隔
 - [ ] 模型设置弹窗保留 `data-slot="dialog-content"` 与 `overflow: visible`，文本模型选择面板出现在弹窗内、触发器正下方而不被遮罩盖住
+- [ ] `src/test/design-system.test.ts` 通过（静态审计）
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 与构建通过
 
 ---
@@ -223,5 +275,16 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 ## 12. 已知例外
 
 - `src/domain/carousel.ts` 中的图文画布预设配色是用户内容的主题模板，不属于界面主题。
-- `src/features/workbench/components/template-cover.tsx` 的模板示意色与 `platform-icon.tsx` 的平台品牌色属于内容/品牌标识。
-- 导出 HTML（`src/reference/generic-template-html.generated.ts`）里的配色是交付模板自身设计，不随宿主主题切换。
+- `src/features/workbench/components/template-cover.tsx` 的模板示意色、`bg-[#10162b]` 底、`border-white/20` 与 `shadow-lg` 属于模板缩略图内容，不是界面皮肤。
+- `src/shared/components/platform-icon.tsx` 与 `intro-hero.tsx` 里的平台品牌色只用于平台图标/平台名徽章。
+- `intro-hero.tsx` 的 Hero 横幅图自带深色渐变遮罩（`bg-[linear-gradient(...)]`、`drop-shadow`）与 `text-white`，绑定在图片内容上，不属于界面明暗主题。
+- `src/reference/generic-template-html.generated.ts` 导出 HTML 里的配色是交付模板自身设计，不随宿主主题切换。
+- 图文画布舞台内的元素颜色、`input[type=color]` 取色器与预览画板由用户内容决定。
+
+---
+
+## 13. 变更记录
+
+- v3（2026-12-20）：补充「同阶底色不得嵌套」与字段排版规则（复刻逐镜头卡片：卡片底改 `bg-card`，字段改 `Field` + `TextArea` 换行，秒数/删除操作并入卡片头，导出与配音面板改 `--vt-surface` 让 inset 按钮可见）；新增复刻镜头卡片 UI 回归测试。
+- v2（2026-12-20）：校正 `.vt-workbench-body` 间距 6px→8px、Logo 圆角 5px→4px、移除未使用的 `dark` 按钮变体、Hero 标题字号区间；补充语义色 dark 变体硬约束、圆角/字号禁用任意像素值、裸 `<button>` 三类例外、业务 class 清单、容器查询断点、reduced-motion；新增静态审计测试；同步修复 `src/` 下的违例点。
+- v1：初版。
