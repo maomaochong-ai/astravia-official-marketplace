@@ -51,9 +51,9 @@
 | --- | --- | --- |
 | 画布底 | `--vt-canvas` | `var(--background)` |
 | 主纸面 / 面板 | `--vt-surface` | `var(--card)` |
-| 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(card 94%, foreground 6%)` |
-| 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(card 88%, background)` |
-| 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(card 92%, background)` |
+| 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(in oklab, card 94%, foreground 6%)` |
+| 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(in oklab, card 88%, background)` |
+| 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(in oklab, card 92%, background)` |
 | 悬停水痕 | `--vt-wash` / `--vt-wash-strong` | `foreground` 6% / 10% |
 | 主文字 / 次文字 / 弱文字 | `--vt-ink` / `--vt-ink-soft` / `--vt-ink-faint` | `foreground` / mix / `muted-foreground` |
 | 细线 / 必要线 / 强调线 | `--vt-line-soft` / `--vt-line` / `--vt-line-strong` | 由 `--border` 派生 |
@@ -86,7 +86,8 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 ## 3. 卡片、层次与阴影
 
 - **无边框小圆角**：卡片默认无边框，靠 `--vt-raised` 底色 + `--vt-shadow-raise` 分层；`bg-card` 容器统一无边框。
-- **五级明度**：`canvas` → `inset` → `surface` → `raised` → `well`，全部来自宿主 token 的混色，不写死明度。
+- **五级明度**：`canvas` → `inset` → `surface` → `raised` → `well`，全部来自宿主 token 的 `color-mix`，不写死明度，也不用 `light-dark()`。
+- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`）；内嵌分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；弹层叠 `vt-pop` 取得 `--vt-shadow-pop`。
 - **弹层 / 弹窗**：使用 `--vt-shadow-pop` 或宿主 `shadow-lg/2xl`，Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影。主按钮纯色。
 - **输入框**：`.vt-field` 使用 `--vt-inset` 底、透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
@@ -120,8 +121,8 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 
 | 容器 | 间距 |
 | --- | --- |
-| 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 6px` |
-| 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左 `10px`（Logo 比左侧分栏右移 8px）、右 `2px` |
+| 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 6px`；内页容器 `px-5 py-4`、`gap-4` |
+| 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左右各 `8px`，与主体左边缘对齐 |
 | 标准卡片 | `p-4` 或 `px-3.5 py-3` |
 | 紧凑列表项 | `px-3 py-2` |
 | 侧栏卡片 | `px-4 py-4`，底部槽 `px-4 py-3` |
@@ -136,9 +137,9 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 | 用途 | 字号 / 字重 |
 | --- | --- |
 | 顶栏标题 | 13px / 700（副标题 11px / 400 `--vt-ink-faint`） |
-| 页面标题 | 20–22px / 800 |
-| 分区标题 | 14–15px / 700 |
-| 正文 | 12.5–13px / 400 |
+| 页面标题 | 20–22px / 800（`text-[20px] font-extrabold tracking-tight`） |
+| 分区标题 | 15px / 700（`text-[15px] font-bold`），卡片标题 14px / 700 |
+| 正文 | 12.5px / 400（`text-[12.5px]`） |
 | 辅助说明 | 11–12px / 400 `muted-foreground` |
 | 数字/KPI | 等宽或 700，使用 `font-mono` 时仅用于编号/数值 |
 
