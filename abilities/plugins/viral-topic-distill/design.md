@@ -98,6 +98,9 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 `text-emerald-600`、`text-red-600` 不带 dark 变体的写法为违例（亮色可读、暗色对比不足）。
 
+主色底（`bg-primary`）上的文字一律用 `text-primary-foreground`，不得写 `text-white`——宿主主题切换后 primary
+可能是浅色，写死白色会失去对比；只有绑定在图片/深色 scrim（`bg-black/*`、灯箱）上的内容例外。
+
 ### 2.4 业务 class 清单（`src/style.css`）
 
 以下 class 由样式表统一承载，tsx 只负责挂类名，不得在组件里复制同样的声明：
@@ -235,6 +238,8 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 - 弹窗：统一 `role="dialog" aria-modal="true"`，Portal + 作用域包装；关闭按钮带 `aria-label`。
 - 图标按钮必须有 `title` 与 `aria-label`。
 - 选中 / 禁用 / 悬停 / 焦点四态齐全：hover 用 `--vt-wash` 或相邻一阶；disabled 用 `disabled:opacity-45`/`35` + `disabled:cursor-not-allowed`；全局 `:focus-visible` 由 `style.css` 统一 1px 轮廓。
+- **操作层级（一屏一个主按钮）**：同一操作组最多一个 `primary`；批量/轻强调动作（如「全部生成」「生成此镜图」）用 `soft`；常规次要动作用 `secondary`；行内/低权重动作用 `ghost`。同一屏里 primary + soft 同时出现时，primary 必须是文案里写明「首选」的那一个。
+- **逐镜卡片字段排布**：字段一律 `Field` 包裹，网格统一用 `minmax(min(100%,220px),1fr)`，同一张卡片内只用一个断点，避免两行字段列宽错位；长文本（画面提示词 / 台词 / 字幕）用 `TextArea`，短句（运镜 / 声音）用 `TextInput` 并给占位提示；时长秒数隐藏原生数字步进箭头（`input[type=number]` 全局规则）；上移/下移/删除收在卡片头右侧，用 `size="icon"` 图标按钮 + `title` / `aria-label`。
 - 禁止：`ui.tsx` / `utils.tsx` 这类职责混杂的容器文件；组件按 feature/shared 目录归类，一个文件一个主组件。
 
 ---
@@ -285,6 +290,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 
 ## 13. 变更记录
 
+- v4（2026-12-20）：复刻逐镜卡片视觉修正（统一字段网格断点、声音并入运镜行、占位提示、操作层级：生成此镜图 soft / 重写 ghost / 批量生成 soft、移动删除改图标按钮、时长数字隐藏步进箭头、复刻指令改 Field 包裹）；选题列表主按钮改为「交给 AI 出选题」；头部标题行窄宽度换行不再裁切；主色底文字统一 `text-primary-foreground` 并补静态审计。
 - v3（2026-12-20）：补充「同阶底色不得嵌套」与字段排版规则（复刻逐镜头卡片：卡片底改 `bg-card`，字段改 `Field` + `TextArea` 换行，秒数/删除操作并入卡片头，导出与配音面板改 `--vt-surface` 让 inset 按钮可见）；新增复刻镜头卡片 UI 回归测试。
 - v2（2026-12-20）：校正 `.vt-workbench-body` 间距 6px→8px、Logo 圆角 5px→4px、移除未使用的 `dark` 按钮变体、Hero 标题字号区间；补充语义色 dark 变体硬约束、圆角/字号禁用任意像素值、裸 `<button>` 三类例外、业务 class 清单、容器查询断点、reduced-motion；新增静态审计测试；同步修复 `src/` 下的违例点。
 - v1：初版。
