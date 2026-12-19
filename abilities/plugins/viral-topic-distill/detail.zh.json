@@ -53,6 +53,16 @@
           "title": "历史记录、收藏与备份",
           "description": "搜集记录、收藏选题、复刻记录与设置都会保存，支持 JSON 导出/导入备份。",
           "icon": "solar:history-linear"
+        },
+        {
+          "title": "可编辑图文画布",
+          "description": "内置多页图文编辑器：文字/图片块拖拽缩放、内联改字、字重字号配色对齐、图层顺序、页面增删复制排序、模板原版 HTML 预览；导出 PNG/JPG/HTML/PDF/ZIP 与工程 JSON。",
+          "icon": "solar:pen-new-square-linear"
+        },
+        {
+          "title": "视频成片工作台",
+          "description": "逐镜头编辑画面提示词、运镜、台词、字幕、声音和时长；逐镜生成图片/视频、全部生成、SRT 字幕、分镜脚本、时间线 JSON、素材包 ZIP 与浏览器内合成 WebM 预览。",
+          "icon": "solar:clapperboard-linear"
         }
       ]
     },
@@ -70,6 +80,10 @@
         {
           "title": "复刻爆款",
           "description": "在「复刻」Tab 粘贴链接，解析原帖，选择目标平台和模板，生成方案与素材，或把指令交给 AI 继续做。"
+        },
+        {
+          "title": "在画布里精修并导出",
+          "description": "从选题/模板/复刻方案生成可编辑图文，改文字、换图、用宿主模型生成配图，再导出 PNG/JPG/HTML/PDF/ZIP；视频按镜头生成素材并导出字幕、分镜与时间线。"
         }
       ]
     },

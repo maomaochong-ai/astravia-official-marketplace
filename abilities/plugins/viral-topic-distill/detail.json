@@ -53,6 +53,16 @@
           "title": "History, favorites and backup",
           "description": "Runs, favorites, remake records and settings stay in plugin storage with JSON export/import, so the workbench survives restarts.",
           "icon": "solar:history-linear"
+        },
+        {
+          "title": "Editable image-post canvas",
+          "description": "Multi-page editor with draggable/resizable text and image blocks, inline text editing, typography/colour/alignment, layers, page add/duplicate/reorder, original Popost HTML template preview, and PNG/JPG/HTML/PDF/ZIP + project JSON export.",
+          "icon": "solar:pen-new-square-linear"
+        },
+        {
+          "title": "Video studio and delivery",
+          "description": "Edit per-shot prompt, camera, dialogue, subtitle, sound and duration; generate shot images/videos individually or in a batch; export SRT, storyboard Markdown, timeline JSON, asset ZIP and render a WebM preview in the browser.",
+          "icon": "solar:clapperboard-linear"
         }
       ]
     },
@@ -70,6 +80,10 @@
         {
           "title": "Remake a viral post",
           "description": "Paste a link in the 复刻 tab, parse it, pick a target platform and template, generate the plan and media, or hand the instruction to the agent."
+        },
+        {
+          "title": "Refine in the canvas and export",
+          "description": "Turn a topic, template or remake plan into an editable carousel, adjust text/images or generate images with host models, then export PNG/JPG/HTML/PDF/ZIP; generate shot media and export subtitles, storyboard and timeline."
         }
       ]
     },
