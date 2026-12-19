@@ -47,20 +47,23 @@
 
 定义在 `src/style.css` 的 `.vt-root`，全部从宿主 token 派生：
 
+参考对象：宿主 `open-astravia` 的 **Coral(sand) 主题**色彩 token 体系（`apps/desktop/src/renderer/shared/theme/themes/sand.ts`）：中性灰表面 + 明确的明度阶梯，不用阴影制造层级。插件的每一阶都用同一个公式从宿主 `card` 混入 `foreground` 得到：暗色向上提亮、浅色向下压深，因此在 default / mono / coral 与 深/浅 模式下对比步保持一致。
+
 | 用途 | 令牌 | 来源 |
 | --- | --- | --- |
-| 画布底 | `--vt-canvas` | `var(--background)` |
-| 主纸面 / 面板 | `--vt-surface` | `var(--card)` |
-| 抬起的卡片 / 侧栏 | `--vt-raised` | `light-dark(popover, color-mix(card 80%, foreground 20%))` |
-| 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(in oklab, card 84%, background)` |
-| 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(in oklab, card 88%, background)` |
+| 画布底（顶栏、两栏间隙） | `--vt-canvas` | `var(--background)` |
+| 纸面（左右两栏共用） | `--vt-surface` | `var(--card)` |
+| 卡片 / KPI / 列表容器（纸面上一阶） | `--vt-raised` | 浅 `color-mix(card 95%, foreground 5%)`；暗 `color-mix(card 92%, foreground 8%)` |
+| 内嵌槽 / 输入框 / 标签轨道（再一阶） | `--vt-inset` | 浅 `color-mix(card 90%, foreground 10%)`；暗 `color-mix(card 85%, foreground 15%)` |
+| 深槽 / 进度轨道 / 教程底轨 | `--vt-well` | 浅 `color-mix(card 86%, foreground 14%)`；暗 `color-mix(card 78%, foreground 22%)` |
+| 浮层（弹窗 / 菜单 / toast） | `--vt-popover` | 浅 `var(--popover)`；暗 `var(--vt-raised)` |
 | 悬停水痕 | `--vt-wash` / `--vt-wash-strong` | `foreground` 6% / 10% |
-| 主文字 / 次文字 / 弱文字 | `--vt-ink` / `--vt-ink-soft` / `--vt-ink-faint` | `foreground` / mix / `muted-foreground` |
-| 细线 / 必要线 / 强调线 | `--vt-line-soft` / `--vt-line` / `--vt-line-strong` | 由 `--border` 派生 |
+| 主文字 / 次文字 / 弱文字 | `--vt-ink` / `--vt-ink-soft` / `--vt-ink-faint` | `foreground` / `color-mix(foreground 80%, card)` / `muted-foreground` |
+| 细线 / 必要线 / 强调线 | `--vt-line-soft` / `--vt-line` / `--vt-line-strong` | `color-mix(border 58%, transparent)` / `border` / `color-mix(border 70%, foreground)` |
 | 主强调色 | `--vt-accent` / `--vt-accent-strong` / `--vt-accent-ink` | `var(--primary)` |
-| 强调底色 | `--vt-accent-soft` | `color-mix(primary 12%, card)` |
+| 强调底色 | `--vt-accent-soft` | `color-mix(primary 14%, card)` |
 | 装饰辅助色 | `--vt-accent-warm` / `--vt-accent-pink` / `--vt-accent-violet` | `chart-1` / `chart-5` / `chart-2` |
-| 阴影 | `--vt-shadow-pop`（仅弹层） | `0 14px 36px -18px foreground 34%`；`--vt-shadow-raise` / `--vt-shadow-sheet` 恒为 `none` |
+| 阴影 | `--vt-shadow-pop`（仅弹层） | `0 16px 38px -16px var(--vt-shadow-color)`；`--vt-shadow-raise` / `--vt-shadow-sheet` 恒为 `none` |
 
 Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-primary`、`text-primary`、`text-primary-foreground`、`bg-primary/10`、`text-foreground`、`text-muted-foreground`、`bg-muted/xx`、`border-border`、`border-primary`、`ring-ring/xx`、`accent-[var(--primary)]`。
 
@@ -85,12 +88,14 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 ## 3. 卡片、层次与阴影
 
-- **底色 + 细边 + 轻影分层**：`canvas(background)` → `surface(card 主纸面)` → `raised(卡片/侧栏)` → `inset/well(内嵌槽)` 四档明度必须肉眼可辨；卡片/侧栏/主纸面使用 `1px solid var(--vt-line)`，卡片配 `--vt-shadow-raise`，tab 选中项使用 raised 底 + line 边。
-- **五级明度**：全部来自宿主 token 的 `color-mix`，暗色通过抬亮 foreground 比例、压暗 background 比例拉开层级；浅色用浅灰 inset 与白面 raised。
-- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`）；内嵌分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `bg-[var(--vt-well)]`，选中项用 `bg-card` + `font-bold` 而不是投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
-- **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
+- **纯底色分层（参考宿主 Coral 主题）**：层级只靠中性底色明度差表达——`canvas(background)` → `surface(card，左右两栏共用)` → `raised(卡片)` → `inset(内嵌槽/表单/标签轨道)` → `well(深槽/进度轨道)`。卡片、KPI、按钮都不使用投影；hover 只换一档底色。
+- **左右两栏同 token**：左侧配置栏 `.vt-rail-card` 与右侧主纸面 `.vt-sheet` 都使用 `--vt-surface`（`var(--card)`）+ `1px solid var(--vt-line-soft)` + 10px 圆角，不再一栏用 popover、另一栏用 card，避免左灰右黑。
+- **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。不允许对单个组件临时调色。
+- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`，`.vt-root [class~="bg-card"]` 自动映射到 `--vt-raised`）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
+- **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop` 与 `--vt-popover` 底色；Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
+- **宿主 ModelPicker 弹层**：模型设置弹窗带 `data-slot="dialog-content"` 且 `overflow: visible`，宿主 Popover 会以该弹窗为 portal 容器，落回 `.vt-root` 作用域内（`.vt-root [data-slot="popover-content"]` 统一纸面皮肤与 `z-index: 2147000002`），不会再落到遮罩层下面或屏幕底部。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
-- **输入框**：`.vt-field` 使用 `--vt-inset` 底、透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
+- **输入框**：`.vt-field` 使用 `--vt-inset` 底、静止透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
 
 ### 阴影表
 
@@ -164,6 +169,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
   - `containerWidth` 不小于 620 才显示按钮文字；更窄时 icon-only，操作区可横向滚动。
 - 弹层：
   - 历史记录/模型设置浮层：Portal 到 body，按触发按钮 `getBoundingClientRect()` 计算 fixed 位置，自动夹在视口内、超过剩余高度时内部滚动；窗口 resize 关闭。
+  - 模型设置弹窗：带 `data-slot="dialog-content"`，宿主 `ModelPicker` 的 Popover 以该弹窗为 portal 容器渲染（留在插件作用域内），弹窗本身 `overflow: visible`，确保模型选择面板紧跟触发器、不被遮罩盖住或掉到屏幕底部。
   - 教程/模板规范/素材预览/封面预览：Portal 到 body，`z-index: 2147000000`，容器保留插件作用域。
 - 视口 `< 700px` 时教程流程改为 2 列，避免文字在小弹窗里溢出。
 
@@ -197,7 +203,10 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`round
 - [ ] 窄宽度（活动栏最小宽度）下弹层不溢出、不贴底、文字不溢出容器
 - [ ] 活动栏顶栏与主体左右边距一致（8px）
 - [ ] 圆角符合 10/6/4px 体系；没有 `rounded-3xl`/大圆角
-- [ ] 卡片/侧栏/按钮没有 `shadow-*` 工具类或 `border`；层级靠底色；只有弹层 / toast 用 `--vt-shadow-pop`
+- [ ] 左侧配置栏与右侧主纸面都使用 `--vt-surface`（同为 `var(--card)`），左右底色一致
+- [ ] 卡片/侧栏/按钮没有 `shadow-*` 工具类或 `border`；层级靠 `--vt-raised` / `--vt-inset` / `--vt-well` 明度台阶；只有弹层 / toast / 弹窗用 `--vt-shadow-pop`
+- [ ] 所有 tab / 分段控件使用 `.vt-tabs`（轨道 `--vt-inset`，选中项 `--vt-surface` + 强调色文字 + `font-bold`）
+- [ ] 模型设置弹窗保留 `data-slot="dialog-content"` 与 `overflow: visible`，文本模型选择面板出现在弹窗内、触发器正下方而不被遮罩盖住
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 与构建通过
 
 ---
