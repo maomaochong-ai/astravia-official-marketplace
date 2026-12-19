@@ -69,6 +69,7 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - 任何 `backdrop-filter` / `backdrop-blur` / 毛玻璃。
 - 自创主色 hex（如 `#1638ff`、`#2f55ff`、`#8fa2ff`、`#eef1ff`、`#161d45`）；新增颜色必须先加语义令牌并写进本节表格。
 - 使用 `light-dark()` 自定义配色；明暗与主题切换交给宿主 token。
+- 插件 CSS 通过 `tailwind.config.js` 的 `important: true` 输出重要声明：宿主把插件 CSS 包在 `@layer astravia-plugins.*` 中，普通工具类会被宿主 base 层（h1/button 等 reset）压掉，统一 important 才能保证字号、圆角、间距等真实生效。
 - 平台品牌色用于大面积背景：平台色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
 - 用户生成的图文画布内容色、模板预览示意色、平台图标品牌色例外；它们属于内容，不是界面主题。
 
