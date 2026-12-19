@@ -2,7 +2,7 @@
 
 Astravia plugin that merges the **viral-topic-distill** workbench UI with **Popost**'s remake methodology and template library.
 
-- Workspace view (`workbench`) and activity tab (`viral-topic`) render the viral-topic-distill style workbench.
+- Activity tab (`viral-topic`) renders the viral-topic-distill style workbench (the sidebar workspace view has been removed).
 - Collects public posts from YouTube / TikTok / Reddit / X / Xiaohongshu / Douyin / Bilibili / WeChat Channels via host `network.request` (show the call log when a source is unavailable).
 - Uses the host's configured text model (`ctx.ai`) for topic synthesis and remake planning, and the host's connected image/video providers (`ctx.media`) for covers, storyboard frames and clips. No plugin API key.
 - Bundles Popost's 199 community template metadata entries and 5 generic structure templates, plus the real sample run from viral-topic-distill.

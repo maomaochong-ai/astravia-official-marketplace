@@ -1,8 +1,8 @@
 # 爆款选题 UI 设计规范
 
-> 本文是修改 `src/features/**`、`src/shared/components/**`、`src/style.css`、`workspace-header.tsx` 等任何 UI 代码前必读的规范。
+> 本文是修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 等任何 UI 代码前必读的规范。
 > 单一事实源：宿主主题 token + `src/style.css` 中 `.vt-root` 的语义变量。
-> 工作区视图（workspace view）与活动栏 tab（activity tab）共用同一套组件、同一套 token、同一套间距，不允许各自维护一套配色或布局。
+> 插件只保留活动栏 tab（activity tab）界面，已移除侧栏工作区视图；所有 UI 统一使用同一套组件、token 与间距。
 
 ---
 
@@ -13,7 +13,6 @@
 - `src/features/workbench/components/**/*.tsx`
 - `src/shared/components/**/*.tsx`
 - `src/style.css`
-- `src/features/workbench/components/workspace-header.tsx`
 - 任何包含 `className=` 的 React 文件
 
 ---
@@ -36,14 +35,9 @@
 - class 合并优先使用 `cn`（来自 `@astravia-org/ui`）。
 - 禁止在插件中复制宿主已实现的按钮/输入框/弹层基础样式；组件库缺少的东西在 `src/shared/components/` 建包装，而不是分叉一套独立皮肤。
 
-### 1.3 两种视图作用域
+### 1.3 视图作用域
 
-| 视图 | 顶部栏 | 外边距 | 说明 |
-| --- | --- | --- | --- |
-| 工作区视图 `vt-workspace-view` | 通过 `ui.setWorkspaceViewHeader` 注册进宿主页头（组件挂载 effect 注册、卸载归还；左插槽在宿主侧栏伸缩按钮之后，右插槽在窗口控件之前） | 主体 `4px 8px 8px`；宿主侧栏在位时左 `8px` | 宿主根 `[data-sidebar-visible="true"]` 是权威信号；所有按钮/输入必须 `no-drag` |
-| 活动栏 tab `vt-compact` | 插件内联 `vt-masthead` | 顶栏左右 `8px`；主体左右/底 `8px` | 与工作区共用 `WorkbenchTopbar`、相同 Logo（24px）、相同标题字号（13px） |
-
-禁止把工作区视图的规则泄漏到活动栏，也禁止在活动栏单独改配色；两者只允许在「顶部栏挂载位置」与「外边距作用域」上有差异。
+插件只提供活动栏 tab（`viral-topic`），不再注册工作区视图、页头插槽或宿主侧栏联动。界面为紧凑模式 `vt-compact`：顶栏左右 8px、主体左右/底 8px，Logo 24px、标题 13px，与宿主设计体系一致。
 
 ---
 
@@ -55,7 +49,7 @@
 
 | 用途 | 令牌 | 来源 |
 | --- | --- | --- |
-| 工作区画布 | `--vt-canvas` | `var(--background)` |
+| 画布底 | `--vt-canvas` | `var(--background)` |
 | 主纸面 / 面板 | `--vt-surface` | `var(--card)` |
 | 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(card 94%, foreground 6%)` |
 | 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(card 88%, background)` |
@@ -125,10 +119,8 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 
 | 容器 | 间距 |
 | --- | --- |
-| 工作台主体 `.vt-workbench-body`（工作区 & 活动栏统一） | `padding: 4px 8px 8px 8px`，`gap: 6px` |
-| 工作区视图 + 宿主侧栏在位 | 左内边距 `8px`（与活动栏一致） |
+| 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 6px` |
 | 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左右 `8px` |
-| 工作区宿主页头品牌 | 宿主页头 12px 左内边距；侧栏在位时 `margin-left:-4px` 视觉对齐 8px |
 | 标准卡片 | `p-4` 或 `px-3.5 py-3` |
 | 紧凑列表项 | `px-3 py-2` |
 | 侧栏卡片 | `px-4 py-4`，底部槽 `px-4 py-3` |
@@ -165,11 +157,6 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 
 ## 8. 布局与响应式
 
-- 工作区视图：
-  - 顶栏通过 `WorkspaceHeaderBridge` 在组件挂载时 `setWorkspaceViewHeader` 注册，卸载时传 `null` 撤销；禁止在 `activate` 一次性注册。
-  - 左插槽（`WorkspaceHeaderBrand`）由宿主排在侧栏伸缩按钮之后；宿主侧栏展开/收起/窄屏时自动腾出或填补槽位。
-  - 右插槽（`WorkspaceHeaderActions`）位于窗口控件之前。
-  - 插槽根节点与内部按钮/输入必须带 `no-drag`（`-webkit-app-region: no-drag`），否则文字/按钮会被窗口拖拽吃掉点击。
 - 活动栏 tab：
   - 内联 `WorkbenchTopbar`，`initiallyVisible: false`，只入池不上栏。
   - `containerWidth` 不小于 620 才显示按钮文字；更窄时 icon-only，操作区可横向滚动。
@@ -203,11 +190,10 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 - [ ] 没有新增 `#` 硬编码界面主色；颜色来自宿主 token 或白名单语义色
 - [ ] 没有 `light-dark()` 自造色板；切 dark/light 与主题后颜色自动跟随
 - [ ] 按钮/输入框复用 `@astravia-org/ui` 或 `shared/components` 包装
-- [ ] 工作区视图与活动栏 tab 使用同一套顶栏组件与 8px 间距体系
-- [ ] 工作区页头插槽组件挂载时注册、卸载时归还；所有按钮/输入 `no-drag`
+- [ ] 工作区视图已移除，插件只注册活动栏 tab
 - [ ] 所有 Portal 弹窗保留 `[data-astravia-plugin-root]` + `.vt-root` 双层结构
 - [ ] 窄宽度（活动栏最小宽度）下弹层不溢出、不贴底、文字不溢出容器
-- [ ] 宿主侧栏展开/收起时工作区间距正确；活动栏左右边距一致
+- [ ] 活动栏顶栏与主体左右边距一致（8px）
 - [ ] 圆角符合 8/6/4px 体系；没有 `rounded-3xl`/大圆角
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 与构建通过
 

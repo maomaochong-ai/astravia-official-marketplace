@@ -10,7 +10,7 @@
         "No plugin API key",
         "Domestic and overseas host models",
         "Topic workbench + post remake",
-        "Activity tab and workspace view"
+        "Activity tab panel"
       ]
     },
     {
@@ -81,7 +81,7 @@
       "items": [
         {
           "title": "Open the workbench",
-          "description": "Use the Viral Topics tab in an activity panel or the full workspace view from the sidebar."
+          "description": "Open the Viral Topics tab from an activity panel."
         },
         {
           "title": "Collect and distill",
