@@ -120,7 +120,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 | 容器 | 间距 |
 | --- | --- |
 | 工作台主体 `.vt-workbench-body` | `padding: 4px 8px 8px 8px`，`gap: 6px` |
-| 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左右 `8px` |
+| 活动栏紧凑顶栏 `.vt-compact .vt-masthead` | 左 `10px`（Logo 比左侧分栏右移 8px）、右 `2px` |
 | 标准卡片 | `p-4` 或 `px-3.5 py-3` |
 | 紧凑列表项 | `px-3 py-2` |
 | 侧栏卡片 | `px-4 py-4`，底部槽 `px-4 py-3` |
@@ -141,7 +141,7 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 | 辅助说明 | 11–12px / 400 `muted-foreground` |
 | 数字/KPI | 等宽或 700，使用 `font-mono` 时仅用于编号/数值 |
 
-字体族跟随宿主 `--font-sans` / `--font-mono` 回退链，不引入第三套字体。
+字体族跟随宿主 `--font-sans` / `--font-mono` 回退链，不引入第三套字体。最小字号 11px；输入控件统一 12.5px，正文 12–13px，分区标题 14–15px。
 
 ---
 
