@@ -51,16 +51,16 @@
 | --- | --- | --- |
 | 画布底 | `--vt-canvas` | `var(--background)` |
 | 主纸面 / 面板 | `--vt-surface` | `var(--card)` |
-| 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(in oklab, card 94%, foreground 6%)` |
-| 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(in oklab, card 88%, background)` |
-| 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(in oklab, card 92%, background)` |
+| 抬起的卡片 / 侧栏 | `--vt-raised` | `color-mix(in oklab, card 90%, foreground 10%)` |
+| 内嵌槽 / 输入框 | `--vt-inset` | `color-mix(in oklab, card 84%, background)` |
+| 侧栏底槽 / 标签槽 | `--vt-well` | `color-mix(in oklab, card 88%, background)` |
 | 悬停水痕 | `--vt-wash` / `--vt-wash-strong` | `foreground` 6% / 10% |
 | 主文字 / 次文字 / 弱文字 | `--vt-ink` / `--vt-ink-soft` / `--vt-ink-faint` | `foreground` / mix / `muted-foreground` |
 | 细线 / 必要线 / 强调线 | `--vt-line-soft` / `--vt-line` / `--vt-line-strong` | 由 `--border` 派生 |
 | 主强调色 | `--vt-accent` / `--vt-accent-strong` / `--vt-accent-ink` | `var(--primary)` |
 | 强调底色 | `--vt-accent-soft` | `color-mix(primary 12%, card)` |
 | 装饰辅助色 | `--vt-accent-warm` / `--vt-accent-pink` / `--vt-accent-violet` | `chart-1` / `chart-5` / `chart-2` |
-| 阴影 | `--vt-shadow-raise` / `--vt-shadow-pop` / `--vt-shadow-sheet` | `shadow-sm` / `shadow-lg` / `shadow-md` |
+| 阴影 | `--vt-shadow-pop`（仅弹层） | `0 14px 36px -18px foreground 34%`；`--vt-shadow-raise` / `--vt-shadow-sheet` 恒为 `none` |
 
 Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-primary`、`text-primary`、`text-primary-foreground`、`bg-primary/10`、`text-foreground`、`text-muted-foreground`、`bg-muted/xx`、`border-border`、`border-primary`、`ring-ring/xx`、`accent-[var(--primary)]`。
 
@@ -85,20 +85,20 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 ## 3. 卡片、层次与阴影
 
-- **无边框小圆角**：卡片默认无边框，靠 `--vt-raised` 底色 + `--vt-shadow-raise` 分层；`bg-card` 容器统一无边框。
-- **五级明度**：`canvas` → `inset` → `surface` → `raised` → `well`，全部来自宿主 token 的 `color-mix`，不写死明度，也不用 `light-dark()`。
-- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`）；内嵌分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；弹层叠 `vt-pop` 取得 `--vt-shadow-pop`。
-- **弹层 / 弹窗**：使用 `--vt-shadow-pop` 或宿主 `shadow-lg/2xl`，Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
-- **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影。主按钮纯色。
+- **纯底色分层（参考宿主「网络代理」设置卡）**：层级只靠底色明度差表达——`canvas(background)` → `surface(card 主纸面)` → `raised(卡片)` → `inset / well(内嵌槽)`。卡片无边框、无投影；hover 只做一档底色变化，不做位移或阴影。
+- **五级明度**：全部来自宿主 token 的 `color-mix`，不写死明度，也不用 `light-dark()`。
+- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`）；内嵌分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `bg-[var(--vt-well)]`，选中项用 `bg-card` + `font-bold` 而不是投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
+- **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
+- **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
 - **输入框**：`.vt-field` 使用 `--vt-inset` 底、透明边；hover 显示 `--vt-line`，focus 使用 `--vt-accent` 边 + `ring-ring/20`。
 
 ### 阴影表
 
 | 场景 | 取值 |
 | --- | --- |
-| 普通卡片 / 侧栏 | `--vt-shadow-raise` |
-| 弹层 / 弹窗 | `--vt-shadow-pop` |
-| 主纸面 | `--vt-shadow-sheet` |
+| 普通卡片 / 侧栏 | 无（`--vt-shadow-raise: none`） |
+| 主纸面 | 无（`--vt-shadow-sheet: none`） |
+| 弹层 / 弹窗 / toast | `--vt-shadow-pop`（仅此一处） |
 
 ---
 
@@ -106,14 +106,14 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 
 | 元素 | 圆角 |
 | --- | --- |
-| 主纸面 `.vt-sheet` | `8px`（`--vt-radius-sheet`） |
-| 普通卡片 / 面板 / 侧栏 / 弹层 | `8px`（`--vt-radius-panel`） |
-| 输入框 / 按钮 / 小控件 | `6px`（`--vt-radius-control`） |
-| 小徽章 / 小图标容器 | `4px`（`--vt-radius-tile`） |
+| 主纸面 `.vt-sheet` | `10px`（`--vt-radius-sheet`） |
+| 普通卡片 / 面板 / 侧栏 / 弹层 | `10px`（`--vt-radius-panel`） |
+| 输入框 / 按钮 / 小控件 / 内嵌槽 | `6px`（`--vt-radius-control`） |
+| 小徽章 / 小图标容器 / 色块 | `4px`（`--vt-radius-tile`） |
 | chip / 胶囊按钮 / 开关 | `999px` |
 | 根容器 / 宿主面板四角 | 不设置圆角 |
 
-Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounded-lg/md` 落到 `6px`，`rounded` 落到 `4px`。
+Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `10px`，`rounded-lg/md` 落到 `6px`，`rounded` 落到 `4px`。
 
 ---
 
@@ -196,7 +196,8 @@ Tailwind 的 `rounded-3xl/2xl/xl` 在 `.vt-root` 内统一落到 `8px`，`rounde
 - [ ] 所有 Portal 弹窗保留 `[data-astravia-plugin-root]` + `.vt-root` 双层结构
 - [ ] 窄宽度（活动栏最小宽度）下弹层不溢出、不贴底、文字不溢出容器
 - [ ] 活动栏顶栏与主体左右边距一致（8px）
-- [ ] 圆角符合 8/6/4px 体系；没有 `rounded-3xl`/大圆角
+- [ ] 圆角符合 10/6/4px 体系；没有 `rounded-3xl`/大圆角
+- [ ] 卡片/侧栏/按钮没有 `shadow-*` 工具类或 `border`；层级靠底色；只有弹层 / toast 用 `--vt-shadow-pop`
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 与构建通过
 
 ---
