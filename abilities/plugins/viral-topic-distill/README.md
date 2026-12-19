@@ -17,6 +17,6 @@ npm test
 npm run build
 ```
 
-Design system: [docs/design-system.md](docs/design-system.md).
+Design system: [design.md](design.md).
 
 Sources: viral-topic-distill (MIT, lonely-dance-lab) UI and sample data; Popost (CLIPCAT AI LTD, Apache-2.0 + additional terms) template metadata and remake methodology.
