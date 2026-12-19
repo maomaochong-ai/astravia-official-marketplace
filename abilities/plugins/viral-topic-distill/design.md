@@ -73,7 +73,8 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - 自创主色 hex（如 `#1638ff`、`#2f55ff`、`#8fa2ff`、`#eef1ff`、`#161d45`）；新增颜色必须先加语义令牌并写进本节表格。
 - 使用 `light-dark()` 时只能混合宿主中性 token 的明暗台阶，主色/状态色必须直接引用宿主 token。
 - 插件 CSS 通过 `tailwind.config.js` 的 `important: true` 输出重要声明：宿主把插件 CSS 包在 `@layer astravia-plugins.*` 中，普通工具类会被宿主 base 层（h1/button 等 reset）压掉，统一 important 才能保证字号、圆角、间距等真实生效。
-- 手写业务规则必须全部写在 `src/style.css` 的 `@layer utilities { … }` 内：`!important` 在子层中的优先级高于 unlayered，层外的 `.vt-root [class~="bg-card"]` / `[class~="rounded-xl"]` 覆盖会输给同文件的 Tailwind 工具类，导致卡片底色、圆角、hover 全部不生效（0.2.57 之前的回归根因）。
+- 手写业务规则必须全部写在 `src/style.css` 的 `@layer utilities { … }` 内，并且声明统一带 `!important`：宿主把插件 CSS 包进 `astravia-plugins`（最早一层），宿主 preflight / base 层里的 `button { background: transparent }`、`* { margin: 0; padding: 0; border: 0 }` 会压掉插件里的普通声明；同时同文件 Tailwind 工具类也是 `!important`，只有同层 + important 才能稳定生效（0.2.57 之前 `bg-card`/`rounded-xl`/`vt-platform-stat` 背景丢失的根因）。
+- 卡片底色用 `@theme inline` 把 Tailwind 的 `--color-card` 映射到 `var(--vt-raised)`、`--color-popover` 映射到 `var(--vt-popover)`：`.bg-card` 工具类自身即输出 `--vt-raised`，不再靠高特异性 `!important` 覆盖它，`hover:bg-[var(--vt-wash)]` 等交互态工具类可以正常生效。
 - 所有可点击元素（tab、分段控件、列表行、小图标按钮、图层操作、开关、summary）都必须有 hover 反馈：优先用宿主 `--vt-wash` / `--vt-accent` 或相邻一阶底色，不改变布局尺寸。
 - 平台品牌色用于大面积背景：平台色只用于平台图标/平台名（`platform-icon.tsx`、`intro-hero` 平台徽章）。
 - 用户生成的图文画布内容色、模板预览示意色、平台图标品牌色例外；它们属于内容，不是界面主题。
@@ -93,7 +94,7 @@ Tailwind 语义类直接使用宿主映射：`bg-background`、`bg-card`、`bg-p
 - **纯底色分层（参考宿主 Coral 主题）**：层级只靠中性底色明度差表达——`canvas(background)` → `surface(card，左右两栏共用)` → `raised(卡片)` → `inset(内嵌槽/表单/标签轨道)` → `well(深槽/进度轨道)`。卡片、KPI、按钮都不使用投影；hover 只换一档底色。
 - **左右两栏同 token**：左侧配置栏 `.vt-rail-card` 与右侧主纸面 `.vt-sheet` 都使用 `--vt-surface`（`var(--card)`）+ `1px solid var(--vt-line-soft)` + 10px 圆角，不再一栏用 popover、另一栏用 card，避免左灰右黑。
 - **一致性规则**：每一阶 = `color-mix(in oklab, var(--card) X%, var(--foreground) Y%)`；暗色 Y 使表面逐级提亮，浅色 Y 使表面逐级压深。基础层级不允许对单个组件临时调色；hover / active 等交互态可在所属一阶上再混 `foreground`（如 `article:hover`、`.vt-platform-stat[data-active]`）或在 `--vt-raised`/`--vt-inset` 两阶间切换。
-- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`，`.vt-root [class~="bg-card"]` 自动映射到 `--vt-raised`）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
+- **工具类落地**：卡片统一写 `rounded-xl bg-card p-4`（无 `border-*`、无 `shadow-*`；`@theme inline` 已把 `--color-card` 映射到 `var(--vt-raised)`，所以 `.bg-card` 自身输出 `--vt-raised`，hover 工具类不被压掉）；卡片内分区写 `rounded-xl bg-[var(--vt-inset)] p-3`；分段槽/标签轨道写 `.vt-tabs`（底 `--vt-inset`），选中项用 `--vt-surface` 底 + 强调色文字 + 内敛 1px 细线 + `font-bold`，不靠投影；弹层叠 `vt-pop` 取得唯一的 `--vt-shadow-pop`。
 - **弹层 / 弹窗**：只有真正悬浮在内容之上的菜单、弹窗、toast 使用 `--vt-shadow-pop`；`.vt-pop` 同时设置 `background: var(--vt-popover)`（浅色 `var(--popover)`、暗色 `--vt-raised`），且不清除 `border`，保留 toast 的语义边框；toast 用 `.vt-toast` 仅借投影、不改语义底色；图片灯箱用 `.vt-pop[data-vt-pop-dark]` 保持深色 scrim。Portal 挂到 `document.body` 时必须保留 `[data-astravia-plugin-root]` 外层 + `.vt-root` 内层的双层结构，保证 `@scope` 业务样式生效。
 - **宿主 ModelPicker 弹层**：模型设置弹窗带 `data-slot="dialog-content"` 且 `overflow: visible`，宿主 Popover 会以该弹窗为 portal 容器，落回 `.vt-root` 作用域内（`.vt-root [data-slot="popover-content"]` 统一纸面皮肤与 `z-index: 2147000002`），不会再落到遮罩层下面或屏幕底部。
 - **禁止**：`border-2/4`、装饰性 `ring-2`、`rounded-3xl`、大面积 `gradient`、`hover:border-*`/`hover:ring-*` 自定义阴影、以及卡片/按钮上的 `shadow-*` 工具类。主按钮纯色。
