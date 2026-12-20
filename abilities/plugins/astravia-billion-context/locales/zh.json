@@ -2,6 +2,7 @@
   "name": "Billion Context",
   "description": "用在你电脑上运行的服务，为 Astravia 里已配置的模型服务商压缩长对话，让它们保持在模型的上下文窗口之内。",
   "view.label": "Billion Context",
+  "view.heading": "长对话压缩",
   "view.description": "长对话先压缩，再发给模型",
   "view.lead": "Billion Context 会在长对话发给模型之前先压缩，让它保持在模型的上下文窗口之内。Astravia 仍保留每一条消息，变短的只是发出去的内容。",
   "service.title": "服务",
@@ -75,5 +76,10 @@
   "error.stop": "Billion Context 无法停止服务",
   "error.restart": "Billion Context 无法重启服务",
   "error.activity": "Billion Context 无法读取运行情况",
-  "error.dashboard": "Billion Context 无法打开仪表盘"
+  "error.dashboard": "Billion Context 无法打开仪表盘",
+  "turnCard.saved": "累计已节省 {{tokens}} Token",
+  "turnCard.folds.one": "压缩 1 次",
+  "turnCard.folds.other": "压缩 {{count}} 次",
+  "turnCard.idle": "长对话先压缩再发送",
+  "turnCard.open": "打开面板"
 }

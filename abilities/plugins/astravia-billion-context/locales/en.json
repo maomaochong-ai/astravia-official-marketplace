@@ -2,6 +2,7 @@
   "name": "Billion Context",
   "description": "Compress long conversations for the model providers you already use in Astravia, with a service that runs on your computer, so they stay within the model's context window.",
   "view.label": "Billion Context",
+  "view.heading": "Long-conversation compression",
   "view.description": "Compress long conversations before they reach your model",
   "view.lead": "Billion Context shortens long conversations before they are sent to your model, so they stay within its context window. Astravia still keeps every message; only what is sent gets shorter.",
   "service.title": "Service",
@@ -75,5 +76,10 @@
   "error.stop": "Billion Context could not stop the service",
   "error.restart": "Billion Context could not restart the service",
   "error.activity": "Billion Context could not read its activity",
-  "error.dashboard": "Billion Context could not open its dashboard"
+  "error.dashboard": "Billion Context could not open its dashboard",
+  "turnCard.saved": "{{tokens}} tokens saved in total",
+  "turnCard.folds.one": "1 compression",
+  "turnCard.folds.other": "{{count}} compressions",
+  "turnCard.idle": "Long conversations are compressed before sending",
+  "turnCard.open": "Open panel"
 }
