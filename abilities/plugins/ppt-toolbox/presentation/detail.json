@@ -3,39 +3,39 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "PowerPoint toolchain",
-      "title": "Create, edit, animate and visually verify PowerPoint decks with a Python toolkit",
-      "description": "The PPT Toolkit gives the agent a runnable Python toolchain (python-pptx + OOXML + LibreOffice rendering) instead of a restrictive template form, so it writes better slides with fewer tokens and can inspect the rendered result itself.",
+      "eyebrow": "PPT Master pipeline + workspace view",
+      "title": "Make presentations with a confirm-first pipeline and watch every project in the workspace view",
+      "description": "PPT Toolkit runs the PPT Master workflow inside Astravia: a browser confirmation page lets you approve or change the design before any slide is written, a live preview follows as SVG slides appear, and the workspace view tracks each project's stage, browser service URL, confirmed design, slides, notes and exported PPTX.",
       "badges": [
-        "Native images, shapes, charts",
-        "Slide transitions and entrance animations",
-        "Zero-loss OOXML editing",
-        "Rendered PNG visual check"
+        "Confirm or modify the design in the browser before generation",
+        "Live preview with a URL reported in chat",
+        "First-class workspace view",
+        "Editable .pptx export"
       ]
     },
     {
       "type": "stats",
-      "title": "What the agent gets",
+      "title": "How the pipeline runs",
       "items": [
         {
-          "value": "10",
-          "label": "toolchain scripts",
-          "description": "doctor, reader, unpack, pack, validate, render, animations, run and the ppt_lib helper library."
+          "value": "3",
+          "label": "confirmation stages",
+          "description": "Audience and canvas, slide plan, then production options — all chosen on the browser page before slides exist."
         },
         {
-          "value": "∞",
-          "label": "design freedom",
-          "description": "python-pptx and raw OOXML escape hatches let the agent express any layout, shape, image or effect — no fixed enum."
+          "value": "Live",
+          "label": "slide preview",
+          "description": "A local Preview Studio serves SVG slides as the agent writes them, with thumbnails, notes and presenter mode."
         },
         {
-          "value": "0",
-          "label": "layout loss on edits",
-          "description": "Unpack → edit only the needed XML → repack preserves masters, themes, images, media, transitions and animations."
+          "value": "1",
+          "label": "workspace view",
+          "description": "See every project's progress, browser URL, design summary, slide preview and exports in one place."
         },
         {
-          "value": "PNG",
-          "label": "visual feedback",
-          "description": "LibreOffice converts slides to PDF and PNG so the agent can look at the real result instead of guessing."
+          "value": "PPTX",
+          "label": "final output",
+          "description": "A standard editable PowerPoint file exported with speaker notes and validation reports."
         }
       ]
     },
@@ -44,8 +44,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "docs",
-        "user_prompt": "Make a 6-page Q4 review deck with a chart and notes.",
-        "assistant_reply": "Built Q4-review.pptx with a chart and fade transitions."
+        "user_prompt": "Make a 6-page Q4 review deck with a chart and speaker notes.",
+        "assistant_reply": "Project created. Confirm the design: http://127.0.0.1:5050 — I'll generate slides, share the preview URL and open the workspace view."
       }
     },
     {
@@ -53,24 +53,24 @@
       "title": "What you can do",
       "items": [
         {
-          "title": "Create rich native slides",
-          "description": "Images with cover/contain fit, rounded corners, transparency and alt text; 50+ shapes; arrows and lines; tables; column/line/pie/doughnut/area/radar charts; rich text runs and speaker notes.",
-          "icon": "solar:presentation-graph-linear"
+          "title": "Confirm before anything is generated",
+          "description": "The agent always reports the browser confirmation page URL in chat. You pick audience, core message, page count, visual style and palette there, and slides are only written after you confirm.",
+          "icon": "solar:checklist-linear"
         },
         {
-          "title": "Transitions and animations",
-          "description": "Inject standard OOXML slide transitions (fade, push, wipe, dissolve, cut, cover) and entrance animations (fade, appear, wipe-up) without rebuilding the file.",
-          "icon": "solar:play-circle-linear"
+          "title": "Reach the browser service from the workspace view",
+          "description": "While the confirmation page or live preview is running, the project page shows a live banner with the exact URL and an Open in new window link, so you never have to copy an address from chat.",
+          "icon": "solar:monitor-linear"
         },
         {
-          "title": "Edit without losing content",
-          "description": "Unpack the .pptx, change only the XML/parts that need it, repack and validate. Existing themes, media, animations and transitions stay intact.",
-          "icon": "solar:pen-new-square-linear"
+          "title": "Review slides inside Astravia",
+          "description": "See the confirmed design summary and palette, flip through rendered slides with a thumbnail strip, read speaker notes and watch the project refresh as new SVGs and exports arrive.",
+          "icon": "solar:gallery-wide-linear"
         },
         {
-          "title": "Verify with real visuals",
-          "description": "Render the deck to PNG with LibreOffice and inspect it, so font fallback, overflow, image crops and chart labels are checked instead of guessed.",
-          "icon": "solar:eye-linear"
+          "title": "Follow the project through to PPTX",
+          "description": "A five-step progress bar (draft, confirming, designing, authoring, exported) shows where the deck stands; exported PPTX files are listed with size and time and open directly from the view.",
+          "icon": "solar:file-check-linear"
         }
       ]
     },
@@ -80,30 +80,34 @@
       "items": [
         {
           "title": "Install and enable",
-          "description": "Install PPT Toolkit from the marketplace. It only requests the skill permission; the Python helper scripts ship inside the skill."
+          "description": "Install PPT Toolkit from the marketplace and enable the bundled PPT Master skill. The workspace view appears in the sidebar."
         },
         {
-          "title": "Run doctor",
-          "description": "In a chat, the agent runs ppt_doctor.py; missing python-pptx/lxml can be installed with --install. LibreOffice is optional for rendering checks."
+          "title": "Ask for a presentation",
+          "description": "Describe the deck in chat. The agent creates a PPT Master project, starts the confirmation page and includes its URL in the reply."
         },
         {
-          "title": "Ask for a deck",
-          "description": "Describe the deck or ask for edits; the agent writes a compact Python build script, validates the .pptx and renders PNGs when available."
+          "title": "Confirm or modify the design",
+          "description": "Open the URL, adjust audience, content, style, palette and production options, and submit. The agent then writes SVG slides and reports the live preview URL."
+        },
+        {
+          "title": "Review and export",
+          "description": "Watch the slides in the workspace view or live preview, request changes in chat, and open the exported .pptx when it appears in Exports."
         }
       ]
     },
     {
       "type": "callout",
       "tone": "info",
-      "content": "PowerPoint files stay standard .pptx packages that open in PowerPoint, WPS and Keynote. The toolkit edits OOXML directly for animations/zero-loss edits and uses python-pptx for creation; anything beyond the helpers can be done with python-pptx or raw XML."
+      "content": "The browser confirmation page and preview run as local services on 127.0.0.1; the port starts at 5050 and advances when busy. Python dependencies for export and validation can be installed by the bundled scripts on first use."
     },
     {
       "type": "links",
       "title": "Learn more",
       "items": [
         {
-          "label": "Toolchain guide, scripts and references",
-          "href": "https://github.com/openvetta/vetta-official-marketplace/blob/main/abilities/plugins/ppt-toolbox/README.md"
+          "label": "PPT Master pipeline, tools and references",
+          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/ppt-toolbox/README.md"
         }
       ]
     }

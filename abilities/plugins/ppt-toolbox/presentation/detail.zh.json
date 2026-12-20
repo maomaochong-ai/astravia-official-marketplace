@@ -3,39 +3,39 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "PowerPoint 工具链",
-      "title": "用 Python 工具链创建、编辑、加动画并渲染验收演示文稿",
-      "description": "PPT工具箱给 Agent 一套可运行的 Python 工具链（python-pptx + OOXML + LibreOffice 渲染），而不是受限的模板表单；让它用更少 token 生成更好的幻灯片，并自己看到渲染结果。",
+      "eyebrow": "PPT Master 流水线 + 工作区视图",
+      "title": "先在浏览器确认方案，再生成幻灯片，并在工作区视图里查看每个项目",
+      "description": "PPT工具箱在 Astravia 里运行 PPT Master 工作流：浏览器确认页面让你在生成任何幻灯片之前确认或修改设计方案，随后提供实时预览，工作区视图则集中展示每个项目的进度、浏览器服务地址、已确认的设计、幻灯片、备注和导出的 PPTX。",
       "badges": [
-        "原生图片、形状、图表",
-        "切换动画与入场动画",
-        "OOXML 零损失编辑",
-        "PNG 渲染视觉验收"
+        "生成前在浏览器确认或修改设计",
+        "对话回复里直接给出实时预览地址",
+        "一等公民的工作区视图",
+        "导出可编辑 .pptx"
       ]
     },
     {
       "type": "stats",
-      "title": "Agent 得到什么",
+      "title": "流水线怎么跑",
       "items": [
         {
-          "value": "10",
-          "label": "个工具链脚本",
-          "description": "doctor、reader、unpack、pack、validate、render、animations、run 与 ppt_lib 辅助库。"
+          "value": "3",
+          "label": "步确认",
+          "description": "受众与画幅、分页方案、制作选项，全部在生成幻灯片之前通过浏览器页面确定。"
         },
         {
-          "value": "∞",
-          "label": "设计自由度",
-          "description": "python-pptx 与 raw OOXML 扩展口让 Agent 表达任意版式、形状、图片与效果，不受固定枚举限制。"
+          "value": "实时",
+          "label": "幻灯片预览",
+          "description": "本地 Preview Studio 随写随看，提供缩略图、备注与演示者模式。"
         },
         {
-          "value": "0",
-          "label": "编辑版式损失",
-          "description": "解包 → 只改需要的 XML → 重打包，保留母版、主题、图片、媒体、切换与动画。"
+          "value": "1",
+          "label": "个工作区视图",
+          "description": "在一个页面里查看每个项目的进度、浏览器地址、设计摘要、幻灯片预览与导出文件。"
         },
         {
-          "value": "PNG",
-          "label": "视觉反馈",
-          "description": "LibreOffice 把幻灯片转成 PDF/PNG，让 Agent 看到真实结果而不是凭空猜测。"
+          "value": "PPTX",
+          "label": "最终产物",
+          "description": "标准、可继续编辑的 PowerPoint 文件，附带演讲备注与校验报告。"
         }
       ]
     },
@@ -44,8 +44,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "docs",
-        "user_prompt": "做一份 6 页季度复盘 PPT，含封面、数据页、图表和备注。",
-        "assistant_reply": "已生成 6 页季度复盘 PPT，含原生图表与动画，校验通过。"
+        "user_prompt": "做一份 6 页季度复盘 PPT，含图表和演讲备注。",
+        "assistant_reply": "已创建项目。请在这里确认或修改设计：http://127.0.0.1:5050 —— 提交后我会生成幻灯片，并发送实时预览地址与工作区视图。"
       }
     },
     {
@@ -53,24 +53,24 @@
       "title": "可以做什么",
       "items": [
         {
-          "title": "创建丰富的原生页面",
-          "description": "图片支持 cover/contain 适配、圆角、透明度与 alt 文本；50+ 形状；箭头与连接线；表格；柱状/折线/饼图/环形/面积/雷达图；富文本片段与演讲备注。",
-          "icon": "solar:presentation-graph-linear"
+          "title": "生成前先确认",
+          "description": "Agent 一定会在对话里给出浏览器确认页面地址。你在页面里选择受众、核心信息、页数、视觉风格和配色，确认之后才会开始写幻灯片。",
+          "icon": "solar:checklist-linear"
         },
         {
-          "title": "切换与入场动画",
-          "description": "直接注入标准 OOXML 切换动画（fade、push、wipe、dissolve、cut、cover）与入场动画（fade、appear、wipe-up），无需重建整个文件。",
-          "icon": "solar:play-circle-linear"
+          "title": "在工作区视图直达浏览器服务",
+          "description": "确认页面或实时预览运行期间，项目页会显示带实时指示的横幅，展示完整地址和「在新窗口打开」链接，无需从对话里复制链接。",
+          "icon": "solar:monitor-linear"
         },
         {
-          "title": "编辑不丢原内容",
-          "description": "解包 .pptx，只改必要的 XML/部件，再重打包并校验；原有主题、媒体、动画与切换全部保留。",
-          "icon": "solar:pen-new-square-linear"
+          "title": "在 Astravia 里审阅幻灯片",
+          "description": "查看已确认的设计摘要与配色，用缩略图条翻阅渲染后的幻灯片，阅读演讲者备注，新 SVG 或导出文件出现时自动刷新。",
+          "icon": "solar:gallery-wide-linear"
         },
         {
-          "title": "用真实画面验收",
-          "description": "用 LibreOffice 把演示文稿渲染成 PNG 再检查，字体回退、文字溢出、图片裁切和图表标签不再靠猜。",
-          "icon": "solar:eye-linear"
+          "title": "跟进项目直到导出 PPTX",
+          "description": "五步进度条（草稿、确认设计、设计规划、编写幻灯片、已导出）显示项目所处阶段；导出的 PPTX 列出大小与时间，可直接从视图打开。",
+          "icon": "solar:file-check-linear"
         }
       ]
     },
@@ -80,30 +80,34 @@
       "items": [
         {
           "title": "安装并启用",
-          "description": "从能力市场安装 PPT工具箱。它只申请 Skill 权限；Python 辅助脚本随 Skill 一起附带。"
+          "description": "从能力市场安装 PPT工具箱，并启用随包的 PPT Master 技能，侧边栏会出现工作区视图。"
         },
         {
-          "title": "运行 doctor",
-          "description": "在对话里让 Agent 运行 ppt_doctor.py；缺少的 python-pptx/lxml 可用 --install 安装。LibreOffice 用于可选的渲染检查。"
+          "title": "在对话里提出演示文稿需求",
+          "description": "描述主题与素材。Agent 创建 PPT Master 项目、启动确认页面，并在回复里附上页面地址。"
         },
         {
-          "title": "提出演示文稿需求",
-          "description": "说明主题、素材或修改要求；Agent 会写一段紧凑的 Python 构建脚本，校验 .pptx，并在可用时渲染 PNG。"
+          "title": "确认或修改设计方案",
+          "description": "打开页面，调整受众、内容、风格、配色与制作选项并提交；随后 Agent 生成 SVG 幻灯片，并给出实时预览地址。"
+        },
+        {
+          "title": "审阅并导出",
+          "description": "在工作区视图或实时预览里查看幻灯片，在对话中提出修改，导出完成后在「导出文件」里直接打开 .pptx。"
         }
       ]
     },
     {
       "type": "callout",
       "tone": "info",
-      "content": "演示文稿始终是标准 .pptx，可在 PowerPoint、WPS、Keynote 打开。工具链用 OOXML 直接编辑来做动画与零损失修改，用 python-pptx 创建；辅助库之外的能力可直接用 python-pptx 或原始 XML 实现。"
+      "content": "浏览器确认页面与预览运行在本机 127.0.0.1 上，端口从 5050 开始、被占用时自动顺延。导出与校验所需的 Python 依赖可由随包脚本在首次使用时安装。"
     },
     {
       "type": "links",
       "title": "了解更多",
       "items": [
         {
-          "label": "工具链说明、脚本与速查文档",
-          "href": "https://github.com/openvetta/vetta-official-marketplace/blob/main/abilities/plugins/ppt-toolbox/README.md"
+          "label": "PPT Master 流水线、工具与参考文档",
+          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/ppt-toolbox/README.md"
         }
       ]
     }

@@ -1,0 +1,161 @@
+# PPT Toolkit UI 设计规范
+
+> 修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 或外部预览服务 `server/preview-studio/ui.html` 前先读完本文。
+> 插件内界面以宿主主题 token 为唯一颜色来源；外部浏览器预览页是独立文档，使用本文定义的等价中性令牌。
+
+---
+
+## 0. 适用范围
+
+- 工作区视图 `deckboard`：`src/features/ppt-toolbox/components/**`、`src/shared/components/**`、`src/style.css`。
+- 外部浏览器服务预览页：`server/preview-studio/ui.html`（由 `server/preview-studio/server.mjs` 提供）。
+- 任何包含 `className=` 或页面样式的 React / HTML 文件。
+
+---
+
+## 1. 设计原则
+
+1. **文档优先，界面退后。** 用户打开这个插件的第一目标是看到最终交付的 PPT 文件和每一页幻灯片。工具栏、元数据和流程说明都要让位于文档本身，不用大面积主色、渐变或装饰图形抢焦点。
+2. **中性纸面分层。** 层级靠宿主 token 混合出的明度台阶表达：`canvas → surface → raised → inset → well`。普通卡片、面板、按钮不使用投影，不使用装饰边框；只有真正悬浮的层（菜单 / 弹层 / toast）允许 `--ppt-shadow-pop`。
+3. **企业级克制。** 不使用毛玻璃 / `backdrop-filter`、不使用彩色渐变、不使用霓虹发光、不使用大圆角（禁 `rounded-3xl`）和任意像素圆角。每屏只保留一个实心主按钮。
+4. **一致的字号与间距。** 最小字号 11px；正文 12.5px；卡片标题 13–14px；页面标题 20px。间距走 4 / 8 / 12 / 16 / 20 / 24px 阶梯，默认节奏 8px。
+5. **真实状态，不伪造结果。** 未生成的导出显示明确的等待说明和下一步，不用假进度条；错误用语义色展示并给出重试。
+
+---
+
+## 2. 颜色令牌
+
+### 2.1 插件内（`.ppt-root`，`src/style.css`）
+
+全部从宿主语义 token 派生，随 `[data-theme]` / `[data-mode="dark|light"]` 自动切换：
+
+| 用途 | 令牌 | 来源 |
+| --- | --- | --- |
+| 画布底 | `--ppt-canvas` | `var(--background)` |
+| 面板纸面（左右栏共用） | `--ppt-surface` | `var(--card)` |
+| 卡片 / 列表容器 | `--ppt-raised` | 浅 `color-mix(card 95%, foreground 5%)`；暗 `color-mix(card 92%, foreground 8%)` |
+| 内嵌槽 / 输入框 / 缩略图轨道 | `--ppt-inset` | 浅 `color-mix(card 90%, foreground 10%)`；暗 `color-mix(card 85%, foreground 15%)` |
+| 深槽 / 进度轨道 | `--ppt-well` | 浅 `color-mix(card 86%, foreground 14%)`；暗 `color-mix(card 78%, foreground 22%)` |
+| 浮层 | `--ppt-popover` | 浅 `var(--popover)`；暗 `--ppt-raised` |
+| 悬停水痕 | `--ppt-wash` / `--ppt-wash-strong` | `foreground` 6% / 10% |
+| 主 / 次 / 弱文字 | `--ppt-ink` / `--ppt-ink-soft` / `--ppt-ink-faint` | `foreground` / `color-mix(foreground 80%, card)` / `muted-foreground` |
+| 细线 / 必要线 | `--ppt-line-soft` / `--ppt-line` | `color-mix(border 58%, transparent)` / `border` |
+| 主强调色 | `--ppt-accent` / `--ppt-accent-soft` | `var(--primary)` / `color-mix(primary 14%, card)` |
+| 弹层投影 | `--ppt-shadow-pop` | 宿主 `var(--shadow-xl)`；其余场景恒为 `none` |
+
+### 2.2 外部预览页（`ui.html`）
+
+外部页不在宿主 DOM 内，使用一组等价的中性令牌，同时提供 light / dark 两套，默认跟随 `prefers-color-scheme`，用户可手动切换并记住：
+
+| 语义 | Light | Dark |
+| --- | --- | --- |
+| `--bg` 画布 | `#eef0f3` | `#0b0d10` |
+| `--surface` 纸面 | `#ffffff` | `#13161b` |
+| `--panel` 侧栏 | `#f7f8fa` | `#101317` |
+| `--inset` 内嵌槽 | `#eef0f3` | `#1a1e25` |
+| `--line-soft` / `--line` | `#e7eaee` / `#d9dde4` | `#1f242c` / `#2a303a` |
+| `--ink` / `--muted` / `--faint` | `#111318` / `#5f6773` / `#8b93a0` | `#eef1f5` / `#98a2b0` / `#6c7685` |
+| `--accent`（选中/主操作） | `#181b22` | `#f1f3f6` |
+| `--accent-ink`（主操作文字） | `#ffffff` | `#111318` |
+| `--ok` 在线状态 | `#1d8a55` | `#4ade80` |
+| `--danger` 退出/错误 | `#c0392b` | `#f87171` |
+
+外部页只允许出现上表颜色与语义色；不允许新增彩色渐变、霓虹发光或额外主色。
+
+### 2.3 语义色白名单
+
+| 语义 | 背景 | 文字 |
+| --- | --- | --- |
+| 成功 / 在线 | `bg-emerald-500/12` | `text-emerald-600 dark:text-emerald-400` |
+| 警告 / 等待 | `bg-amber-500/15` | `text-amber-700 dark:text-amber-400` |
+| 错误 | `bg-red-500/10` | `text-red-600 dark:text-red-400` |
+
+主色底上的文字一律 `text-primary-foreground`，不得写死白色。
+
+---
+
+## 3. 圆角、阴影与层次
+
+| 元素 | 圆角 |
+| --- | --- |
+| 面板 / 卡片 / 侧栏 | 10px（`rounded-xl`） |
+| 按钮 / 输入框 / 小控件 | 6px（`rounded-lg`） |
+| 徽章 / 小图标容器 / 页号色块 | 4px（`rounded`） |
+| 胶囊 / 开关 | `rounded-full` |
+
+- 主纸面、卡片、侧栏、按钮无 `shadow-*`；唯一例外是舞台上的幻灯片缩略图和弹层。
+- 不使用 `border` 作为卡片轮廓；只有在独立面板之间、输入框聚焦或必要分隔时才使用 `--ppt-line-soft` 细线。
+- 同阶底色不得嵌套：`--ppt-inset` 容器内不再放 `--ppt-inset` 控件。
+
+---
+
+## 4. 间距与布局
+
+- 工作区整体：左侧项目栏 248px（窄宽裁为抽屉或收窄），右侧主纸面弹性滚动；主纸面内容区最大宽度 1120px，`padding: 24px 20px`，`gap: 16px`。
+- 工作区主页自上而下：
+  1. **顶栏**：项目名 / 路径 / 状态标签 / 刷新操作，附阶段步骤与流程提示；
+  2. **交付文件区**：最终生成的 `.pptx` 最优先展示，文件名、大小、修改时间与「打开」按钮直接可见；没有时显示等待生成的空状态；
+  3. **预览与摘要网格**：左侧幻灯片预览（大画面舞台 + 缩略图条 + 演讲者备注），右侧已确认设计摘要与配色；
+  4. **实时服务横幅**：确认页或实时预览地址与外链按钮（新窗口打开，不申请 shell 权限）。
+- 外部预览页：
+  - 48px 顶栏：品牌标识、在线状态、项目名、视图控制（缩略图 / 总览 / 备注 / 主题）、缩放组、主操作「演示」与「退出」；
+  - 左侧 216px 缩略图栏 + 中央舞台 + 右侧 272px 备注栏；
+  - 底部 26px 状态栏：快捷键提示与实时状态；
+  - 视口 ≤ 1120px 隐藏备注栏（可通过顶栏按钮以抽屉方式打开），≤ 860px 隐藏缩略图栏，≤ 640px 收起按钮文字只留图标。
+- 断点用容器查询或 `@media (max-width: …)`；窄宽下不得横向裁切主操作。
+
+---
+
+## 5. 字体与字号
+
+- 字体栈：`-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`；编号/数值使用等宽 `var(--font-mono)` 或系统等宽回退。
+- 顶栏标题 13px / 700；副标题 11px / 400。
+- 页面/项目标题 20px / 700；分区标题 14px / 700；卡片标题 13px / 700。
+- 正文 12.5px；辅助说明 11–12px；徽章最小 11px（**禁止 10px / 9px**）。
+- 行高：正文 1.55–1.7；标题 1.3。
+
+---
+
+## 6. 图标
+
+- 插件内统一用 Solar 图标（Iconify 的 `solar` 集合，采用 `-bold` 风格），默认 14–16px，与文字基线对齐。
+- 外部预览页使用内联 Lucide 风格线性 SVG，15–16px，`stroke="currentColor"`，`stroke-width="1.8"`。
+- 彩色图标只用于语义动作；徽章类图标不得贴边，统一留 8px 内边距体系。
+
+---
+
+## 7. 组件与交互纪律
+
+- 所有 `.tsx` 生产文件位于 `features/*/components/` 或 `shared/components/`，一个文件一个主组件；根目录 `index.tsx` 只做装配。
+- 按钮统一使用 `src/shared/components/button.tsx`：
+  - 变体 `primary | secondary | ghost`；尺寸 `sm | md | icon`；
+  - 相同操作组最多一个 `primary`；图标按钮必须带 `title` 与 `aria-label`。
+- 可点击列表行 / 缩略图 / 分段控件必须有 hover 反馈（换底色或水痕），不改变布局尺寸。
+- 输入框搜索：使用 inset 底色、无边框、focus 显示强调细线；不得用边框堆叠。
+- 幻灯片舞台：中性画布底 + 极淡点阵或纯色，不用棋盘格透明背景与 `shadow-lg` 装饰；舞台按幻灯片实际画幅比例自适应（缺省 16:9）；幻灯片本身允许一层轻投影，表现真实纸面。
+- 幻灯片缩略图：16:9 比例、4px 圆角、无边框；选中态使用强调色 2px 外框或左侧强调条。
+- 外部预览页缩略图与总览卡片同样遵守：无边框卡片、hover 升一档底色、选中态仅用细强调色描边。
+- 禁用 `ui.tsx` / `utils.tsx` / `primitives.tsx` 这类容器文件。
+
+---
+
+## 8. 状态
+
+- Loading：使用低对比骨架块，不使用转圈大图标遮挡内容。
+- Empty：图标 + 一句标题 + 一句下一步说明；不使用虚线大边框卡片。
+- Error：语义色错误横幅 + 重试按钮；不得吞掉错误。
+- Live：顶部状态点 + 文案「实时」；SSE 断开时切换为「重连中」，不伪造在线。
+- `prefers-reduced-motion: reduce` 时关闭所有动画。
+
+---
+
+## 9. 提交前 Checklist
+
+- [ ] 无硬编码界面主色；插件内只用宿主 token，外部页只用第 2.2 节令牌。
+- [ ] 无 `backdrop-filter` / `backdrop-blur` / 渐变背景 / 霓虹发光。
+- [ ] 无 `rounded-3xl` 和任意像素圆角；卡片无 `border`、无 `shadow-*`。
+- [ ] 无 `text-[10px]` / `text-[9px]` 等低于 11px 的字号。
+- [ ] 主操作按钮每屏最多一个；所有图标按钮有 `aria-label` / `title`。
+- [ ] 工作区视图能自动扫描到 `exports/*.pptx` 并在首屏展示最终 PPT 文件。
+- [ ] 外部预览页保持原有键盘快捷键、主题切换、实时刷新与退出行为。
+- [ ] `npm run check`、`npm test`、`npm run build` 与仓库 `node --test tests/*.test.mjs` 通过。

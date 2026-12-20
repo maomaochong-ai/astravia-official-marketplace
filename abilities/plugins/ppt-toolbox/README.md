@@ -1,51 +1,58 @@
 # PPT Toolkit（PPT工具箱）
 
-面向 AI 的可运行 PowerPoint 工具链。插件本身是 Skill 载体：生成/编辑/动画/渲染逻辑全部在
-`agent/skills/ppt-authoring/` 的 Python 脚本与速查文档里，AI 通过 `SKILL_DIR` 直接调用，
-不再受固定 JSON 版式限制。
-
-## 能力（`agent/skills/ppt-authoring/scripts/`）
-
-| 脚本 | 用途 |
-| --- | --- |
-| `ppt_doctor.py` | 检查 `python-pptx`、`lxml`、`Pillow`、LibreOffice、`pdftoppm`/`mutool`；`--install` 安装 Python 依赖 |
-| `ppt_reader.py` | 只读大纲或指定单页、备注、图片/表格数量、切换/动画标记 |
-| `ppt_unpack.py` / `ppt_pack.py` | 解包 / 重新打包 `.pptx`（路径安全、原子写） |
-| `ppt_validate.py` | ZIP/XML、关系可达、幻灯片元素顺序、形状 id、timing 目标校验 |
-| `ppt_render.py` | LibreOffice 转 PDF → PNG，供 AI/人工看图验收 |
-| `ppt_animations.py` | 注入/清除切换动画（fade/push/wipe/dissolve/cut/cover）与基础入场动画（fade/appear/wipe-up） |
-| `ppt_lib.py` | python-pptx 辅助库：图片 cover/contain 适配/透明度/圆角/altText、形状、线条/箭头/阴影、富文本 runs、表格、图表、备注、删/移页 |
-| `ppt_run.py` | 运行 `from ppt_lib import *` 的构建脚本 |
-
-`references/` 提供 `create.md`、`editing.md`、`animations.md`、`validate-and-render.md`、`troubleshooting.md`。
+在 Astravia 里运行 PPT Master 流水线的插件：先在浏览器确认设计方案，再生成 SVG 幻灯片并实时预览，最后导出可编辑 PPTX；工作区视图集中展示每个项目的进度、浏览器服务地址、设计摘要、幻灯片与导出文件。
 
 ## 随包能力
 
-- **`ppt-master` Skill**（`agent/skills/ppt-master/`）：完整设计优先工作流——浏览器两阶段确认页（`scripts/confirm_ui/server.py`，默认 5050/5051）、视觉系统与模板、SVG 幻灯片、实时预览、动画、导出可编辑 PPTX。
-- **Preview Studio**（`agent/preview_studio/`）：零依赖 Node 预览/演示服务（默认 5050，自动顺延端口）——监听 `svg_output/` 实时刷新，自动内嵌 `data-icon` 图标与项目图片；提供缩略图栏、全览网格（G）、演讲者备注（N）、缩放/平移、搜索、演示模式（F，含进度条与计时）、深浅主题与 SSE 实时刷新。
-  ```bash
-  node "$SKILL_DIR/../../preview_studio/server.mjs" <project_dir> [--port 5050] [--no-browser]
-  ```
-  健康检查 `GET /api/health`；`POST /api/exit` 或在页面点 Exit 停止服务。
-脑图/动画未封装的能力可在脚本中直接使用 python-pptx 或 raw OOXML（`unpack`/`pack`）扩展。
+- **`ppt-master` Skill**（`agent/skills/ppt-master/`）：默认入口与完整设计优先工作流——浏览器三阶段确认页（`scripts/confirm_ui/server.py`）、视觉系统与模板、SVG 幻灯片、实时预览（`server/preview-studio/server.mjs`）、动画与导出可编辑 PPTX。
+- **`ppt-authoring` Skill**（`agent/skills/ppt-authoring/`）：底层 python-pptx/OOXML 工具链与速查文档；默认隐藏，由 `ppt-master` 按需加载。
 
-## 插件入口
+## 宿主工具
 
-`src/index.tsx` 只保留空的 `definePlugin` 激活入口（清单要求模块化插件必须有入口）；旧版 JS
-`ppt_create / ppt_read / ppt_edit`、固定 Deck JSON 标准与工作区视图已移除，避免限制 AI、减少包体与混淆。
+| 工具 | 用途 |
+| --- | --- |
+| `ppt_browser_service` | 读取项目正在运行的确认页 / 实时预览锁文件，返回精确 URL 与可直接发给用户的提示文案（浏览器由服务自身打开） |
+| `ppt_project_status` | 查看项目的阶段、确认摘要、浏览器服务、幻灯片与导出文件 |
+| `ppt_show_workspace` | 打开工作区视图并聚焦到指定项目 |
+
+`ppt-master` 技能文档与工具说明约束 Agent：启动确认页或实时预览后调用 `ppt_browser_service`，并在对话回复里给出确切地址；创建项目、完成确认与导出后调用 `ppt_show_workspace`。
+
+## 工作区视图
+
+`src/features/ppt-toolbox/` 实现工作区视图（view id：`deckboard`）：
+
+- 左侧项目列表：扫描当前会话目录下的 PPT Master 项目（`projects/*`、`design_spec.md` / `spec_lock.md` 标记），显示阶段与运行中的服务指示。
+- 项目页：顶栏阶段步骤与提示、导出文件列表（首屏优先展示最终 PPTX）、幻灯片预览与已确认设计摘要、底部浏览器服务横幅（实时地址 + 新窗口打开链接）。
+- 自动刷新：监听目录变化、刷新事件与 10 秒轮询（页面隐藏时暂停）；导出文件可直接用宿主预览器打开。
+
+## 源码结构
+
+```text
+src/
+  index.tsx                  插件激活：注册运行时、工具与工作区视图
+  runtime.ts                 工作区视图与 React 组件可用的运行时桥
+  domain/                    文件路径、项目扫描与阶段推导、确认状态解析、SVG 资源内联
+  tools/                     ppt_project_status / ppt_browser_service / ppt_show_workspace
+  shared/events/             刷新与聚焦事件
+  features/ppt-toolbox/      工作区视图组件与 hooks
+  style.css                  Tailwind + Iconify 样式入口
+```
 
 ## 权限
 
 | 权限 | 用途 |
 | --- | --- |
-| `agent.skills.control` | 加载随包提供的 `ppt-authoring` Skill |
+| `ui.slot.workspace-view` | 注册工作区视图 |
+| `agent.tools.register` / `agent.toolHandler.execute` | 注册并执行三个宿主工具 |
+| `agent.skills.control` | 加载随包 Skill |
+| `fs.read` / `fs.write` | 读取项目文件与锁文件 |
 
 ## 开发
 
 ```bash
 npm install
 npm run check      # tsc --noEmit
-npm test           # manifest 回归测试
+npm test           # vitest
 npm run build      # Module Federation 入口产物（dist/ 不提交）
 ```
 
