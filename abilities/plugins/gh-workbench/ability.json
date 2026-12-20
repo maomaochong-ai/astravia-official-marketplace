@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "gh-workbench",
-  "version": "0.0.6",
+  "version": "0.3.1",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -20,7 +20,7 @@
     "i18n": {
       "zh": {
         "name": "GitHub 工作台",
-        "description": "一个页面看清所有等你处理的 PR 和 Issue，点一条就在它自己的克隆里交给 AI。",
+        "description": "一个页面看清所有等你处理的 PR 和 Issue，点一条就在它自己的克隆里交给 AI：审查、修 CI、诊断、起草回复或直接处理 Issue。",
         "tags": [
           "GitHub",
           "拉取请求",
@@ -37,5 +37,6 @@
         ]
       }
     }
-  }
+  },
+  "description": "See every pull request and issue waiting on you across your repositories, then hand one to the AI in its own clone with the PR, CI and review context already filled in."
 }
