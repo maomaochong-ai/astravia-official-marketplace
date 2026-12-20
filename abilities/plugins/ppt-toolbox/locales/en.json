@@ -47,7 +47,7 @@
   "tool.edit.success": "Updated {{name}} ({{slides}} slides)",
   "layout.custom": "Custom",
   "skill.name": "PPT Toolkit",
-  "skill.description": "Create, edit, animate and visually verify PowerPoint (.pptx) files with a Python toolchain (python-pptx + OOXML).",
+  "skill.description": "Low-level python-pptx/OOXML helper toolbox used by the pipeline; not for creating a new deck when PPT Master is available.",
   "skill.master.name": "PPT Master",
-  "skill.master.description": "Full design-first presentation workflow: browser confirmation page, visual system selection, SVG slides, live preview, template filling and animations."
+  "skill.master.description": "Default PPT pipeline — browser confirmation page → SVG slides → live preview in the browser → editable PPTX export."
 }

@@ -47,7 +47,7 @@
   "tool.edit.success": "已更新 {{name}}（{{slides}} 页）",
   "layout.custom": "自定义",
   "skill.name": "PPT工具箱",
-  "skill.description": "用 Python 工具链创建、编辑、加动画并渲染验收 PowerPoint 演示文稿（.pptx）。",
+  "skill.description": "流水线底层的 python-pptx/OOXML 辅助工具；新建整套演示文稿请使用 PPT Master，不要直接用它。",
   "skill.master.name": "PPT Master 演示工作流",
-  "skill.master.description": "完整演示文稿工作流：浏览器确认设计方案、视觉系统选择、SVG 幻灯片、实时预览、模板填充与动画。"
+  "skill.master.description": "默认 PPT 制作流水线：浏览器确认设计方案 → SVG 幻灯片 → 浏览器实时预览 → 导出可编辑 PPTX。"
 }
