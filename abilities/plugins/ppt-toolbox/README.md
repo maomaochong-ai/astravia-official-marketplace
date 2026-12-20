@@ -8,7 +8,7 @@
 - **`ppt_create`**：按 Deck 标准生成 `.pptx` 与 `.deck.json`；默认拒绝覆盖已有文件，缺失图片只告警并生成占位。
 - **`ppt_read`**：读回 Deck 与逐页大纲；优先 `.deck.json`，外部 PPTX 走文本层导入（含表格、图表与备注）。
 - **`ppt_edit`**：按页执行小操作（替换/插入/追加/删除/移动页面、备注、标题、主题、尺寸）后重新生成；外部 PPTX 必须明确同意 `allowLossyImport` 才会重排。
-- **PPT 工具箱视图**（`ui.slot.workspace-view`）：扫描当前会话工作目录里的 `.pptx`，展示大纲并按 Deck 自己的配色逐页预览。
+- **PPT 工具箱视图**（`ui.slot.workspace-view`）：扫描当前会话工作目录里的 `.pptx`，展示大纲并按 Deck 自己的配色逐页预览；`ppt_create` / `ppt_edit` 写入成功后自动打开并选中新稿件。先问清主题/受众/页数/风格再动手（由 `ppt-authoring` Skill 强制）。
 - **`ppt-authoring` Skill**：标准的完整字段表、工作流与写作约束。
 
 ## 统一标准
