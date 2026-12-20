@@ -12,10 +12,11 @@
 | 工具 | 用途 |
 | --- | --- |
 | `ppt_browser_service` | 读取项目正在运行的确认页 / 实时预览锁文件，返回精确 URL 与可直接发给用户的提示文案（浏览器由服务自身打开） |
+| `ppt_wait_confirmation` | 在插件工具内等待确认页当前阶段提交（轮询 `confirm_ui/result.json`），保持当前回合等待并在确认后继续，不占用终端 |
 | `ppt_project_status` | 查看项目的阶段、确认摘要、浏览器服务、幻灯片与导出文件 |
 | `ppt_show_workspace` | 打开工作区视图并聚焦到指定项目 |
 
-`ppt-master` 技能文档与工具说明约束 Agent：启动确认页或实时预览后调用 `ppt_browser_service`，并在对话回复里给出确切地址；创建项目、完成确认与导出后调用 `ppt_show_workspace`。
+`ppt-master` 技能文档与工具说明约束 Agent：用 `--daemon` 非阻塞启动确认页或实时预览后调用 `ppt_browser_service`，在对话回复里给出确切地址，然后调用 `ppt_wait_confirmation` 等待确认页提交；**不要在终端运行 `--wait` / `--wait-only` 阻塞等待**（宿主会中断长时间阻塞的终端会话）。工具在插件 handler 内轮询 `confirm_ui/result.json`，确认后在同一回合继续。创建项目、完成确认与导出后调用 `ppt_show_workspace`。
 
 ## 工作区视图
 
@@ -32,8 +33,8 @@
 src/
   index.tsx                  插件激活：注册运行时、工具与工作区视图
   runtime.ts                 工作区视图与 React 组件可用的运行时桥
-  domain/                    文件路径、项目扫描与阶段推导、确认状态解析、SVG 资源内联
-  tools/                     ppt_project_status / ppt_browser_service / ppt_show_workspace
+  domain/                    文件路径、项目扫描与阶段推导、确认状态解析与确认等待、SVG 资源内联
+  tools/                     ppt_project_status / ppt_browser_service / ppt_wait_confirmation / ppt_show_workspace
   shared/events/             刷新与聚焦事件
   features/ppt-toolbox/      工作区视图组件与 hooks
   style.css                  Tailwind + Iconify 样式入口
@@ -44,7 +45,7 @@ src/
 | 权限 | 用途 |
 | --- | --- |
 | `ui.slot.workspace-view` | 注册工作区视图 |
-| `agent.tools.register` / `agent.toolHandler.execute` | 注册并执行三个宿主工具 |
+| `agent.tools.register` / `agent.toolHandler.execute` | 注册并执行四个宿主工具 |
 | `agent.skills.control` | 加载随包 Skill |
 | `fs.read` / `fs.write` | 读取项目文件与锁文件 |
 

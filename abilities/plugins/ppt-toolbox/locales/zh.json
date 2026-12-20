@@ -12,6 +12,8 @@
   "view.projectCount": "共 {{count}} 个项目",
   "view.edit": "继续编辑",
   "view.editPrompt": "请继续编辑 PPT 项目「{{title}}」：",
+  "view.editPromptCopied": "已复制修改指令，粘贴到对话框即可继续编辑。",
+  "view.editPromptCopyFailed": "无法自动复制修改指令，请直接在对话框输入修改需求继续编辑。",
   "view.empty.title": "这个工作区里还没有 PPT 项目",
   "view.empty.hint": "让 Agent 做一份演示文稿即可：它会按 PPT Master 流水线创建项目，并在回复里给出浏览器页面地址，确认设计方案后再生成幻灯片。",
   "view.empty.step.confirm": "在浏览器页面确认或修改设计方案",
