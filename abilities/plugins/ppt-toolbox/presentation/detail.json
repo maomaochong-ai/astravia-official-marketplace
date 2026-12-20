@@ -79,7 +79,7 @@
         },
         {
           "title": "Authoring guidance built in",
-          "description": "The bundled ppt-authoring Skill documents every field, the workflow and rules for concise slides, so the agent writes a valid deck the first time.",
+          "description": "Two Skills ship inside: ppt-master runs the full design-first workflow (browser confirmation page, visual styles, SVG slides, live preview, templates, animations), and ppt-authoring documents every ppt-deck/v1 field for the quick JSON tools.",
           "icon": "solar:book-bookmark-linear"
         }
       ]
