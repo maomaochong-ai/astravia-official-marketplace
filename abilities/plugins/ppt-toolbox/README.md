@@ -5,7 +5,7 @@
 ## 随包能力
 
 - **`ppt-master` Skill**（`agent/skills/ppt-master/`）：默认入口与完整设计优先工作流——浏览器三阶段确认页（`scripts/confirm_ui/server.py`）、视觉系统与模板、SVG 幻灯片、实时预览（`server/preview-studio/server.mjs`）、动画与导出可编辑 PPTX。
-- **`ppt-authoring` Skill**（`agent/skills/ppt-authoring/`）：底层 python-pptx/OOXML 工具链与速查文档；默认隐藏，由 `ppt-master` 按需加载。
+- **`ppt-authoring` Skill**（`agent/skills/ppt-authoring/`）：底层 python-pptx/OOXML 工具链与速查文档（doctor、读取、解包/打包、渲染与构建辅助）；默认隐藏，由 `ppt-master` 按需加载。切换/对象动画与交付结构校验统一由 `ppt-master` 的 `scripts/pptx_motion_patch.py` 和 `scripts/pptx_delivery_check.py` 提供。
 
 ## 宿主工具
 
@@ -21,8 +21,9 @@
 
 `src/features/ppt-toolbox/` 实现工作区视图（view id：`deckboard`）：
 
-- 左侧项目列表：扫描当前会话目录下的 PPT Master 项目（`projects/*`、`design_spec.md` / `spec_lock.md` 标记），显示阶段与运行中的服务指示。
-- 项目页：顶栏阶段步骤与提示、导出文件列表（首屏优先展示最终 PPTX）、幻灯片预览与已确认设计摘要、底部浏览器服务横幅（实时地址 + 新窗口打开链接）。
+- 左侧项目列表：扫描当前会话目录下的 PPT Master 项目（`projects/*`、`design_spec.md` / `spec_lock.md` 标记），跳过随包技能模板与 schema，显示阶段与运行中的服务指示。
+- 项目页：顶栏阶段步骤与提示、导出文件列表（首屏优先展示最终 PPTX）、幻灯片预览与已确认设计摘要、底部浏览器服务横幅（实时地址 + 新窗口打开链接）；不展示项目路径，随宿主明暗主题切换。
+- 二次编辑：演讲者备注可在预览区直接修改并写回项目原有备注格式；顶栏「继续编辑」把修改提示填入对话输入栏，让 Agent 继续调整幻灯片与导出。
 - 自动刷新：监听目录变化、刷新事件与 10 秒轮询（页面隐藏时暂停）；导出文件可直接用宿主预览器打开。
 
 ## 源码结构
