@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "viral-topic-distill",
-  "version": "0.2.72",
-  "icon": "assets/icon.png",
+  "version": "0.2.73",
+  "icon": "agent/skills/viral-topic-distill/assets/icon.png",
   "detail": {
     "format": "blocks",
     "path": "detail.json",
