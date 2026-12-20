@@ -44,8 +44,8 @@
       "showcase": {
         "template": "chat-over-canvas",
         "canvas": "docs",
-        "user_prompt": "Build a six-page Q4 review deck with a cover image, stats, a chart, notes and fade animations.",
-        "assistant_reply": "Built Q4-review.pptx with native shapes, table and chart, added fade transitions, validated it and rendered PNG previews."
+        "user_prompt": "Make a 6-page Q4 review deck with a chart and notes.",
+        "assistant_reply": "Built Q4-review.pptx with a chart and fade transitions."
       }
     },
     {
