@@ -2,14 +2,14 @@
 
 > 修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 前必读。
 > 单一事实源：宿主主题 token + `src/style.css` 中 `.bc-root` 的语义变量。
-> 本插件只有三个界面：工作区完整面板（workspace view）、能力详情页状态条（ability detail slot）、
-> 对话底部 turn 卡（turn card）。三者共用同一套 token、组件、间距与图标。
+> 本插件有四个界面：工作区概览（workspace view）、完整面板（`dashboard` 工作区视图，从概览或 turn 卡打开）、
+> 能力详情页状态条（ability detail slot）、对话底部 turn 卡（turn card）。四者共用同一套 token、组件、间距与图标。
 
 ---
 
 ## 0. 触发场景
 
-- 修改 `src/features/workspace/**`、`src/features/service/**`、`src/features/activity/**`、
+- 修改 `src/features/workspace/**`、`src/features/dashboard/**`、`src/features/service/**`、`src/features/activity/**`、
   `src/features/providers/**`、`src/features/conversation/**`、`src/shared/**`、`src/style.css`
 - 修改任何含 `className=` 的 TSX
 - 修改代理配置与对话可见性（`compress.visibilityMarkers`、turn card）
@@ -40,7 +40,8 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 1. 在生成的代理配置中写 `compress.visibilityMarkers: false`，让代理不再把原始标记文本注入对话；
 2. 注册 `turn card`（`registerTurnCard`，作用域 `conversation` / `project`），在消息列表底部用一张
-   **单行卡片** 呈现压缩状态与累计节省，作为对话里的唯一压缩界面。
+   卡片呈现压缩状态、累计节省与净节省 / 请求次数 / 缓存命中三个事实胶囊，作为对话里的唯一压缩界面。
+   卡片铺满宿主底部容器内容宽度（不自己加 `px-*` 或 `max-w-*`），左右边缘与对话消息列对齐。
 
 不要在文档、文案或 UI 里承诺「重绘了那条文本」——原始标记已不存在。
 
@@ -102,7 +103,7 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 - 纯底色分层，无投影：`canvas` → `surface`（面板 `.bc-panel`）→ `raised`（瓦片 `.bc-tile` / 统计块）→ `inset`（胶囊、内嵌槽）→ `well`（进度轨道）。
 - 同阶不嵌套：`--bc-inset` 内不再放 inset 底色控件；面板用 `--bc-surface`，内部瓦片用 `--bc-raised`，瓦片内控件用 `--bc-inset`。
-- 一屏一个焦点：活动统计里「已节省 Token」是唯一的强调瓦片（`--bc-accent-soft` 底 + 强调色大数字），其余数字退后一档。
+- 一屏一个焦点：概览活动统计与完整面板顶部摘要里「已节省 Token」是唯一的强调位置（强调色大数字），其余数字退后一档。完整面板顶部的三枚事实胶囊（净节省 / 压缩次数 / 平均每次）放右侧，宽度固定 `sm:w-[430px]`，不放大会截断数值。
 - 唯一阴影：弹层/toast 才用 `--bc-shadow-pop`。
 
 ---
@@ -151,7 +152,7 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 - 开关统一使用 `src/shared/components/toggle.tsx`（`role="switch"`）。
 - 列表行 hover 必须换一档底色或水痕，不改变尺寸；disabled 用 `opacity-50` + `cursor-not-allowed`。
 - 所有交互控件有 `:focus-visible` 轮廓（`.bc-focus`）。
-- 对话 turn 卡是单行信息条：图标块 + 两行文案 + 右对齐「打开」按钮；不属于压缩状态时返回 `null`，不占位。
+- 对话 turn 卡：`.bc-panel` 横条（图标块 + 标题行与右对齐「打开」按钮 + 摘要行 + 事实胶囊行）；不属于压缩状态时返回 `null`，不占位。
 
 ---
 
@@ -179,3 +180,4 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 ## 11. 变更记录
 
 - v1（2026-12-21）：首版。确立宿主 token 派生体系、纯底色层级、Solar 图标封装、对话可见性策略（关闭原始标记 + turn card）。
+- v2（2026-12-21）：「打开完整面板」改为插件内 `dashboard` 工作区视图（`sidebar: false`，不改浏览器外开上游页面）：页头返回概览 / 刷新与时间、摘要焦点块、8 项统计瓦片、按协议分布 + 服务信息、全部对话列表（含上下文双段进度条与压缩细节）。turn card 铺满对话列并补充事实胶囊。
