@@ -5,7 +5,7 @@
   "view.description": "Viral topic distillation and post remake planning",
   "tab.label": "Viral Topics",
   "skill.name": "Viral Topic Distill",
-  "skill.description": "Collect viral posts, distill benchmark channels, generate evidence-based topics and covers, and turn a viral link into a remake plan using the host's configured text and media models.",
+  "skill.description": "Collect viral posts, distill benchmark channels, generate evidence-based topics, covers, editable image posts and remake plans; one sentence in the host chat runs the full collect → topics → cover/carousel → remake → delivery pipeline and renders everything in the plugin panels. Uses the host configured models, no plugin key.",
   "guidingWords.topics": "Collect viral posts in the AI video niche and give me 10 evidence-based topic ideas.",
   "guidingWords.remake": "Turn this viral link into a remake plan for my own topic.",
   "guidingWords.cover": "Generate cover images for these topics in the workbench.",
