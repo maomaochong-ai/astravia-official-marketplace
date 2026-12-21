@@ -103,5 +103,10 @@
   "view.editSent": "已发送给宿主 AI，将在对话中继续修改 PPT。",
   "view.editSendFailed": "无法发送给宿主 AI：",
   "slides.editThis": "继续编辑此页",
-  "slides.renderFailed": "这一页预览渲染失败，可尝试刷新或打开原 SVG 文件。"
+  "slides.renderFailed": "这一页预览渲染失败，可尝试刷新或打开原 SVG 文件。",
+  "slides.selectArea": "在幻灯片上拖动框选局部区域",
+  "slides.selectHint": "在预览上拖动框选局部区域，可只让 AI 修改该区域；直接点「继续编辑此页」则修改整页。",
+  "slides.editSelection": "编辑选区",
+  "slides.clearSelection": "清除选区",
+  "view.editTargetSelection": "局部选区：左 {{x}}% · 上 {{y}}% · 宽 {{w}}% · 高 {{h}}%（只修改选区内容，其余保持不变）"
 }

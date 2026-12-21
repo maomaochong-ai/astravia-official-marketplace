@@ -103,5 +103,10 @@
   "view.editSent": "Sent to the host AI; the PPT will be revised in the conversation.",
   "view.editSendFailed": "Could not send to host AI:",
   "slides.editThis": "Edit this slide",
-  "slides.renderFailed": "Could not render this slide preview. Try refreshing or opening the source SVG."
+  "slides.renderFailed": "Could not render this slide preview. Try refreshing or opening the source SVG.",
+  "slides.selectArea": "Drag on the slide to select a local area",
+  "slides.selectHint": "Drag on the preview to select a local area and edit only that region; use Edit this slide to revise the whole slide.",
+  "slides.editSelection": "Edit selection",
+  "slides.clearSelection": "Clear selection",
+  "view.editTargetSelection": "Local selection: left {{x}}%, top {{y}}%, width {{w}}%, height {{h}}% (only change this region, keep the rest unchanged)"
 }
