@@ -2,14 +2,15 @@
 
 > 修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 前必读。
 > 单一事实源：宿主主题 token + `src/style.css` 中 `.bc-root` 的语义变量。
-> 本插件有四个界面：工作区概览（workspace view）、完整面板（`dashboard` 工作区视图，从概览或 turn 卡打开）、
-> 能力详情页状态条（ability detail slot）、对话底部 turn 卡（turn card）。四者共用同一套 token、组件、间距与图标。
+> 本插件有四个界面：工作区概览（workspace view）、能力详情页状态条（ability detail slot）、
+> 对话底部 turn 卡（turn card），以及由本地服务提供、在系统浏览器打开的「完整面板」。
+> 前三个在宿主内共用同一套 token、组件、间距与图标；浏览器完整面板见第 10 节。
 
 ---
 
 ## 0. 触发场景
 
-- 修改 `src/features/workspace/**`、`src/features/dashboard/**`、`src/features/service/**`、`src/features/activity/**`、
+- 修改 `src/features/workspace/**`、`src/features/service/**`、`src/features/activity/**`、
   `src/features/providers/**`、`src/features/conversation/**`、`src/shared/**`、`src/style.css`
 - 修改任何含 `className=` 的 TSX
 - 修改代理配置与对话可见性（`compress.visibilityMarkers`、turn card）
@@ -103,7 +104,7 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 - 纯底色分层，无投影：`canvas` → `surface`（面板 `.bc-panel`）→ `raised`（瓦片 `.bc-tile` / 统计块）→ `inset`（胶囊、内嵌槽）→ `well`（进度轨道）。
 - 同阶不嵌套：`--bc-inset` 内不再放 inset 底色控件；面板用 `--bc-surface`，内部瓦片用 `--bc-raised`，瓦片内控件用 `--bc-inset`。
-- 一屏一个焦点：概览活动统计与完整面板顶部摘要里「已节省 Token」是唯一的强调位置（强调色大数字），其余数字退后一档。完整面板顶部的三枚事实胶囊（净节省 / 压缩次数 / 平均每次）放右侧，宽度固定 `sm:w-[430px]`，不放大会截断数值。
+- 一屏一个焦点：概览活动统计里「已节省 Token」是唯一的强调位置（强调色大数字），其余数字退后一档。
 - 唯一阴影：弹层/toast 才用 `--bc-shadow-pop`。
 
 ---
@@ -164,7 +165,29 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 ---
 
-## 10. 提交前检查
+## 10. 浏览器完整面板（服务自带 UI）
+
+「打开完整面板」与上游行为一致：取 `context.services.connection("proxy")` 的 `baseUrl`，
+用 `context.ui.openExternal(baseUrl + "/")` 在系统浏览器打开本地服务自己的界面，不再注册宿主内
+`dashboard` 工作区视图。面板的数据、接口、按钮与交互都属于服务端渲染页面，插件不改 DOM 与脚本。
+
+- **样式注入点**：`service/web-ui-theme.css`。`scripts/build-service.mjs` 在打包时把它插到
+  厂商样式的 `<style>${WEB_STYLES}</style>` 之后，并带 `data-bili-web-theme="true"`。CSS 不得包含
+  反引号或 `${`，否则会破坏厂商模板字符串；`--check` 会核对压缩包 CRC。
+- **令牌**：浅色画布 `#f4f6fb`、纸面 `#ffffff`、强调 `#3156f5`；深色画布 `#0b0f19`、纸面 `#111827`、
+  强调 `#7aa2ff`。同时支持 `prefers-color-scheme` 与显式 `[data-theme="dark"]`。
+- **材质**：顶栏为粘性半透明薄雾（仅浏览器面板使用 `backdrop-filter`）；卡片 18px 圆角、
+  1px 柔边与轻投影；统计瓦片 16px 圆角，右上角圆点指示状态；表格表头小号大写字母、行悬停浅蓝。
+- **组件**：导航与语言切换改为胶囊；主按钮纯强调色；输入框/下拉统一 10px 圆角与聚焦光环；
+  日志区保持深色终端底；嵌入态 `.embed` 去掉投影并保持透明底，避免影响宿主内嵌。
+- **响应式**：≤ 720px 时顶栏换行、页边距收紧、KV 改单列、表格首尾列内边距减小；
+  `prefers-reduced-motion` 下关闭过渡与动画。
+- **验证**：`npm run build:service` 后启动压缩包内服务，访问 `/__bili/` 截图检查明/暗主题。
+- **提交前**：`test/package-contract.test.ts` 会检查主题确实注入、厂商逻辑仍在、CSS 无模板字符。
+
+---
+
+## 11. 提交前检查
 
 - [ ] 无 `#` 硬编码主色；语义色带 dark 变体
 - [ ] 无 `shadow-*` / `border` 卡片；层级来自底色台阶
@@ -177,7 +200,8 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 ---
 
-## 11. 变更记录
+## 12. 变更记录
 
 - v1（2026-12-21）：首版。确立宿主 token 派生体系、纯底色层级、Solar 图标封装、对话可见性策略（关闭原始标记 + turn card）。
-- v2（2026-12-21）：「打开完整面板」改为插件内 `dashboard` 工作区视图（`sidebar: false`，不改浏览器外开上游页面）：页头返回概览 / 刷新与时间、摘要焦点块、8 项统计瓦片、按协议分布 + 服务信息、全部对话列表（含上下文双段进度条与压缩细节）。turn card 铺满对话列并补充事实胶囊。
+- v2（2026-12-21）：「打开完整面板」一度改为插件内 `dashboard` 工作区视图，含摘要焦点块、8 项统计瓦片、按协议分布与全部对话列表；turn card 铺满对话列并补充事实胶囊。
+- v3（2026-12-21）：对齐上游，「打开完整面板」改为在系统浏览器打开服务自己的完整面板，移除宿主内 `dashboard` 视图与相关源码/文案；通过 `service/web-ui-theme.css` 在构建期注入浏览器面板视觉主题（明暗令牌、粘性顶栏、胶囊导航、卡片/统计瓦片/表格/按钮/输入框/日志/响应式）。
