@@ -36,15 +36,19 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 ### 1.3 对话界面的边界（重要）
 
-宿主对话里的 `📦 [ACP] Compressed …` 是 billion-context 代理以 assistant 文本流注入的可见性标记，
-宿主不解析它、也没有消息级渲染槽。插件能做到且只做两件事：
+宿主对话里的 `📦 [ACP] Compressed …`、`📊 [ACP] acp_status result …` 等是 billion-context 代理以
+assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 assistant 文本显示。本插件与上游
+`vetta-billion-context` 保持一致，做两件事：
 
-1. 在生成的代理配置中写 `compress.visibilityMarkers: false`，让代理不再把原始标记文本注入对话；
+1. 在生成的代理配置中写 `compress.visibilityMarkers: true`（上游默认值），保留会话中途的压缩 /
+   解压 / 检索 / 状态 / 吸收反馈，用户不必等回合结束才能看到代理做了什么；
 2. 注册 `turn card`（`registerTurnCard`，作用域 `conversation` / `project`），在消息列表底部用一张
-   卡片呈现压缩状态、累计节省与净节省 / 请求次数 / 缓存命中三个事实胶囊，作为对话里的唯一压缩界面。
+   摘要卡呈现状态、服务商接管数与四块指标：净节省 Token（主高亮，附累计节省）、压缩次数、
+   缓存命中（带进度条）、请求总数（附对话数）；尚无流量时显示一条空闲提示。
    卡片铺满宿主底部容器内容宽度（不自己加 `px-*` 或 `max-w-*`），左右边缘与对话消息列对齐。
 
-不要在文档、文案或 UI 里承诺「重绘了那条文本」——原始标记已不存在。
+会话中途的标记与底部 turn card 是两层信息：前者是过程反馈，后者是回合结束后的稳定摘要。
+不要在文案里承诺「重绘了那条标记」——标记文本由代理原样发出。
 
 ---
 
@@ -195,7 +199,7 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 - [ ] 字号 ≥ 11px；数字 `tabular-nums`
 - [ ] 图标全部从 `Icon`（Solar）取
 - [ ] 界面根节点带 `.bc-root`
-- [ ] `compress.visibilityMarkers: false` 生效；turn card 仅在压缩进行中显示
+- [ ] `compress.visibilityMarkers: true` 生效（会话中途有 ACP 标记）；turn card 仅在服务 ready 且至少一个服务商开启时显示，有流量时展示四块指标、无流量时展示空闲提示
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 通过
 
 ---
@@ -205,3 +209,4 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 - v1（2026-12-21）：首版。确立宿主 token 派生体系、纯底色层级、Solar 图标封装、对话可见性策略（关闭原始标记 + turn card）。
 - v2（2026-12-21）：「打开完整面板」一度改为插件内 `dashboard` 工作区视图，含摘要焦点块、8 项统计瓦片、按协议分布与全部对话列表；turn card 铺满对话列并补充事实胶囊。
 - v3（2026-12-21）：对齐上游，「打开完整面板」改为在系统浏览器打开服务自己的完整面板，移除宿主内 `dashboard` 视图与相关源码/文案；通过 `service/web-ui-theme.css` 在构建期注入浏览器面板视觉主题（明暗令牌、粘性顶栏、胶囊导航、卡片/统计瓦片/表格/按钮/输入框/日志/响应式）。
+- v4（2026-12-21）：恢复上游的对话中途可见性标记（`compress.visibilityMarkers: true`）；重做 turn card 为状态头 + 主高亮净节省瓦片 + 压缩次数 / 缓存命中 / 请求数，附空闲提示与窄列自适应。
