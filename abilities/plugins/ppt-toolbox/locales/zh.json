@@ -91,5 +91,17 @@
   "skill.description": "流水线底层的 python-pptx/OOXML 辅助工具；新建整套演示文稿请使用 PPT Master，不要直接用它。",
   "skill.master.name": "PPT Master 演示工作流",
   "skill.master.description": "默认 PPT 制作流水线：浏览器确认设计方案 → SVG 幻灯片 → 浏览器实时预览 → 导出可编辑 PPTX。",
-  "confirm.final": "待最终确认"
+  "confirm.final": "待最终确认",
+  "view.editDialogTitle": "继续编辑 PPT",
+  "view.editTargetAll": "全部幻灯片",
+  "view.editTargetSlide": "第 {{number}} 页 · {{name}}",
+  "view.editPlaceholder": "描述你想修改的内容，例如：把标题改短、补充一页数据图表、调整配色…",
+  "view.editSend": "发送给宿主 AI",
+  "view.editSending": "发送中…",
+  "view.editCopy": "复制指令",
+  "view.editCancel": "取消",
+  "view.editSent": "已发送给宿主 AI，将在对话中继续修改 PPT。",
+  "view.editSendFailed": "无法发送给宿主 AI：",
+  "slides.editThis": "继续编辑此页",
+  "slides.renderFailed": "这一页预览渲染失败，可尝试刷新或打开原 SVG 文件。"
 }

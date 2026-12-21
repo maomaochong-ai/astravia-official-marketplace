@@ -91,5 +91,17 @@
   "skill.description": "Low-level python-pptx/OOXML helper toolbox used by the pipeline; not for creating a new deck when PPT Master is available.",
   "skill.master.name": "PPT Master",
   "skill.master.description": "Default PPT pipeline — browser confirmation page → SVG slides → live preview in the browser → editable PPTX export.",
-  "confirm.final": "Final confirmation pending"
+  "confirm.final": "Final confirmation pending",
+  "view.editDialogTitle": "Continue editing PPT",
+  "view.editTargetAll": "All slides",
+  "view.editTargetSlide": "Slide {{number}} · {{name}}",
+  "view.editPlaceholder": "Describe what to change, e.g. shorten the title, add a data chart slide, adjust colours…",
+  "view.editSend": "Send to host AI",
+  "view.editSending": "Sending…",
+  "view.editCopy": "Copy prompt",
+  "view.editCancel": "Cancel",
+  "view.editSent": "Sent to the host AI; the PPT will be revised in the conversation.",
+  "view.editSendFailed": "Could not send to host AI:",
+  "slides.editThis": "Edit this slide",
+  "slides.renderFailed": "Could not render this slide preview. Try refreshing or opening the source SVG."
 }
