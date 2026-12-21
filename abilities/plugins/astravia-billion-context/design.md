@@ -223,3 +223,4 @@ billion-context 代理在执行压缩、解压、检索、状态查询与吸收�
 - v4（2026-12-21）：恢复上游的对话中途可见性标记（`compress.visibilityMarkers: true`）；重做 turn card 为状态头 + 主高亮净节省瓦片 + 压缩次数 / 缓存命中 / 请求数，附空闲提示与窄列自适应。
 - v5（2026-12-21）：turn card 改为无边框 bento（主指标卡 + 2×2 读数，对话数量独立成项）；ACP 标记在服务构建期重写为 Markdown 引用块提示行，去掉 emoji 图标并保持旧标记解析兼容（ADR 0001）。
 - v6（2026-12-21）：浏览器完整面板落地新版设计：默认深色可切浅色、宿主字体与 Solar linear 图标、无边框 bento 卡片与自适应统计布局、胶囊导航/开关；新增 `service/web-ui-enhance.js` 构建期外壳增强，修复打包后 vendor 源文件路径与响应式溢出（`main` 嵌套选择器、`replace` 函数 replacer），ACP 标记补丁修复重复函数边界导致的启动语法错误。
+- v7（2026-12-21）：修复插件升级后服务运行时摘要变化、旧进程仍存活时点击「安装并启动」报 `Stop the service before installing its runtime` 的问题——安装前先停止旧服务，并在宿主拒绝时停服重试一次；重启服务改走统一的停服 + 安装/启动流程。浏览器面板设计稿移入被忽略的 `ui-mock/`。
