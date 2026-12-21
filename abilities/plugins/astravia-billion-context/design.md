@@ -36,19 +36,20 @@ Tailwind 只导入 `theme` + `utilities`，**不导入 preflight**，避免污�
 
 ### 1.3 对话界面的边界（重要）
 
-宿主对话里的 `📦 [ACP] Compressed …`、`📊 [ACP] acp_status result …` 等是 billion-context 代理以
-assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 assistant 文本显示。本插件与上游
-`vetta-billion-context` 保持一致，做两件事：
+billion-context 代理在执行压缩、解压、检索、状态查询与吸收等操作后会向 assistant 文本流注入可见性
+标记。宿主没有插件级文本块渲染钩子，只按 GFM Markdown 渲染 assistant 文本，因此本插件做三件事：
 
-1. 在生成的代理配置中写 `compress.visibilityMarkers: true`（上游默认值），保留会话中途的压缩 /
-   解压 / 检索 / 状态 / 吸收反馈，用户不必等回合结束才能看到代理做了什么；
-2. 注册 `turn card`（`registerTurnCard`，作用域 `conversation` / `project`），在消息列表底部用一张
-   摘要卡呈现状态、服务商接管数与四块指标：净节省 Token（主高亮，附累计节省）、压缩次数、
-   缓存命中（带进度条）、请求总数（附对话数）；尚无流量时显示一条空闲提示。
-   卡片铺满宿主底部容器内容宽度（不自己加 `px-*` 或 `max-w-*`），左右边缘与对话消息列对齐。
-
-会话中途的标记与底部 turn card 是两层信息：前者是过程反馈，后者是回合结束后的稳定摘要。
-不要在文案里承诺「重绘了那条标记」——标记文本由代理原样发出。
+1. 在生成的代理配置中写 `compress.visibilityMarkers: true`（上游默认值），保留会话中途的过程反馈；
+2. 在服务打包阶段（`scripts/acp-marker-format.mjs`，见 ADR 0001）把标记重写成引用块提示行：
+   `> **[ACP]** \`compress\` · Compressed …` / `> **[ACP]** \`compress\` · **FAILED** · …` /
+   `> **[ACP]** acp_status result:`。宿主会渲染成左侧主色细线 + 次级文字的旁注，操作名用行内代码胶囊，
+   不再使用 emoji 图标；`[ACP]` 契约、`acp_status result:` 与 `[acp-status]` 报告体、旧 emoji 行解析均保持兼容；
+3. 注册 `turn card`（`registerTurnCard`，作用域 `conversation` / `project`），在消息列表底部用一张
+   无边框大圆角 bento 面板呈现：左侧主卡突出净节省 Token（42px 主色数字、累计节省与压缩次数、
+   右下淡压缩图标水印），右侧 2×2 辅助读数（压缩次数、缓存命中带 4px 进度条、请求总数、对话数量）；
+   头部有运行中胶囊、服务商接管说明与胶囊「打开面板 →」按钮；尚无流量时显示空闲提示。
+   卡片铺满宿主底部容器内容宽度（不自己加 `px-*` 或 `max-w-*`），左右边缘与对话消息列对齐；
+   容器窄于 560px 时 bento 收为单列。
 
 ---
 
@@ -117,7 +118,8 @@ assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 
 
 | 元素 | 圆角 |
 | --- | --- |
-| 面板 / 卡片 / 对话 turn 卡 | 10px（`rounded-xl` → `--bc-radius-panel`） |
+| 面板 / 卡片 | 10px（`rounded-xl` → `--bc-radius-panel`） |
+| 对话 turn 卡（无边框 bento） | 面板 20px / 主卡与读数块 14px / 图标底块 12px |
 | 按钮 / 瓦片内小控件 / 会话条目 | 6px（`rounded-lg` / `rounded-md`） |
 | 图标底块 / 徽章色块 | 4px（`rounded`） |
 | 开关 / 状态胶囊 / 进度条 | `rounded-full` |
@@ -157,7 +159,7 @@ assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 
 - 开关统一使用 `src/shared/components/toggle.tsx`（`role="switch"`）。
 - 列表行 hover 必须换一档底色或水痕，不改变尺寸；disabled 用 `opacity-50` + `cursor-not-allowed`。
 - 所有交互控件有 `:focus-visible` 轮廓（`.bc-focus`）。
-- 对话 turn 卡：`.bc-panel` 横条（图标块 + 标题行与右对齐「打开」按钮 + 摘要行 + 事实胶囊行）；不属于压缩状态时返回 `null`，不占位。
+- 对话 turn 卡：无边框大圆角 bento 面板（头部身份/状态/胶囊按钮 + 左侧主指标卡 + 右侧 2×2 读数）；不属于压缩状态时返回 `null`，不占位。
 
 ---
 
@@ -195,11 +197,11 @@ assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 
 
 - [ ] 无 `#` 硬编码主色；语义色带 dark 变体
 - [ ] 无 `shadow-*` / `border` 卡片；层级来自底色台阶
-- [ ] 圆角只用 10/6/4px 或 `rounded-full`
+- [ ] 圆角遵循第 4 节：常规 10/6/4px 或 `rounded-full`，turn card bento 用 20/14/12px
 - [ ] 字号 ≥ 11px；数字 `tabular-nums`
 - [ ] 图标全部从 `Icon`（Solar）取
 - [ ] 界面根节点带 `.bc-root`
-- [ ] `compress.visibilityMarkers: true` 生效（会话中途有 ACP 标记）；turn card 仅在服务 ready 且至少一个服务商开启时显示，有流量时展示四块指标、无流量时展示空闲提示
+- [ ] `compress.visibilityMarkers: true` 生效，服务包内标记已重写为 Markdown 引用块且旧 emoji 行仍可解析；turn card 仅在服务 ready 且至少一个服务商开启时显示，有流量时展示主卡 + 四项读数、无流量时展示空闲提示
 - [ ] `npm run check`、`npm test`、`node scripts/marketplace.mjs check` 通过
 
 ---
@@ -210,3 +212,4 @@ assistant 文本流注入的可见性标记；宿主不特殊解析，按普通 
 - v2（2026-12-21）：「打开完整面板」一度改为插件内 `dashboard` 工作区视图，含摘要焦点块、8 项统计瓦片、按协议分布与全部对话列表；turn card 铺满对话列并补充事实胶囊。
 - v3（2026-12-21）：对齐上游，「打开完整面板」改为在系统浏览器打开服务自己的完整面板，移除宿主内 `dashboard` 视图与相关源码/文案；通过 `service/web-ui-theme.css` 在构建期注入浏览器面板视觉主题（明暗令牌、粘性顶栏、胶囊导航、卡片/统计瓦片/表格/按钮/输入框/日志/响应式）。
 - v4（2026-12-21）：恢复上游的对话中途可见性标记（`compress.visibilityMarkers: true`）；重做 turn card 为状态头 + 主高亮净节省瓦片 + 压缩次数 / 缓存命中 / 请求数，附空闲提示与窄列自适应。
+- v5（2026-12-21）：turn card 改为无边框 bento（主指标卡 + 2×2 读数，对话数量独立成项）；ACP 标记在服务构建期重写为 Markdown 引用块提示行，去掉 emoji 图标并保持旧标记解析兼容（ADR 0001）。
