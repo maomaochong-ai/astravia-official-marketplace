@@ -175,21 +175,30 @@ billion-context 代理在执行压缩、解压、检索、状态查询与吸收�
 
 「打开完整面板」与上游行为一致：取 `context.services.connection("proxy")` 的 `baseUrl`，
 用 `context.ui.openExternal(baseUrl + "/")` 在系统浏览器打开本地服务自己的界面，不再注册宿主内
-`dashboard` 工作区视图。面板的数据、接口、按钮与交互都属于服务端渲染页面，插件不改 DOM 与脚本。
+`dashboard` 工作区视图。面板的路由、数据接口、状态与按钮事件全部沿用厂商页面；插件只增强展示外壳，
+不替换 vendor 功能、id、hash 路由（`#/overview` 等）或表单逻辑。
 
-- **样式注入点**：`service/web-ui-theme.css`。`scripts/build-service.mjs` 在打包时把它插到
-  厂商样式的 `<style>${WEB_STYLES}</style>` 之后，并带 `data-bili-web-theme="true"`。CSS 不得包含
-  反引号或 `${`，否则会破坏厂商模板字符串；`--check` 会核对压缩包 CRC。
-- **令牌**：浅色画布 `#f4f6fb`、纸面 `#ffffff`、强调 `#3156f5`；深色画布 `#0b0f19`、纸面 `#111827`、
-  强调 `#7aa2ff`。同时支持 `prefers-color-scheme` 与显式 `[data-theme="dark"]`。
-- **材质**：顶栏为粘性半透明薄雾（仅浏览器面板使用 `backdrop-filter`）；卡片 18px 圆角、
-  1px 柔边与轻投影；统计瓦片 16px 圆角，右上角圆点指示状态；表格表头小号大写字母、行悬停浅蓝。
-- **组件**：导航与语言切换改为胶囊；主按钮纯强调色；输入框/下拉统一 10px 圆角与聚焦光环；
-  日志区保持深色终端底；嵌入态 `.embed` 去掉投影并保持透明底，避免影响宿主内嵌。
-- **响应式**：≤ 720px 时顶栏换行、页边距收紧、KV 改单列、表格首尾列内边距减小；
-  `prefers-reduced-motion` 下关闭过渡与动画。
-- **验证**：`npm run build:service` 后启动压缩包内服务，访问 `/__bili/` 截图检查明/暗主题。
-- **提交前**：`test/package-contract.test.ts` 会检查主题确实注入、厂商逻辑仍在、CSS 无模板字符。
+- **双层注入**：`service/web-ui-theme.css` 与 `service/web-ui-enhance.js` 由 `scripts/build-service.mjs`
+  在构建期注入厂商 chunk。CSS 插在 `<style>${WEB_STYLES}</style>` 之后（`data-bili-web-theme="true"`）；
+  JS 插在 `<script>${WEB_CLIENT}</script>` 之后（`data-bili-web-enhance="true"`）。两者都不得包含
+  反引号、`${` 或 `</script`（CSS 还必须不含反斜杠），避免破坏厂商模板字符串；`replace` 使用函数 replacer。
+- **设计语言**：与回合卡片共用宿主令牌派生的 `--bc-*` 体系。默认深色，可通过顶栏分段按钮切换浅色，
+  主题写入 `localStorage['bili-browser-theme']`，也支持 URL 查询 `?theme=light|dark`。字体只用宿主默认无衬线栈，
+  图标为内联的 Solar linear sprite。
+- **外壳结构**：`service/web-ui-enhance.js` 在原页面加载后构造 `.bc-app`（226px 粘性侧栏 + `.bc-main`）：
+  侧栏分「工作台 / 诊断与说明」两组导航、运行状态与本地地址复制；主区 `.bc-topbar` 显示页面标题、副标题、
+  刷新、语言切换与明暗切换。原 `.topbar` 的导航节点被移动而不是克隆，保留既有 click 监听；`data-i18n` 放在
+  内层 `.nav-text` 上供厂商翻译逻辑重写；`.active` 与 `aria-current` 由用户点击和 hashchange 同步。
+- **卡片与统计**：无边框圆角卡片，层级来自底色台阶；总览统计采用 hero（净节省）+ 自适应瓦片，同行等高、
+  末行卡片拉伸填满；协议/系统信息并排，最近会话占满整行。会话筛选工具栏移入页面流。日志与配置中的开关
+  统一为胶囊 Switch，只作用于 `#quick-fields` 与 `#page-logs`，不改 handoff 文档里的只读复选框。
+- **嵌入态**：`body.embed` 只应用主题变量与既有 `.embed` 规则，不构造侧栏外壳。
+- **响应式**：≤ 980px 外壳收为单列，导航变为顶部胶囊；≤ 760px 统计瓦片改为两列，hero 独占一行，
+  详情与工具区单列；≤ 520px 收紧字号与内边距。所有宽度下不允许横向溢出。
+- **验证**：`npm run build:service` 后启动压缩包内服务，访问 `/__bili/` 用无头 Chrome 截图检查
+  1280 / 900 / 760 宽度、深/浅主题，并用 CDP 测量 `scrollWidth === innerWidth`、点击导航/主题/刷新确认状态。
+- **提交前**：`test/package-contract.test.ts` 会检查主题与外壳增强脚本确实注入、厂商逻辑仍在、脚本与 CSS
+  无模板字符。
 
 ---
 
@@ -213,3 +222,4 @@ billion-context 代理在执行压缩、解压、检索、状态查询与吸收�
 - v3（2026-12-21）：对齐上游，「打开完整面板」改为在系统浏览器打开服务自己的完整面板，移除宿主内 `dashboard` 视图与相关源码/文案；通过 `service/web-ui-theme.css` 在构建期注入浏览器面板视觉主题（明暗令牌、粘性顶栏、胶囊导航、卡片/统计瓦片/表格/按钮/输入框/日志/响应式）。
 - v4（2026-12-21）：恢复上游的对话中途可见性标记（`compress.visibilityMarkers: true`）；重做 turn card 为状态头 + 主高亮净节省瓦片 + 压缩次数 / 缓存命中 / 请求数，附空闲提示与窄列自适应。
 - v5（2026-12-21）：turn card 改为无边框 bento（主指标卡 + 2×2 读数，对话数量独立成项）；ACP 标记在服务构建期重写为 Markdown 引用块提示行，去掉 emoji 图标并保持旧标记解析兼容（ADR 0001）。
+- v6（2026-12-21）：浏览器完整面板落地新版设计：默认深色可切浅色、宿主字体与 Solar linear 图标、无边框 bento 卡片与自适应统计布局、胶囊导航/开关；新增 `service/web-ui-enhance.js` 构建期外壳增强，修复打包后 vendor 源文件路径与响应式溢出（`main` 嵌套选择器、`replace` 函数 replacer），ACP 标记补丁修复重复函数边界导致的启动语法错误。
