@@ -160,3 +160,9 @@
 - 修复确认页 Stage 3 直接确认被拦截：`initStage2State`、设计方向卡片、配色/字体选择器在重建 `STATE.color` / `STATE.typography` 时保留 `custom` 文本，避免已确认的自定义配色/字体在后续阶段丢失。
 - 确认页底栏新增「上一步」(`btn-prev-stage`)：Stage 2 返回 Stage 1 视图，Stage 3 通过 `GET /api/recommendations?stage=2` 读取原始 Stage 2 推荐并返回 Stage 2 视图；确认按钮按已到达的逻辑阶段提交（Stage 3 返回后点确认直接提交最终结果）。
 - 新增 `src/test/confirm-ui.test.ts` 回归测试。
+
+### v13 变更记录（0.4.12）
+
+- 修复工作区预览失败：宿主把 `.svg` 归入二进制扩展名，`fs.readFile` 返回 base64；`readTextIfExists` 现在按 `encoding` 解码，幻灯片标题与 data URL 正常恢复。
+- 放映覆盖层改为 `absolute inset-0` 并放进 `.ppt-root relative` 限高容器，不再 `fixed` 铺满宿主窗口、遮挡宿主侧栏。
+- 新增 `base64 SVG` 与放映容器约束回归测试。
