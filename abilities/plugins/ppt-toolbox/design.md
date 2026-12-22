@@ -161,3 +161,17 @@
 - [ ] 工作区视图能自动扫描到 `exports/*.pptx` 并在首屏展示最终 PPT 文件。
 - [ ] 外部预览页保持原有键盘快捷键、主题切换、实时刷新与退出行为。
 - [ ] `npm run check`、`npm test`、`npm run build` 与仓库 `node --test tests/*.test.mjs` 通过。
+
+---
+
+## 10. 工作区视图改版（0.4.8 起）
+
+工作区视图按「暗房灯箱」方向重做，以下约定优先于上文第 2、5 节中与新改版冲突的条款：
+
+- **固定暗色令牌**：`src/style.css` 的 `@theme inline` 把 `surface / panel / rail / desk / well / raised / foreground / muted / faint / primary / primary-hover / primary-foreground / success / warning / danger` 映射到 `.ppt-root` 的 `--ppt-*` 变量；工作区视图不跟随宿主明暗主题。主强调色只用于选区、主按钮、放映三处。
+- **无边框分组**：层级靠底色台阶（surface → panel → well → raised）与 `rounded-card`（12px）卡片表达；不用分隔线、竖线或 `border` 做分割。
+- **图标**：界面统一使用 lucide（`@iconify-json/lucide`，类名 `icon-[lucide--name]`），不使用 `sparkles` 或 AI 风格图标。
+- **结构**：顶部 48px 顶栏 + 演示库栏（208px）+ 幻灯片缩略图栏（168px）+ 舞台 + 右栏（300px：备注 / 设计摘要，或整页重写 / 局部改写面板）+ 底部 28px 状态栏 + 放映覆盖层；演示库总览是顶栏「演示库」进入的独立页面。
+- **AI 入口只有两个**：工具带分段的「整页」与「局部」，分别对应整页重写和拖拽框选改写；发送仍走 `runtime.sendPrompt`。
+- **备注**：编辑后显示未保存状态，经 `writeSlideNotes` 保存并 `ctx.ui.notify` 反馈。
+- 备注 / 摘要 / 面板文案在 `locales/en.json` 与 `locales/zh.json` 双语维护，默认英文。
