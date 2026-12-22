@@ -154,3 +154,9 @@
 - 工作区视图的草稿 / AI 状态机抽到 `hooks/use-ppt-ai-actions.ts`，视图只保留展示与组合；演示库统计行增加待成稿计数。
 - 草稿存储错误不再静默：`parsePageDraftStore` / `readPageDraftStore` 携带原始错误，扫描结果暴露 `draftStoreError` 并通过宿主通知提示。
 - 工作区按 `lastMaterialize` 对映重排后的选中页、选区与 AI 历史；导出前增加未导出改动检查（`top.exportStale`）。
+
+### v12 变更记录（0.4.11）
+
+- 修复确认页 Stage 3 直接确认被拦截：`initStage2State`、设计方向卡片、配色/字体选择器在重建 `STATE.color` / `STATE.typography` 时保留 `custom` 文本，避免已确认的自定义配色/字体在后续阶段丢失。
+- 确认页底栏新增「上一步」(`btn-prev-stage`)：Stage 2 返回 Stage 1 视图，Stage 3 通过 `GET /api/recommendations?stage=2` 读取原始 Stage 2 推荐并返回 Stage 2 视图；确认按钮按已到达的逻辑阶段提交（Stage 3 返回后点确认直接提交最终结果）。
+- 新增 `src/test/confirm-ui.test.ts` 回归测试。
