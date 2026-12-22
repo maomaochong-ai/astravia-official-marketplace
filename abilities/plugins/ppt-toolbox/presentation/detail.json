@@ -25,7 +25,7 @@
         {
           "value": "Live",
           "label": "slide preview",
-          "description": "A local Preview Studio serves SVG slides as the agent writes them, with thumbnails, notes and presenter mode."
+          "description": "A local browser preview serves SVG slides as the agent writes them, with direct editing and annotations."
         },
         {
           "value": "1",

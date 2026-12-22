@@ -25,7 +25,7 @@
         {
           "value": "实时",
           "label": "幻灯片预览",
-          "description": "本地 Preview Studio 随写随看，提供缩略图、备注与演示者模式。"
+          "description": "本地浏览器实时预览随写随看，支持直接编辑与批注。"
         },
         {
           "value": "1",

@@ -1,14 +1,13 @@
 # PPT Toolkit UI 设计规范
 
-> 修改 `src/features/**`、`src/shared/components/**`、`src/style.css` 或外部预览服务 `server/preview-studio/ui.html` 前先读完本文。
-> 插件内界面以宿主主题 token 为唯一颜色来源；外部浏览器预览页是独立文档，使用本文定义的等价中性令牌。
+> 修改 `src/features/**`、`src/shared/components/**` 或 `src/style.css` 前先读完本文。
+> 插件内界面以宿主主题 token 为唯一颜色来源。
 
 ---
 
 ## 0. 适用范围
 
 - 工作区视图 `deckboard`：`src/features/ppt-toolbox/components/**`、`src/shared/components/**`、`src/style.css`。
-- 外部浏览器服务预览页：`server/preview-studio/ui.html`（由 `server/preview-studio/server.mjs` 提供）。
 - 任何包含 `className=` 或页面样式的 React / HTML 文件。
 
 ---
@@ -43,26 +42,7 @@
 | 主强调色 | `--ppt-accent` / `--ppt-accent-soft` | `var(--primary)` / `color-mix(primary 14%, card)` |
 | 弹层投影 | `--ppt-shadow-pop` | 宿主 `var(--shadow-xl)`；其余场景恒为 `none` |
 
-### 2.2 外部预览页（`ui.html`）
-
-外部页不在宿主 DOM 内，使用一组等价的中性令牌，同时提供 light / dark 两套，默认跟随 `prefers-color-scheme`，用户可手动切换并记住：
-
-| 语义 | Light | Dark |
-| --- | --- | --- |
-| `--bg` 画布 | `#eef0f3` | `#0b0d10` |
-| `--surface` 纸面 | `#ffffff` | `#13161b` |
-| `--panel` 侧栏 | `#f7f8fa` | `#101317` |
-| `--inset` 内嵌槽 | `#eef0f3` | `#1a1e25` |
-| `--line-soft` / `--line` | `#e7eaee` / `#d9dde4` | `#1f242c` / `#2a303a` |
-| `--ink` / `--muted` / `--faint` | `#111318` / `#5f6773` / `#8b93a0` | `#eef1f5` / `#98a2b0` / `#6c7685` |
-| `--accent`（选中/主操作） | `#181b22` | `#f1f3f6` |
-| `--accent-ink`（主操作文字） | `#ffffff` | `#111318` |
-| `--ok` 在线状态 | `#1d8a55` | `#4ade80` |
-| `--danger` 退出/错误 | `#c0392b` | `#f87171` |
-
-外部页只允许出现上表颜色与语义色；不允许新增彩色渐变、霓虹发光或额外主色。
-
-### 2.3 语义色白名单
+### 2.2 语义色白名单
 
 | 语义 | 背景 | 文字 |
 | --- | --- | --- |
@@ -99,11 +79,6 @@
   4. **实时服务横幅**：确认页或实时预览地址与外链按钮（新窗口打开，不申请 shell 权限）。
 - 二次编辑：演讲备注直接在预览区编辑并写回项目原有备注格式；顶栏「继续编辑」把修改提示填入当前对话输入栏，由 Agent 继续更新幻灯片或导出。
 - 主题：`.ppt-root` 的全部颜色来自宿主语义 token，同时响应宿主 `data-mode="dark"` 与 `.dark` 切换，不写死明暗色值。
-- 外部预览页：
-  - 48px 顶栏：品牌标识、在线状态、项目名、视图控制（缩略图 / 总览 / 备注 / 主题）、缩放组、主操作「演示」与「退出」；
-  - 左侧 216px 缩略图栏 + 中央舞台 + 右侧 272px 备注栏；
-  - 底部 26px 状态栏：快捷键提示与实时状态；
-  - 视口 ≤ 1120px 隐藏备注栏（可通过顶栏按钮以抽屉方式打开），≤ 860px 隐藏缩略图栏，≤ 640px 收起按钮文字只留图标。
 - 断点用容器查询或 `@media (max-width: …)`；窄宽下不得横向裁切主操作。
 
 ---
@@ -121,7 +96,6 @@
 ## 6. 图标
 
 - 插件内统一用 Solar 图标（Iconify 的 `solar` 集合，采用 `-bold` 风格），默认 14–16px，与文字基线对齐。
-- 外部预览页使用内联 Lucide 风格线性 SVG，15–16px，`stroke="currentColor"`，`stroke-width="1.8"`。
 - 彩色图标只用于语义动作；徽章类图标不得贴边，统一留 8px 内边距体系。
 
 ---
@@ -136,7 +110,6 @@
 - 输入框搜索：使用 inset 底色、无边框、focus 显示强调细线；不得用边框堆叠。
 - 幻灯片舞台：中性画布底 + 极淡点阵或纯色，不用棋盘格透明背景与 `shadow-lg` 装饰；舞台按幻灯片实际画幅比例自适应（缺省 16:9）；幻灯片本身允许一层轻投影，表现真实纸面。
 - 幻灯片缩略图：16:9 比例、4px 圆角、无边框；选中态使用强调色 2px 外框或左侧强调条。
-- 外部预览页缩略图与总览卡片同样遵守：无边框卡片、hover 升一档底色、选中态仅用细强调色描边。
 - 禁用 `ui.tsx` / `utils.tsx` / `primitives.tsx` 这类容器文件。
 
 ---
@@ -146,20 +119,19 @@
 - Loading：使用低对比骨架块，不使用转圈大图标遮挡内容。
 - Empty：图标 + 一句标题 + 一句下一步说明；不使用虚线大边框卡片。
 - Error：语义色错误横幅 + 重试按钮；不得吞掉错误。
-- Live：顶部状态点 + 文案「实时」；SSE 断开时切换为「重连中」，不伪造在线。
+- Live：顶部状态点 + 文案「实时」，只按锁文件里真实存在的服务展示，不伪造在线。
 - `prefers-reduced-motion: reduce` 时关闭所有动画。
 
 ---
 
 ## 9. 提交前 Checklist
 
-- [ ] 无硬编码界面主色；插件内只用宿主 token，外部页只用第 2.2 节令牌。
+- [ ] 无硬编码界面主色；只用宿主 token。
 - [ ] 无 `backdrop-filter` / `backdrop-blur` / 渐变背景 / 霓虹发光。
 - [ ] 无 `rounded-3xl` 和任意像素圆角；卡片无 `border`、无 `shadow-*`。
 - [ ] 无 `text-[10px]` / `text-[9px]` 等低于 11px 的字号。
 - [ ] 主操作按钮每屏最多一个；所有图标按钮有 `aria-label` / `title`。
 - [ ] 工作区视图能自动扫描到 `exports/*.pptx` 并在首屏展示最终 PPT 文件。
-- [ ] 外部预览页保持原有键盘快捷键、主题切换、实时刷新与退出行为。
 - [ ] `npm run check`、`npm test`、`npm run build` 与仓库 `node --test tests/*.test.mjs` 通过。
 
 ---

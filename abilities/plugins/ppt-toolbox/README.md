@@ -4,7 +4,7 @@
 
 ## 随包能力
 
-- **`ppt-master` Skill**（`agent/skills/ppt-master/`）：默认入口与完整设计优先工作流——浏览器三阶段确认页（`scripts/confirm_ui/server.py`）、视觉系统与模板、SVG 幻灯片、实时预览（`server/preview-studio/server.mjs`）、动画与导出可编辑 PPTX。
+- **`ppt-master` Skill**（`agent/skills/ppt-master/`）：默认入口与完整设计优先工作流——浏览器三阶段确认页（`scripts/confirm_ui/server.py`）、视觉系统与模板、SVG 幻灯片、实时预览（`scripts/svg_editor/server.py`）、动画与导出可编辑 PPTX。
 - **`ppt-authoring` Skill**（`agent/skills/ppt-authoring/`）：底层 python-pptx/OOXML 工具链与速查文档（doctor、读取、解包/打包、渲染与构建辅助）；默认隐藏，由 `ppt-master` 按需加载。切换/对象动画与交付结构校验统一由 `ppt-master` 的 `scripts/pptx_motion_patch.py` 和 `scripts/pptx_delivery_check.py` 提供。
 
 ## 宿主工具
