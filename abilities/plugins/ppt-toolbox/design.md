@@ -144,6 +144,13 @@
 - **无边框分组**：层级靠底色台阶（surface → panel → well → raised）与 `rounded-card`（12px）卡片表达；不用分隔线、竖线或 `border` 做分割。
 - **图标**：界面统一使用 lucide（`@iconify-json/lucide`，类名 `icon-[lucide--name]`），不使用 `sparkles` 或 AI 风格图标。
 - **结构**：顶部 48px 顶栏 + 演示库栏（208px）+ 幻灯片缩略图栏（168px）+ 舞台 + 右栏（300px：备注 / 设计摘要，或整页重写 / 局部改写面板）+ 底部 28px 状态栏 + 放映覆盖层；演示库总览是顶栏「演示库」进入的独立页面。
-- **AI 入口只有两个**：工具带分段的「整页」与「局部」，分别对应整页重写和拖拽框选改写；发送仍走 `runtime.sendPrompt`。
+- **AI 入口有三个**：工具带的「整页」「局部」与底部缩略图栏的新增页面对应「新增页面」规划页模式（ADR 0002），分别对应整页重写、拖拽框选改写与规划页成稿委托；发送仍走 `runtime.sendPrompt`。
 - **备注**：编辑后显示未保存状态，经 `writeSlideNotes` 保存并 `ctx.ui.notify` 反馈。
 - 备注 / 摘要 / 面板文案在 `locales/en.json` 与 `locales/zh.json` 双语维护，默认英文。
+
+### v11 变更记录（0.4.9 后）
+
+- 新增/改动的规划页组件统一使用共享 `Button`、共享状态图标/色调与 `>=11px` 字号，移除内联阴影、发光光斑与 `.ppt-btn-primary` 硬编码 `box-shadow`。
+- 工作区视图的草稿 / AI 状态机抽到 `hooks/use-ppt-ai-actions.ts`，视图只保留展示与组合；演示库统计行增加待成稿计数。
+- 草稿存储错误不再静默：`parsePageDraftStore` / `readPageDraftStore` 携带原始错误，扫描结果暴露 `draftStoreError` 并通过宿主通知提示。
+- 工作区按 `lastMaterialize` 对映重排后的选中页、选区与 AI 历史；导出前增加未导出改动检查（`top.exportStale`）。
