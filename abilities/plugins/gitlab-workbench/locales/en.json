@@ -556,5 +556,6 @@
   "write.title.retry-job": "Retry this job",
   "write.title.retry-pipeline": "Retry this pipeline",
   "write.title.unapprove": "Revoke your approval",
-  "error.handoff": "Could not put the prompt into the conversation"
+  "error.handoff": "Could not put the prompt into the conversation",
+  "preview.open": "Open preview"
 }
