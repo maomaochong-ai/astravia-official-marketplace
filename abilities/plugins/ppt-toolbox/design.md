@@ -1,7 +1,7 @@
 # PPT Toolkit UI 设计规范
 
 > 修改 `src/features/**`、`src/shared/components/**` 或 `src/style.css` 前先读完本文。
-> 唯一设计事实来源：**午夜编辑台（Midnight Studio）**。历史章节与「暗房灯箱」约定已废止。
+> 唯一设计事实来源：**午夜编辑台（Midnight Studio）** 的克制布局 + 宿主自适应主题。历史章节与「暗房灯箱」约定已废止。
 
 ---
 
@@ -15,7 +15,7 @@
 ## 1. 设计原则
 
 1. **文档优先，界面退后。** 幻灯片纸面是第一视觉焦点；工具与元数据压低存在感，不抢舞台。
-2. **中性深墨外壳，单一强调。** 固定深色工作室令牌，不跟随宿主明暗切换。电光蓝 `primary` 只用于逻辑状态：选中、焦点、主操作、当前页；AI 橙 `ai` 只用于 AI 入口、AI 模式、建议稿/待生成状态，不得拿来做普通装饰或第二主色。
+2. **跟随宿主，单一强调。** 工作区外壳使用宿主语义主题令牌，随 `data-mode` 在深色/浅色间切换；幻灯片纸面令牌保持固定。主色 `primary` 只用于逻辑状态：选中、焦点、主操作、当前页；`ai` 复用宿主主色，不额外引入橙色或第二强调色。
 3. **不用 AI 味道的装饰。** 禁止渐变、霓虹发光、光斑、毛玻璃、硬投影、`shadow-*`、星形/sparkles 图标、紫蓝渐变、过度胶囊化。层级靠底色台阶、间距与对齐建立。
 4. **卡片左侧禁止竖线。** 任何卡片、列表项、选中态、状态标记都不使用 `border-l`、左侧强调条或伪元素竖线；选中态使用底色变化或 `ring`/`outline` 外框。
 5. **企业级克制。** 每屏只有一个实心主按钮；普通卡片无 `border`/`ring`（仅舞台纸面、缩略图、输入聚焦、色块与导航/分段容器使用细 `ring`）；不使用 `rounded-3xl` 或任意像素圆角。
@@ -28,22 +28,23 @@
 
 | 用途 | 令牌 | 值 |
 | --- | --- | --- |
-| 页面底 | `surface` | `#0b0f1d` |
-| 舞台底 | `stage` / `desk` | `#0c1122` |
-| 面板 | `panel` / `rail` | `#11162a` |
-| 内嵌槽 / 次级卡片 | `panel-2` / `well` | `#171d35` |
-| 浮起 / hover | `panel-3` / `raised` | `#1e2644` |
-| 细线 / ring | `line` | `#252d4a` |
-| 主文字 | `ink` / `foreground` | `#f4f6fb` |
-| 次文字 | `muted` | `#98a2be` |
-| 弱文字 | `faint` | `#6a7594` |
-| 主强调（逻辑/选中/主操作） | `primary` | `#4b45ff` |
-| 主强调文字/悬停 | `primary-ink` / `primary-hover` | `#c3c0ff` / `#625cff` |
-| AI 强调（入口/模式/状态） | `ai` | `#ff5a1f` |
-| AI 浅底/文字 | `ai-wash` / `ai-ink` | `#2a1a1c` / `#ffc0a8` |
-| 成功 / 警告 / 错误 | `success` / `warning` / `danger` | `#56c28d` / `#d9a066` / `#ff7a6e` |
-| 幻灯片纸面 | `slide-paper` | `#fbfaf7` |
+| 页面底 | `surface` | 宿主 `--background` |
+| 舞台底 | `stage` / `desk` | 宿主 `--muted` |
+| 面板 | `panel` / `rail` | 宿主 `--card` |
+| 内嵌槽 / 次级卡片 | `panel-2` / `well` | 宿主 `--secondary` |
+| 浮起 / hover | `panel-3` / `raised` | 宿主 `--accent` |
+| 细线 / ring | `line` | 宿主 `--border` |
+| 主文字 | `ink` / `foreground` | 宿主 `--foreground` |
+| 次文字 | `muted` | 宿主 `--muted-foreground` |
+| 弱文字 | `faint` | 宿主 `--muted-foreground` 的 68% 混合 |
+| 主强调（逻辑/选中/主操作） | `primary` | 宿主 `--primary` |
+| 主强调文字/悬停 | `primary-ink` / `primary-hover` | 宿主 `--primary` 与 `--foreground` 混合 |
+| AI 强调（入口/模式/状态） | `ai` | 复用宿主 `--primary` |
+| AI 浅底/文字 | `ai-wash` / `ai-ink` | 主色 12% 浅底 / `primary-ink` |
+| 成功 / 警告 / 错误 | `success` / `warning` / `danger` | 深/浅色各有可读值；错误用宿主 `--destructive` |
+| 幻灯片纸面 | `slide-paper` | `#fbfaf7`（固定，不随主题变化） |
 
+- 外壳颜色只通过 `--ppt-*` 映射宿主 token；组件不得假设当前是深色或浅色。
 - 主色底文字一律 `text-primary-foreground`，AI 底文字用 `text-ai-foreground`。
 - 禁止在组件里写十六进制色值或 `rgba(...)`；调色板色块等真实数据颜色可保留内联 `backgroundColor`。
 - 圆角：控件 `rounded-control`（8px）、卡片 `rounded-card`（10px）、大面板/展墙卡 `rounded-panel`（16px）、胶囊 `rounded-full`。

@@ -557,5 +557,8 @@
   "write.title.retry-pipeline": "Retry this pipeline",
   "write.title.unapprove": "Revoke your approval",
   "error.handoff": "Could not put the prompt into the conversation",
-  "preview.open": "Open preview"
+  "preview.open": "Open preview",
+  "view.connectionError.title": "Cannot reach GitLab",
+  "view.connectionError.body": "Check your VPN / network and glab sign-in, then retry.",
+  "view.connectionError.inline": "Showing cached data; refresh failed"
 }
