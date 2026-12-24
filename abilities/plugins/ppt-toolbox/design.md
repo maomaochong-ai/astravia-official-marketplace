@@ -1,168 +1,126 @@
 # PPT Toolkit UI 设计规范
 
 > 修改 `src/features/**`、`src/shared/components/**` 或 `src/style.css` 前先读完本文。
-> 插件内界面以宿主主题 token 为唯一颜色来源。
+> 唯一设计事实来源：**午夜编辑台（Midnight Studio）**。历史章节与「暗房灯箱」约定已废止。
 
 ---
 
 ## 0. 适用范围
 
 - 工作区视图 `deckboard`：`src/features/ppt-toolbox/components/**`、`src/shared/components/**`、`src/style.css`。
-- 任何包含 `className=` 或页面样式的 React / HTML 文件。
+- 演示库总览、工作区、AI 改写面板、待生成页面舞台与放映覆盖层。
 
 ---
 
 ## 1. 设计原则
 
-1. **文档优先，界面退后。** 用户打开这个插件的第一目标是看到最终交付的 PPT 文件和每一页幻灯片。工具栏、元数据和流程说明都要让位于文档本身，不用大面积主色、渐变或装饰图形抢焦点。
-2. **中性纸面分层。** 层级靠宿主 token 混合出的明度台阶表达：`canvas → surface → raised → inset → well`。普通卡片、面板、按钮不使用投影，不使用装饰边框；只有真正悬浮的层（菜单 / 弹层 / toast）允许 `--ppt-shadow-pop`。
-3. **企业级克制。** 不使用毛玻璃 / `backdrop-filter`、不使用彩色渐变、不使用霓虹发光、不使用大圆角（禁 `rounded-3xl`）和任意像素圆角。每屏只保留一个实心主按钮。
-4. **一致的字号与间距。** 最小字号 11px；正文 12.5px；卡片标题 13–14px；页面标题 20px。间距走 4 / 8 / 12 / 16 / 20 / 24px 阶梯，默认节奏 8px。
-5. **真实状态，不伪造结果。** 未生成的导出显示明确的等待说明和下一步，不用假进度条；错误用语义色展示并给出重试。
+1. **文档优先，界面退后。** 幻灯片纸面是第一视觉焦点；工具与元数据压低存在感，不抢舞台。
+2. **中性深墨外壳，单一强调。** 固定深色工作室令牌，不跟随宿主明暗切换。电光蓝 `primary` 只用于逻辑状态：选中、焦点、主操作、当前页；AI 橙 `ai` 只用于 AI 入口、AI 模式、建议稿/待生成状态，不得拿来做普通装饰或第二主色。
+3. **不用 AI 味道的装饰。** 禁止渐变、霓虹发光、光斑、毛玻璃、硬投影、`shadow-*`、星形/sparkles 图标、紫蓝渐变、过度胶囊化。层级靠底色台阶、间距与对齐建立。
+4. **卡片左侧禁止竖线。** 任何卡片、列表项、选中态、状态标记都不使用 `border-l`、左侧强调条或伪元素竖线；选中态使用底色变化或 `ring`/`outline` 外框。
+5. **企业级克制。** 每屏只有一个实心主按钮；普通卡片无 `border`/`ring`（仅舞台纸面、缩略图、输入聚焦、色块与导航/分段容器使用细 `ring`）；不使用 `rounded-3xl` 或任意像素圆角。
+6. **可读性。** 最小字号 11px（禁止 10px / 9px）；正文 12.5–13px；面板标题 13px；演示库标题 22–28px；数字使用 `font-mono tabular-nums`。
+7. **真实状态。** 不伪造进度或在线状态；错误保留原始原因并给出重试。
 
 ---
 
-## 2. 颜色令牌
+## 2. 颜色令牌（`src/style.css` `.ppt-root`）
 
-### 2.1 插件内（`.ppt-root`，`src/style.css`）
-
-全部从宿主语义 token 派生，随 `[data-theme]` / `[data-mode="dark|light"]` 自动切换：
-
-| 用途 | 令牌 | 来源 |
+| 用途 | 令牌 | 值 |
 | --- | --- | --- |
-| 画布底 | `--ppt-canvas` | `var(--background)` |
-| 面板纸面（左右栏共用） | `--ppt-surface` | `var(--card)` |
-| 卡片 / 列表容器 | `--ppt-raised` | 浅 `color-mix(card 95%, foreground 5%)`；暗 `color-mix(card 92%, foreground 8%)` |
-| 内嵌槽 / 输入框 / 缩略图轨道 | `--ppt-inset` | 浅 `color-mix(card 90%, foreground 10%)`；暗 `color-mix(card 85%, foreground 15%)` |
-| 深槽 / 进度轨道 | `--ppt-well` | 浅 `color-mix(card 86%, foreground 14%)`；暗 `color-mix(card 78%, foreground 22%)` |
-| 浮层 | `--ppt-popover` | 浅 `var(--popover)`；暗 `--ppt-raised` |
-| 悬停水痕 | `--ppt-wash` / `--ppt-wash-strong` | `foreground` 6% / 10% |
-| 主 / 次 / 弱文字 | `--ppt-ink` / `--ppt-ink-soft` / `--ppt-ink-faint` | `foreground` / `color-mix(foreground 80%, card)` / `muted-foreground` |
-| 细线 / 必要线 | `--ppt-line-soft` / `--ppt-line` | `color-mix(border 58%, transparent)` / `border` |
-| 主强调色 | `--ppt-accent` / `--ppt-accent-soft` | `var(--primary)` / `color-mix(primary 14%, card)` |
-| 弹层投影 | `--ppt-shadow-pop` | 宿主 `var(--shadow-xl)`；其余场景恒为 `none` |
+| 页面底 | `surface` | `#0b0f1d` |
+| 舞台底 | `stage` / `desk` | `#0c1122` |
+| 面板 | `panel` / `rail` | `#11162a` |
+| 内嵌槽 / 次级卡片 | `panel-2` / `well` | `#171d35` |
+| 浮起 / hover | `panel-3` / `raised` | `#1e2644` |
+| 细线 / ring | `line` | `#252d4a` |
+| 主文字 | `ink` / `foreground` | `#f4f6fb` |
+| 次文字 | `muted` | `#98a2be` |
+| 弱文字 | `faint` | `#6a7594` |
+| 主强调（逻辑/选中/主操作） | `primary` | `#4b45ff` |
+| 主强调文字/悬停 | `primary-ink` / `primary-hover` | `#c3c0ff` / `#625cff` |
+| AI 强调（入口/模式/状态） | `ai` | `#ff5a1f` |
+| AI 浅底/文字 | `ai-wash` / `ai-ink` | `#2a1a1c` / `#ffc0a8` |
+| 成功 / 警告 / 错误 | `success` / `warning` / `danger` | `#56c28d` / `#d9a066` / `#ff7a6e` |
+| 幻灯片纸面 | `slide-paper` | `#fbfaf7` |
 
-### 2.2 语义色白名单
-
-| 语义 | 背景 | 文字 |
-| --- | --- | --- |
-| 成功 / 在线 | `bg-emerald-500/12` | `text-emerald-600 dark:text-emerald-400` |
-| 警告 / 等待 | `bg-amber-500/15` | `text-amber-700 dark:text-amber-400` |
-| 错误 | `bg-red-500/10` | `text-red-600 dark:text-red-400` |
-
-主色底上的文字一律 `text-primary-foreground`，不得写死白色。
+- 主色底文字一律 `text-primary-foreground`，AI 底文字用 `text-ai-foreground`。
+- 禁止在组件里写十六进制色值或 `rgba(...)`；调色板色块等真实数据颜色可保留内联 `backgroundColor`。
+- 圆角：控件 `rounded-control`（8px）、卡片 `rounded-card`（10px）、大面板/展墙卡 `rounded-panel`（16px）、胶囊 `rounded-full`。
 
 ---
 
-## 3. 圆角、阴影与层次
+## 3. 字体
 
-| 元素 | 圆角 |
-| --- | --- |
-| 面板 / 卡片 / 侧栏 | 10px（`rounded-xl`） |
-| 按钮 / 输入框 / 小控件 | 6px（`rounded-lg`） |
-| 徽章 / 小图标容器 / 页号色块 | 4px（`rounded`） |
-| 胶囊 / 开关 | `rounded-full` |
-
-- 主纸面、卡片、侧栏、按钮无 `shadow-*`；唯一例外是舞台上的幻灯片缩略图和弹层。
-- 不使用 `border` 作为卡片轮廓；只有在独立面板之间、输入框聚焦或必要分隔时才使用 `--ppt-line-soft` 细线。
-- 同阶底色不得嵌套：`--ppt-inset` 容器内不再放 `--ppt-inset` 控件。
+- 标题：`font-display`（Archivo Variable）；正文与界面：Inter Variable；数字/路径/时间/尺寸：`font-mono`。
+- 标题 13 / 700；页面标题 20 / 700；演示库标题 22–28 / 600；正文 12.5px；辅助 11–12px。
+- 行高：正文 1.55–1.75；标题 1.3。
 
 ---
 
-## 4. 间距与布局
+## 4. 布局
 
-- 工作区整体：根容器使用画布底色并留出 `12–16px` 外边距，避免贴住宿主侧栏；左侧项目栏是独立的中性面板（248px，窄宽变为顶部列表），右侧主面板同样是独立面板并对内滚动。两栏之间与宿主之间都以间距分隔，不用边界线贴合。
-- 工作区主页自上而下：
-  1. **顶栏**：项目标题、元信息标签、「继续编辑」与刷新操作，下接阶段步骤与流程提示；不显示项目目录或插件自身路径；
-  2. **交付文件区**：最终生成的 `.pptx` 最优先展示，文件名、大小、修改时间与「打开」按钮直接可见；没有时显示等待生成的空状态；
-  3. **预览与摘要网格**：左侧幻灯片预览（大画面舞台 + 缩略图条 + 可直接编辑的演讲者备注），右侧已确认设计摘要与配色；
-  4. **实时服务横幅**：确认页或实时预览地址与外链按钮（新窗口打开，不申请 shell 权限）。
-- 二次编辑：演讲备注直接在预览区编辑并写回项目原有备注格式；顶栏「继续编辑」把修改提示填入当前对话输入栏，由 Agent 继续更新幻灯片或导出。
-- 主题：`.ppt-root` 的全部颜色来自宿主语义 token，同时响应宿主 `data-mode="dark"` 与 `.dark` 切换，不写死明暗色值。
-- 断点用容器查询或 `@media (max-width: …)`；窄宽下不得横向裁切主操作。
+### 工作区
 
----
+```
+顶栏 52px（品牌 / 演示库 / 项目标题 / 阶段 · 放映 / 导出 / 让 AI 改）
+项目侧栏 196px | 幻灯片胶片轨 160px | 舞台（工具条 44px + 纸面 + 底部导航） | 检查器 320px
+底部状态栏 32px
+```
 
-## 5. 字体与字号
+- 左右栏独立滚动；列之间靠底色台阶和间距分隔，不加竖线。
+- 舞台纸面按幻灯片实际画幅比例自适应（默认 16:9），最大宽 860px，缩放 60–140%。纸面允许 `ring-1 ring-line`，不用阴影。
+- 选中页：胶片轨选中项 `bg-primary/12`，缩略图 `ring-2 ring-primary ring-offset-2`，页码圆点填充 `primary`。
+- 待生成页面（draft）在胶片轨用 AI 橙色小标，卡片使用 `panel-2`，不画左侧竖线。
+- 底部状态栏只保留保存/未保存、待处理提醒、选区尺寸与页码；不重复画布、风格、调色板、服务地址。
+- 窄宽下使用容器查询/弹性收缩，主操作不得被横向裁切。
 
-- 字体栈：`-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif`；编号/数值使用等宽 `var(--font-mono)` 或系统等宽回退。
-- 顶栏标题 13px / 700；副标题 11px / 400。
-- 页面/项目标题 20px / 700；分区标题 14px / 700；卡片标题 13px / 700。
-- 正文 12.5px；辅助说明 11–12px；徽章最小 11px（**禁止 10px / 9px**）。
-- 行高：正文 1.55–1.7；标题 1.3。
+### 演示库
 
----
+- 顶栏 52px + 大标题 + 搜索；3 列展墙卡片（md 2 列 / 默认 1 列），卡片 `rounded-panel bg-panel`，hover 只换底色。
+- 卡片信息：状态 pill（已导出/编写中）、序号、标题、相对路径、最新导出文件、页数/待生成/时间/打开。
+- 空状态：图标 + 一句标题 + 一句下一步；不使用虚线大边框。
 
-## 6. 图标
+### 检查器
 
-- 插件内统一用 Solar 图标（Iconify 的 `solar` 集合，采用 `-bold` 风格），默认 14–16px，与文字基线对齐。
-- 彩色图标只用于语义动作；徽章类图标不得贴边，统一留 8px 内边距体系。
-
----
-
-## 7. 组件与交互纪律
-
-- 所有 `.tsx` 生产文件位于 `features/*/components/` 或 `shared/components/`，一个文件一个主组件；根目录 `index.tsx` 只做装配。
-- 按钮统一使用 `src/shared/components/button.tsx`：
-  - 变体 `primary | secondary | ghost`；尺寸 `sm | md | icon`；
-  - 相同操作组最多一个 `primary`；图标按钮必须带 `title` 与 `aria-label`。
-- 可点击列表行 / 缩略图 / 分段控件必须有 hover 反馈（换底色或水痕），不改变布局尺寸。
-- 输入框搜索：使用 inset 底色、无边框、focus 显示强调细线；不得用边框堆叠。
-- 幻灯片舞台：中性画布底 + 极淡点阵或纯色，不用棋盘格透明背景与 `shadow-lg` 装饰；舞台按幻灯片实际画幅比例自适应（缺省 16:9）；幻灯片本身允许一层轻投影，表现真实纸面。
-- 幻灯片缩略图：16:9 比例、4px 圆角、无边框；选中态使用强调色 2px 外框或左侧强调条。
-- 禁用 `ui.tsx` / `utils.tsx` / `primitives.tsx` 这类容器文件。
+- 备注/摘要切换在顶部 `bg-well` 分段控件；AI 模式顶部为 `bg-ai-wash` 头部与关闭按钮。
+- 备注编辑区 `bg-well`，dirty 时 `ring-1 ring-primary/60`，不写内联 shadow。
+- 摘要卡片使用 `bg-well`，调色板色块 `ring-line`，导出文件项使用 `bg-panel`。
+- AI 面板：目标卡、提示词卡、历史卡均为 `bg-well`，AI 元素用 `ai` / `ai-ink` / `ai-wash`，发送按钮为唯一主按钮。
 
 ---
 
-## 8. 状态
+## 5. 图标与组件
 
-- Loading：使用低对比骨架块，不使用转圈大图标遮挡内容。
-- Empty：图标 + 一句标题 + 一句下一步说明；不使用虚线大边框卡片。
-- Error：语义色错误横幅 + 重试按钮；不得吞掉错误。
-- Live：顶部状态点 + 文案「实时」，只按锁文件里真实存在的服务展示，不伪造在线。
+- 图标统一 lucide，例如 `icon-[lucide--play]`，尺寸 11–18px；禁止 sparkles 与 AI 味图标。
+- 操作按钮统一使用 `src/shared/components/button.tsx`：
+  - 变体 `primary | secondary | ghost | bare | selector | aiSelector`；尺寸 `compact | sm | md | icon | iconMd | iconLg | circle | pill | auto`；
+  - 禁止用 `!h-` / `!px-` / `!text-` 一类 `!` 覆盖或再叠加尺寸类；卡片式按钮用 `bare + auto` 自行描述布局；
+  - 整块卡片点击区域（如项目侧栏卡片）可用原生 `button`，但必须带 `focus-visible:outline-2` 基线；
+  - `primary` / `secondary` 为无填充、无边框的 `rounded-card` 文字按钮，仅 hover 换底色；同操作组最多一个 `primary`，纯图标按钮必须带 `aria-label` 与 `title`。
+- 可点击项 hover 仅换底色，不改变尺寸；不增加布局跳动。
+- 生产 UI `.tsx` 位于 `features/*/components/` 或 `shared/components/`；一个文件一个主组件；根 `index.tsx` 只装配。
+- 禁止 `ui.tsx` / `utils.tsx` / `primitives.tsx` 容器文件。
+
+---
+
+## 6. 状态
+
+- Loading：低对比骨架块，不使用大转圈遮挡内容。
+- Empty：图标 + 标题 + 下一步说明。
+- Error：语义色文案 + 重试；失败路径调用 `notify({ message, error, variant })` 并保留原始错误。
+- Live：只展示锁文件中真实存在的服务，不伪造在线。
+- 编辑备注：显示未保存，`Cmd/Ctrl+Enter` 或按钮经 `writeSlideNotes` 保存并通知。
 - `prefers-reduced-motion: reduce` 时关闭所有动画。
 
 ---
 
-## 9. 提交前 Checklist
+## 7. 提交前 Checklist
 
-- [ ] 无硬编码界面主色；只用宿主 token。
-- [ ] 无 `backdrop-filter` / `backdrop-blur` / 渐变背景 / 霓虹发光。
-- [ ] 无 `rounded-3xl` 和任意像素圆角；卡片无 `border`、无 `shadow-*`。
-- [ ] 无 `text-[10px]` / `text-[9px]` 等低于 11px 的字号。
-- [ ] 主操作按钮每屏最多一个；所有图标按钮有 `aria-label` / `title`。
-- [ ] 工作区视图能自动扫描到 `exports/*.pptx` 并在首屏展示最终 PPT 文件。
-- [ ] `npm run check`、`npm test`、`npm run build` 与仓库 `node --test tests/*.test.mjs` 通过。
-
----
-
-## 10. 工作区视图改版（0.4.8 起）
-
-工作区视图按「暗房灯箱」方向重做，以下约定优先于上文第 2、5 节中与新改版冲突的条款：
-
-- **固定暗色令牌**：`src/style.css` 的 `@theme inline` 把 `surface / panel / rail / desk / well / raised / foreground / muted / faint / primary / primary-hover / primary-foreground / success / warning / danger` 映射到 `.ppt-root` 的 `--ppt-*` 变量；工作区视图不跟随宿主明暗主题。主强调色只用于选区、主按钮、放映三处。
-- **无边框分组**：层级靠底色台阶（surface → panel → well → raised）与 `rounded-card`（12px）卡片表达；不用分隔线、竖线或 `border` 做分割。
-- **图标**：界面统一使用 lucide（`@iconify-json/lucide`，类名 `icon-[lucide--name]`），不使用 `sparkles` 或 AI 风格图标。
-- **结构**：顶部 48px 顶栏 + 演示库栏（208px）+ 幻灯片缩略图栏（168px）+ 舞台 + 右栏（300px：备注 / 设计摘要，或整页重写 / 局部改写面板）+ 底部 28px 状态栏 + 放映覆盖层；演示库总览是顶栏「演示库」进入的独立页面。
-- **AI 入口有三个**：工具带的「整页」「局部」与底部缩略图栏的新增页面对应「新增页面」规划页模式（ADR 0002），分别对应整页重写、拖拽框选改写与规划页成稿委托；发送仍走 `runtime.sendPrompt`。
-- **备注**：编辑后显示未保存状态，经 `writeSlideNotes` 保存并 `ctx.ui.notify` 反馈。
-- 备注 / 摘要 / 面板文案在 `locales/en.json` 与 `locales/zh.json` 双语维护，默认英文。
-
-### v11 变更记录（0.4.9 后）
-
-- 新增/改动的规划页组件统一使用共享 `Button`、共享状态图标/色调与 `>=11px` 字号，移除内联阴影、发光光斑与 `.ppt-btn-primary` 硬编码 `box-shadow`。
-- 工作区视图的草稿 / AI 状态机抽到 `hooks/use-ppt-ai-actions.ts`，视图只保留展示与组合；演示库统计行增加待成稿计数。
-- 草稿存储错误不再静默：`parsePageDraftStore` / `readPageDraftStore` 携带原始错误，扫描结果暴露 `draftStoreError` 并通过宿主通知提示。
-- 工作区按 `lastMaterialize` 对映重排后的选中页、选区与 AI 历史；导出前增加未导出改动检查（`top.exportStale`）。
-
-### v12 变更记录（0.4.11）
-
-- 修复确认页 Stage 3 直接确认被拦截：`initStage2State`、设计方向卡片、配色/字体选择器在重建 `STATE.color` / `STATE.typography` 时保留 `custom` 文本，避免已确认的自定义配色/字体在后续阶段丢失。
-- 确认页底栏新增「上一步」(`btn-prev-stage`)：Stage 2 返回 Stage 1 视图，Stage 3 通过 `GET /api/recommendations?stage=2` 读取原始 Stage 2 推荐并返回 Stage 2 视图；确认按钮按已到达的逻辑阶段提交（Stage 3 返回后点确认直接提交最终结果）。
-- 新增 `src/test/confirm-ui.test.ts` 回归测试。
-
-### v13 变更记录（0.4.12）
-
-- 修复工作区预览失败：宿主把 `.svg` 归入二进制扩展名，`fs.readFile` 返回 base64；`readTextIfExists` 现在按 `encoding` 解码，幻灯片标题与 data URL 正常恢复。
-- 放映覆盖层改为 `absolute inset-0` 并放进 `.ppt-root relative` 限高容器，不再 `fixed` 铺满宿主窗口、遮挡宿主侧栏。
-- 新增 `base64 SVG` 与放映容器约束回归测试。
+- [ ] 无硬编码颜色、内联阴影、渐变、光斑、`backdrop-blur`、`shadow-*`。
+- [ ] 无卡片左侧竖线（`border-l` / 左侧强调条）。
+- [ ] 无低于 11px 的字号、无 `!` 样式覆盖。
+- [ ] 每屏只有一个实心主按钮；图标按钮有 `aria-label` / `title`。
+- [ ] 默认英文与中文语言包完整；不删改被测试断言依赖的 key。
+- [ ] 运行内容改动已通过 `node scripts/marketplace.mjs bump --slug ppt-toolbox --apply` 同步五份身份文件。
+- [ ] `npm run check`、`npm test`、`npm run build` 与仓库 `node scripts/marketplace.mjs check`、`node scripts/marketplace.mjs build`、`node --test tests/*.test.mjs` 通过。
