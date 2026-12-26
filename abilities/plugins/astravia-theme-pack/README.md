@@ -36,7 +36,7 @@ three remain selectable individually in Settings → Appearance:
 
 ```text
 plugin.json      # identity + themes[] / backgrounds[] / ornaments[] + the adaptive entry
-src/             # plugin entry: syncs the Christmas decor keys with the selected palette
+src/             # plugin entry: syncs the Christmas decor keys, full-bleed new-session scenery
 themes/*.json    # light / dark token subsets
 images/          # background and ornament images
 art/             # procedural canvas sources that render images/*.webp (not packed), see art/build.mjs
@@ -45,6 +45,15 @@ ability.json     # marketplace card and detail entry
 presentation/    # detail page (English + zh) and its banner image
 assets/icon.png  # card and plugin-list icon
 ```
+
+## Full-bleed new-session scenery
+
+Astravia 0.6.58 paints a plugin background inside the new-session page's drop zone, which leaves the
+theme colour visible as bands under the window header and inside the 8px app-frame padding. The entry's
+`src/bleed.mjs` mirrors the active theme-pack cover image onto an extension layer behind the header and
+content, clears the drop-zone fill and hides the inner layer, so the scenery reaches the main frame
+edges while the sidebar keeps its own background. The same mirror restores the host layer as soon as
+the route or background changes.
 
 ## Winter Christmas pairing
 
@@ -70,7 +79,7 @@ installed build renders the same detail page as the marketplace listing.
 ```bash
 npm install
 npm run check                  # manifest + theme token check
-npm test                       # pairing logic unit tests
+npm test                       # pairing and full-bleed unit tests
 npm run build                  # vite build -> dist/ (entry + module federation)
 npx astravia-plugin pack       # release/astravia-theme-pack-<version>.astraviapkg
 ```
