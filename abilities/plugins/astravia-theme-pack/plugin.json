@@ -1,8 +1,13 @@
 {
   "id": "astravia-theme-pack",
   "name": "%plugin.name%",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "pluginApiVersion": "^2.20.0",
+  "entry": "dist/mf-manifest.json",
+  "moduleFederation": {
+    "remoteName": "astravia_theme_pack",
+    "expose": "./plugin"
+  },
   "description": "%plugin.description%",
   "author": "Astravia",
   "defaultLocale": "en",

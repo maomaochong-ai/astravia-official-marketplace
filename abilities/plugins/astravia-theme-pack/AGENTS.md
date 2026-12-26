@@ -1,7 +1,7 @@
 <!-- astravia-guide-revision: 3 -->
 # Astravia Theme Pack
 
-Astravia 桌面插件工程（插件 id：`astravia-theme-pack`）。外观包，只有清单数据，没有运行时代码。
+Astravia 桌面插件工程（插件 id：`astravia-theme-pack`）。外观包：主题 / 背景 / 装饰件由清单声明；`src/index.ts` 是一个很小的运行时入口，只在旧宿主上把「冬季圣诞」配色与配套背景、装饰件自动配对（宿主仅启动时读取这些 localStorage 键，所以改完会重载一次）。
 
 **本文件不讲规则，只告诉你去哪读。** 规则在手册里，手册随 SDK 升级；写在这里的任何一条都会
 停在这个工程创建那天。两者冲突时一律以手册为准。
@@ -29,8 +29,9 @@ npx astravia-plugin-cli docs --check-latest
 
 ```bash
 npm run validate   # 清单 + 主题文件校验
+npm test           # 配对逻辑单元测试（node --test）
+npm run build      # vite build 生成 dist/ 入口（不提交）
 npm run pack       # release/astravia-theme-pack-<version>.astraviapkg
-npm run build      # 与 validate 相同；本工程没有 dist/
 ```
 
 ## 边界
