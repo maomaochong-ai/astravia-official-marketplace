@@ -18,6 +18,15 @@ export const CHRISTMAS_DECOR = {
 	ornament: "astravia-theme-pack/snow-globe",
 };
 
+// What the host shows when no decor key is stored (new-session texture defaults to doodle,
+// chat background and ornament default to none). Used when Christmas decor was already selected
+// before pairing knew about it, so leaving the theme still returns to the neutral appearance.
+const DEFAULT_DECOR = {
+	texture: "doodle",
+	chatBackground: null,
+	ornament: null,
+};
+
 const FIELDS = ["texture", "chatBackground", "ornament"];
 
 function readState(storage) {
@@ -45,15 +54,17 @@ export function syncThemePairing(storage, themeId) {
 		for (const field of FIELDS) {
 			const key = DECOR_KEYS[field];
 			const current = storage.getItem(key);
-			previous[field] = current;
-			if (current !== CHRISTMAS_DECOR[field]) {
-				storage.setItem(key, CHRISTMAS_DECOR[field]);
-				changed = true;
+			if (current === CHRISTMAS_DECOR[field]) {
+				previous[field] = DEFAULT_DECOR[field];
+				continue;
 			}
+			previous[field] = current;
+			storage.setItem(key, CHRISTMAS_DECOR[field]);
+			changed = true;
 		}
-		if (!changed) return false;
+		// Even with nothing to change, remember a baseline so switching away can undo the scenery.
 		storage.setItem(PAIRING_STATE_KEY, JSON.stringify({ previous, applied: CHRISTMAS_DECOR }));
-		return true;
+		return changed;
 	}
 	if (!state) return false;
 	let changed = false;

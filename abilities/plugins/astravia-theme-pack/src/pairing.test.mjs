@@ -54,12 +54,17 @@ test("keeps a decor choice the user changed while the Christmas theme was active
 	assert.equal(storage.read(DECOR_KEYS.ornament), "maomao-winter");
 });
 
-test("does not reload when the desired scenery is already selected", () => {
+test("does not reload when the desired scenery is already selected but still records a baseline", () => {
 	const storage = memoryStorage({
 		[DECOR_KEYS.texture]: CHRISTMAS_DECOR.texture,
 		[DECOR_KEYS.chatBackground]: CHRISTMAS_DECOR.chatBackground,
 		[DECOR_KEYS.ornament]: CHRISTMAS_DECOR.ornament,
 	});
 	assert.equal(syncThemePairing(storage, THEME_ID), false);
+	assert.ok(storage.read(PAIRING_STATE_KEY));
+	assert.equal(syncThemePairing(storage, "mono"), true);
+	assert.equal(storage.read(DECOR_KEYS.texture), "doodle");
+	assert.equal(storage.read(DECOR_KEYS.chatBackground), null);
+	assert.equal(storage.read(DECOR_KEYS.ornament), null);
 	assert.equal(storage.read(PAIRING_STATE_KEY), null);
 });
