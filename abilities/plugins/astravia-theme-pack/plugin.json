@@ -1,7 +1,7 @@
 {
   "id": "astravia-theme-pack",
   "name": "%plugin.name%",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "pluginApiVersion": "^2.20.0",
   "description": "%plugin.description%",
   "author": "Astravia",
@@ -51,6 +51,44 @@
       "id": "high-contrast",
       "label": "%theme.highContrast%",
       "path": "themes/high-contrast.json"
+    },
+    {
+      "id": "christmas",
+      "label": "%theme.christmas%",
+      "path": "themes/christmas.json"
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "christmas-eve",
+      "label": "%background.christmasEve%",
+      "image": {
+        "light": "images/christmas-eve-light.webp",
+        "dark": "images/christmas-eve-dark.webp"
+      },
+      "fit": "cover",
+      "surfaces": ["new-session"]
+    },
+    {
+      "id": "christmas-sweater",
+      "label": "%background.christmasSweater%",
+      "image": {
+        "light": "images/christmas-sweater-light.webp",
+        "dark": "images/christmas-sweater-dark.webp"
+      },
+      "fit": "tile",
+      "tileSize": 336,
+      "opacity": 0.45,
+      "surfaces": ["chat"]
+    }
+  ],
+  "ornaments": [
+    {
+      "id": "snow-globe",
+      "label": "%ornament.snowGlobe%",
+      "image": "images/snow-globe.svg",
+      "width": 104,
+      "overlap": 5
     }
   ],
   "icon": "assets/icon.png"

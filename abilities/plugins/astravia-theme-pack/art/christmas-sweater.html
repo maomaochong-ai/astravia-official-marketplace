@@ -1,0 +1,196 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>雪岭针织 tile (open with #dark or #light)</title>
+<style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script>
+// Source of images/christmas-sweater-{dark,light}.webp. Rendered by art/build.mjs.
+// A hand-knitted matte wool chart: one character is one stitch, 56 stitches across (56 x 12 = 672 px).
+// Bands keep the upstream chart slots: bugle / snow pine / mirrored bugle on top,
+// star / snowflake / star / snowflake below, with two repeating borders. Every band repeats
+// within COLS and the first/last rows share a ground colour, so the tile wraps in both axes.
+// Stitches are drawn as crossing yarn loops with fibre twist, slight per-stitch irregularity and
+// no glossy highlights, so the tile reads as real wool rather than a moulded toy.
+const COLS = 56, SW = 12, SH = 10; // stitch size in image px; the manifest shows it at half size
+const night = location.hash !== "#light";
+const YARN = night
+	? { r: "#6b272a", g: "#1e4038", c: "#e2d2b3", y: "#c09144", s: "#ad362f", w: "#ede0c6", b: "#315c63", n: "#39261e", e: "#3b6c5a", d: "#8a6630" }
+	: { r: "#b37669", g: "#86a392", c: "#f3e9d6", y: "#bb8a3d", s: "#a9322c", w: "#f7efdf", b: "#6e9096", n: "#5d4334", e: "#46725f", d: "#876532" };
+
+const BUGLE = [
+	"................",
+	".............yyy",
+	"............yyyy",
+	"...........yyyyy",
+	"..........yyyyyy",
+	"yy........yyccyy",
+	"y" + "y".repeat(9) + "yyccyy",
+	"y" + "y".repeat(9) + "yyccyy",
+	"y" + "y".repeat(9) + "yyccyy",
+	"yy........yyccyy",
+	".ss.......yyyyyy",
+	".sss.......yyyyy",
+	"sssss.......yyyy",
+	"sssss........yyy",
+	"..sss...........",
+];
+const PINE = [
+	"....yy....",
+	"...yyyy...",
+	"....ww....",
+	"...wwww...",
+	"..ewwwwe..",
+	"..eeeeee..",
+	".eewwwwee.",
+	".eeeeeeee.",
+	"eewwwwwwee",
+	"eeeeeeeeee",
+	"ewwwwwwwwe",
+	"eeeeeeeeee",
+	"eeewwwweee",
+	"....nn....",
+	"....nn....",
+];
+const STAR = [
+	".....yy.....",
+	".....yy.....",
+	"....yyyy....",
+	"....yyyy....",
+	"yyyyyyyyyyyy",
+	"yyyyyyyyyyyy",
+	".yyyyyyyyyy.",
+	"..yyyyyyyy..",
+	"..yyyyyyyy..",
+	".yyyy..yyyy.",
+	".yyy....yyy.",
+	".yy......yy.",
+];
+const SNOWFLAKE = [
+	".....cc.....",
+	".....cc.....",
+	"..c..cc..c..",
+	".cc..cc..cc.",
+	"...cccccc...",
+	"cccccccccccc",
+	"cccccccccccc",
+	"...cccccc...",
+	".cc..cc..cc.",
+	"..c..cc..c..",
+	".....cc.....",
+	".....cc.....",
+];
+const mirror = (rows) => rows.map((row) => [...row].reverse().join(""));
+
+const chart = [];
+const band = (ground, height, ...stamps) => {
+	const rows = Array.from({ length: height }, () => Array(COLS).fill(ground));
+	for (const [art, x, y] of stamps) {
+		art.forEach((row, dy) => [...row].forEach((s, dx) => {
+			if (s !== ".") rows[y + dy][(x + dx) % COLS] = s;
+		}));
+	}
+	chart.push(...rows);
+};
+const line = (fn) => chart.push(Array.from({ length: COLS }, (_, x) => fn(x)));
+const border = (ground, a, b, next) => {
+	line(() => ground);
+	line((x) => (x % 2 ? a : ground));
+	line(() => a);
+	for (const k of [0, 1, 2, 3]) line((x) => (Math.abs((x % 8) - 4) === 4 - k ? b : Math.abs((x % 8) - 4) < 4 - k ? ground : next));
+	line(() => a);
+	line((x) => (x % 2 ? next : a));
+	line(() => next);
+};
+band("r", 23, [BUGLE, 3, 4], [PINE, 23, 4], [mirror(BUGLE), 37, 4]);
+border("r", "c", "y", "g");
+band("g", 19, [STAR, 1, 3], [SNOWFLAKE, 15, 3], [STAR, 29, 3], [SNOWFLAKE, 43, 3]);
+border("g", "c", "y", "r");
+
+const canvas = document.getElementById("c");
+canvas.width = COLS * SW;
+canvas.height = chart.length * SH;
+const ctx = canvas.getContext("2d");
+const rgbOf = (h) => { if (h.startsWith("rgb")) return h.slice(h.indexOf("(") + 1, h.indexOf(")")).split(",").slice(0, 3).map((v) => parseFloat(v)); h = h.replace("#", ""); if (h.length === 3) h = [...h].map((c) => c + c).join(""); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+const mix = (a, b, t) => { const A = rgbOf(a), B = rgbOf(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
+const rgba = (h, a) => { const A = rgbOf(h); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; };
+let seed = 12241950;
+const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+const WOOD = {};
+for (const [key, color] of Object.entries(YARN)) {
+	WOOD[key] = {
+		base: color,
+		fiber: mix(color, "#ffffff", night ? 0.22 : 0.3),
+		deep: mix(color, "#000000", night ? 0.38 : 0.28),
+		edge: mix(color, "#000000", night ? 0.52 : 0.4),
+	};
+}
+ctx.fillStyle = night ? "#261012" : "#e2d1ba";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+// Each stitch is a V of two wool legs: a darker under-loop, the yarn body and a thin ply line.
+// Every loop is jittered a little so the fabric shows a hand-knit rhythm instead of a mould.
+for (let row = -1; row <= chart.length; row++) {
+	const stitches = chart[(row + chart.length) % chart.length];
+	for (let col = 0; col < COLS; col++) {
+		const yarn = WOOD[stitches[col]];
+		const jx = (rnd() - 0.5) * 0.7, jy = (rnd() - 0.5) * 0.8;
+		const x = (col + 0.5) * SW + jx + Math.sin(row * 0.9 + col * 0.07) * 0.12, y = row * SH + jy;
+		const toneShift = (rnd() - 0.5) * 0.12;
+		const body = toneShift > 0 ? mix(yarn.base, "#ffffff", toneShift) : mix(yarn.base, "#000000", -toneShift);
+		const width = 4.15 + (rnd() - 0.5) * 0.6;
+		for (const side of [-1, 1]) {
+			const x0 = x + side * (rnd() - 0.5) * 0.3, y0 = y + SH * 0.97;
+			const cx = x + side * SW * (0.24 + rnd() * 0.05), cy = y + SH * 0.52;
+			const x1 = x + side * SW * (0.4 + rnd() * 0.04), y1 = y + SH * 0.03;
+			// a soft shadowed edge under the loop, never a glossy highlight
+			ctx.beginPath(); ctx.moveTo(x0, y0 + 0.7); ctx.quadraticCurveTo(cx, cy + 0.7, x1, y1 + 0.7);
+			ctx.strokeStyle = rgba(yarn.edge, 0.5); ctx.lineWidth = width + 1.1; ctx.lineCap = "round"; ctx.stroke();
+			ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1);
+			ctx.strokeStyle = body; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.stroke();
+			// a thinner ply line running along the outside of the yarn
+			ctx.beginPath(); ctx.moveTo(x0 + side * 0.8, y0 - 0.3); ctx.quadraticCurveTo(cx + side * 0.6, cy, x1 + side * 0.5, y1 + 0.4);
+			ctx.strokeStyle = rgba(yarn.fiber, 0.2); ctx.lineWidth = 1.1; ctx.lineCap = "round"; ctx.stroke();
+			// two short twist ticks across the ply
+			for (const t of [0.34, 0.68]) {
+				const u = 1 - t;
+				const px = u * u * x0 + 2 * u * t * cx + t * t * x1;
+				const py = u * u * y0 + 2 * u * t * cy + t * t * y1;
+				const tx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), ty = 2 * u * (cy - y0) + 2 * t * (y1 - cy);
+				const len = Math.hypot(tx, ty) || 1, nx = -ty / len, ny = tx / len;
+				ctx.beginPath();
+				ctx.moveTo(px - nx * width * 0.34, py - ny * width * 0.34);
+				ctx.lineTo(px + nx * width * 0.34, py + ny * width * 0.34);
+				ctx.strokeStyle = rgba(t < 0.5 ? yarn.fiber : yarn.deep, t < 0.5 ? 0.2 : 0.24);
+				ctx.lineWidth = 0.9; ctx.stroke();
+			}
+		}
+	}
+}
+
+// matte wool grain: tiny per-pixel variation plus a few loose surface fibres
+{
+	const img = ctx.getImageData(0, 0, canvas.width, canvas.height), d = img.data;
+	let s = 19501224;
+	for (let i = 0; i < d.length; i += 4) {
+		s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+		const n = ((s >>> 16) & 15) - 7.5;
+		d[i] = Math.max(0, Math.min(255, d[i] + n * 0.75));
+		d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n * 0.75));
+		d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n * 0.75));
+	}
+	ctx.putImageData(img, 0, 0);
+}
+ctx.save();
+for (let i = 0; i < 520; i++) {
+	const x = rnd() * canvas.width, y = rnd() * canvas.height;
+	const col = night ? (rnd() < 0.6 ? "#f0e4cc" : "#1d0d0d") : (rnd() < 0.3 ? "#fff8ea" : "#4a3a30");
+	ctx.beginPath();
+	ctx.moveTo(x, y);
+	ctx.quadraticCurveTo(x + (rnd() - 0.5) * 7, y + (rnd() - 0.5) * 7, x + (rnd() - 0.5) * 11, y + (rnd() - 0.5) * 5);
+	ctx.strokeStyle = rgba(col, night ? 0.06 + rnd() * 0.07 : 0.035 + rnd() * 0.05);
+	ctx.lineWidth = 0.7 + rnd() * 0.6;
+	ctx.stroke();
+}
+ctx.restore();
+document.title = `${canvas.width}x${canvas.height}`;
+</script>

@@ -35,7 +35,9 @@ npm run build      # 与 validate 相同；本工程没有 dist/
 
 ## 边界
 
-- 只改颜色、圆角与阴影。字体、终端 16 色、代码高亮、页面背景、自定义 CSS 都不在格式内。
+- 只改颜色、圆角与阴影；页面背景与装饰件分别由 `backgrounds` / `ornaments` 声明。字体、终端 16 色、代码高亮、自定义 CSS 都不在格式内。
 - `themes[].id` 发布后不要改：用户的选择按 `<插件 id>/<主题 id>` 记录。
-- 新增主题时同步提升 `plugin.json`、`ability.json` 与 `package.json` 的 `version`，并更新
-  `locales/*.json` 的标签键与市场条目里的简介。
+- 新增主题时同步提升 `plugin.json`、`ability.json`、`package.json`、`package-lock.json` 与
+  `.astravia/marketplace.source.json` 的 `version`，并更新 `locales/*.json` 的标签键与市场条目里的简介。
+- 新增背景或装饰件时把图片放进 `images/`，并在 `plugin.json` 的 `backgrounds` / `ornaments` 中声明；
+  对应的标签键同样写进 `locales/*.json`。
