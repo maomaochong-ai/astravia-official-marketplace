@@ -1,3 +1,4 @@
+import { installNewSessionBleed } from "./bleed.mjs";
 import { syncThemePairing, THEME_STORAGE_KEY } from "./pairing.mjs";
 
 const RELOAD_DELAY_MS = 80;
@@ -6,6 +7,7 @@ export default {
 	activate() {
 		let disposed = false;
 		let reloadScheduled = false;
+		const stopBleed = installNewSessionBleed();
 
 		const check = () => {
 			if (disposed) return;
@@ -32,6 +34,7 @@ export default {
 			disposed = true;
 			observer.disconnect();
 			window.removeEventListener("storage", check);
+			stopBleed();
 		};
 	},
 };
