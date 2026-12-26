@@ -66,7 +66,9 @@ Astravia 0.6.58 (Plugin API 2.20.0) has no manifest `pairing` field yet, so the 
 | `astravia-chat-background` | `astravia-theme-pack/christmas-sweater` |
 | `astravia-hero-ornament` | `astravia-theme-pack/snow-globe` |
 
-The host only reads these keys at boot, so the entry reloads once after changing them. Previous values
+The entry first pushes the new values through the mounted appearance settings setters (the same
+actions the decor cards call), which updates the host atoms and storage live. Only when that page
+is not mounted does it fall back to reloading once. Previous values
 are saved in `astravia-theme-pack/pairing` and restored when another palette is chosen (unless the
 user changed one manually in the meantime). Once the desktop host supports manifest `pairing`, this
 entry can be dropped and the `pairing` block declared in `plugin.json` instead.
