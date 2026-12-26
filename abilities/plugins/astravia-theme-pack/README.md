@@ -1,7 +1,8 @@
 # Astravia Theme Pack
 
-Color themes for Astravia, shipped as manifest data. The package carries no code: `plugin.json`
-declares `themes[]`, the host reads the JSON files directly, and nothing goes through `activate`.
+Color themes, backgrounds and an ornament for Astravia, shipped as manifest data. The package carries
+no code: `plugin.json` declares `themes[]` / `backgrounds[]` / `ornaments[]`, the host reads the JSON
+files and images directly, and nothing goes through `activate`.
 
 Included palettes:
 
@@ -16,13 +17,25 @@ Included palettes:
 | `monokai` | Monokai | light + dark |
 | `gruvbox` | Gruvbox | light + dark |
 | `high-contrast` | High Contrast | light + dark |
+| `christmas` | Winter Christmas | light + dark |
+
+Winter Christmas comes with scenery. The theme, the two backgrounds and the Snow Globe ornament are
+all picked separately in Settings → Appearance:
+
+| Id | Label | Kind |
+| --- | --- | --- |
+| `christmas-eve` | Christmas Eve | cover background for the new-session page, light + dark |
+| `christmas-sweater` | Christmas Sweater | tiled texture for the chat page, light + dark |
+| `snow-globe` | Snow Globe | ornament |
 
 ## Layout
 
 ```text
-plugin.json      # identity + themes[] (no entry, no moduleFederation)
+plugin.json      # identity + themes[] / backgrounds[] / ornaments[] (no entry, no moduleFederation)
 themes/*.json    # light / dark token subsets
-locales/         # %plugin.name%, %plugin.description% and theme labels
+images/          # background and ornament images
+art/             # procedural canvas sources that render images/*.webp (not packed), see art/build.mjs
+locales/         # %plugin.name%, %plugin.description%, theme/background/ornament labels
 ability.json     # marketplace card and detail entry
 presentation/    # detail page (English + zh) and its banner image
 assets/icon.png  # card and plugin-list icon
@@ -52,13 +65,15 @@ Installing a local build: `npx astravia-plugin pack && npx astravia-plugin-cli a
 - Colors must be hex or comma-form `rgb()` / `rgba()`. `oklch()`, `hsl()` and color names are rejected —
   the terminal and the charts parse these values themselves.
 - A theme that sets `background` but skips `panel` / `inputBarBg` leaves two visibly unchanged regions.
+- In `christmas`, `primary` is red, so `destructive` is orange to keep the two apart.
 - `id` is recorded as `<plugin id>/<theme id>` in the user's selection. Renaming an existing id drops
   that user back to the default theme, so ids are stable contract.
+- Backgrounds accept `fit: "cover" | "tile"` with optional `tileSize` / `opacity` / `surfaces`; ornaments
+  accept `width` and `overlap`. Image paths are packaged relative to the plugin root.
 
 ## Limits
 
-Fonts, terminal 16 colors, syntax highlighting, page backgrounds and any component replacement are not
-part of this format. Those live in `theme-sdk` UI themes, which load from `~/.astravia/themes` and are not
-distributed through the marketplace.
+Fonts, terminal 16 colors, syntax highlighting and any component replacement are not part of this format.
 
-Only hosts with Plugin API 2.20.0 (Astravia 0.6.50 and later) can install a plugin that has no `entry`.
+Only hosts with Plugin API 2.20.0 (Astravia 0.6.50 and later) can install a plugin that has no `entry`
+or that ships `backgrounds` / `ornaments`.
