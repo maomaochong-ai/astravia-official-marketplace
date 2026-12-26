@@ -39,7 +39,7 @@
         },
         {
           "title": "Nothing to configure",
-          "description": "No code, no permission, no settings page.",
+          "description": "No permission, no settings page.",
           "icon": "solar:check-circle-linear"
         }
       ]
@@ -56,15 +56,15 @@
           "description": "Settings → Appearance → Color theme, next to the built-in themes."
         },
         {
-          "title": "Dress it up for Christmas",
-          "description": "In Settings → Appearance, choose Winter Christmas for the palette, Christmas Eve for the new-session background, Christmas Sweater for the chat background and the Snow Globe ornament."
+          "title": "Pick Winter Christmas",
+          "description": "Choosing the Winter Christmas palette automatically applies the Christmas Eve new-session background, the Christmas Sweater chat texture and the Snow Globe ornament. Switch to another palette and your previous appearance choices come back."
         }
       ]
     },
     {
       "type": "callout",
       "tone": "info",
-      "content": "The two backgrounds and the snow globe are picked separately in Appearance, so each one can be changed or removed on its own. Themes change colors, corner radius and shadows only — they cannot inject CSS, replace components or touch fonts and terminal colors."
+      "content": "The two backgrounds and the snow globe stay selectable in Appearance, so you can still change or remove them on their own. Themes change colors, corner radius and shadows only — they cannot inject CSS, replace components or touch fonts and terminal colors."
     },
     {
       "type": "links",
