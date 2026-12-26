@@ -2,7 +2,7 @@ import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { installAndLoginPrompt, platformOf } from "../../../domain/connect-guide";
-import { DEFAULT_HOST, isHostLike, normalizeHost } from "../../../domain/instance";
+import { DEFAULT_HOST, isHostLike, normalizeHost, parseProjectKey } from "../../../domain/instance";
 import { useProjectProbe } from "../../current-project/hooks/use-project-probe";
 import type { WorkbenchSettings } from "../../../domain/settings";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
@@ -267,17 +267,25 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                             <Button
                                 size="sm"
                                 variant="secondary"
-                                disabled={scanning || !settings.codeRoots.length}
+                                disabled={scanning || !roots.trim()}
                                 onClick={() => {
+                                    const codeRoots = roots.split("\n").map((line) => line.trim()).filter(Boolean);
                                     setScanning(true);
-                                    void deps.store
-                                        .scanCodeRoots()
-                                        .then((count) => {
+                                    void (async () => {
+                                        try {
+                                            // 文本框里刚输入的目录还没 onBlur：先落盘，扫描读的是 store 里的最新值。
+                                            if (codeRoots.join("\n") !== deps.store.getSettings().codeRoots.join("\n")) {
+                                                await deps.store.saveSettings({ ...deps.store.getSettings(), codeRoots });
+                                            }
+                                            const count = await deps.store.scanCodeRoots();
                                             setSettings(deps.store.getSettings());
-                                            deps.notify(count ? t("settings.scanDone", { count }) : t("settings.scanNone"), count ? undefined : undefined);
-                                        })
-                                        .catch((reason: unknown) => deps.notify(reason instanceof Error ? reason.message : String(reason), reason))
-                                        .finally(() => setScanning(false));
+                                            deps.notify(count ? t("settings.scanDone", { count }) : t("settings.scanNone"));
+                                        } catch (reason) {
+                                            deps.notify(reason instanceof Error ? reason.message : String(reason), reason);
+                                        } finally {
+                                            setScanning(false);
+                                        }
+                                    })();
                                 }}
                             >
                                 <span aria-hidden="true" className={`icon-[solar--magnifer-linear] size-3.5 ${scanning ? "animate-pulse" : ""}`} />
@@ -312,10 +320,12 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                                             aria-label={t("settings.unmap")}
                                             title={t("settings.unmap")}
                                             onClick={() => {
-                                                const next = { ...settings.projectPaths };
-                                                delete next[project];
-                                                void deps.store.setProjectPath(project.split(":")[0] ?? "", project.slice(project.indexOf(":") + 1), null).catch(() => undefined);
-                                                void save({ projectPaths: next });
+                                                const target = parseProjectKey(project);
+                                                if (!target) return;
+                                                void deps.store
+                                                    .setProjectPath(target.host, target.path, null)
+                                                    .then(() => setSettings(deps.store.getSettings()))
+                                                    .catch((reason: unknown) => deps.notify(reason instanceof Error ? reason.message : String(reason), reason));
                                             }}
                                             className="rounded px-1 text-muted-foreground hover:text-destructive"
                                         >

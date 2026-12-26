@@ -75,15 +75,15 @@ export function ProjectStatsCard({
                             if (selectable && onSelect) onSelect(metric.key as "issues" | "mrs" | "mine");
                             else onOpen(`${baseUrl}${metric.path}`);
                         }}
-                        className={`flex flex-col items-start gap-1 rounded-xl px-2.5 py-2.5 text-left transition-colors ${
-                            active ? "bg-background ring-1 ring-primary/45" : "bg-background/70 hover:bg-background"
+                        className={`group flex flex-col items-start gap-1.5 rounded-xl px-2.5 py-2.5 text-left transition-colors ${
+                            active ? "bg-primary/10" : "bg-background/70 hover:bg-background"
                         }`}
                     >
-                        <span className="flex w-full items-center gap-1 text-[10px] text-muted-foreground">
-                            <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />
+                        <span className={`flex w-full items-center gap-1 text-[11px] leading-none text-muted-foreground ${active ? "text-primary" : ""}`}>
+                            <span aria-hidden="true" className={`${metric.icon} size-3.5 shrink-0`} />
                             <span className="truncate">{metric.label}</span>
                         </span>
-                        <span className="text-[15px] leading-tight font-semibold tabular-nums">{compactNumber(metric.value, locale)}</span>
+                        <span className="text-[16px] leading-none font-semibold tracking-tight tabular-nums">{compactNumber(metric.value, locale)}</span>
                     </button>
                     );
                 })}

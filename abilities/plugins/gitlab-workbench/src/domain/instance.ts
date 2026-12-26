@@ -32,12 +32,15 @@ export function normalizeHost(raw: string, keepPort = true): string | null {
     if (!value) return null;
     value = value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
     value = value.replace(/^[^@/]*@/, "");
-    const host = value.split("/")[0]?.trim().toLowerCase();
+    const host = value.split("/")[0]?.trim().toLowerCase().replace(/\.$/, "");
     if (!host) return null;
     // 端口只在确实是数字时保留，避免把 `host:group` 这种 scp 写法误当端口。
     const [name, port] = host.split(":");
     if (!name) return null;
-    return port && /^\d+$/.test(port) && keepPort ? `${name}:${port}` : name;
+    if (!keepPort || !port || !/^\d+$/.test(port)) return name;
+    // 80 / 443 是协议默认端口：`host:443` 与 `host` 是同一台实例，差异来自不同版本写下的地址。
+    if (port === "80" || port === "443") return name;
+    return `${name}:${port}`;
 }
 
 /**

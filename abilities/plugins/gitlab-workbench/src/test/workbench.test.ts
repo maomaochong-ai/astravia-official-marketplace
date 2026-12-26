@@ -134,6 +134,33 @@ describe("workbench store", () => {
         expect(snapshot?.failures.map((failure) => failure.host)).toEqual(["gitlab.example.com"]);
     });
 
+    it("rehomes local clones whose remote still points at the previous login domain", async () => {
+        const files: Record<string, string> = {};
+        const fake = createFakeGlab();
+        fake.projects["git.woliuai.com:data-sql-hub/loan-npl"] = { todos: [], mergeRequests: [] };
+        fake.remotes["/code/loan-npl"] = "origin\thttps://git.rongshantech.com/data-sql-hub/loan-npl.git (fetch)\n";
+        const client = new GlabClient(async (file, args, options) => {
+            if (file === "sh") return { stdout: "loan-npl/\n", stderr: "", exitCode: 0 };
+            return fake.run(file, args, options);
+        });
+        const store = new WorkbenchStore(client, memory(files));
+        await store.load();
+        await store.saveSettings({
+            ...store.getSettings(),
+            instances: ["git.woliuai.com"],
+            codeRoots: ["/code"],
+            recentProjects: ["git.rongshantech.com:data-sql-hub/loan-npl"],
+            projectPaths: { "git.rongshantech.com:data-sql-hub/loan-npl": "/code/loan-npl" },
+            lastLoginHost: "git.rongshantech.com",
+        });
+
+        // saveSettings 已清掉旧域映射；扫描会按项目路径在当前实例核验，把克隆挂到新域名下。
+        expect(store.getSettings().projectPaths).toEqual({});
+        expect(await store.scanCodeRoots()).toBe(1);
+        expect(store.projectPath("git.woliuai.com", "data-sql-hub/loan-npl")).toBe("/code/loan-npl");
+        expect(store.getSettings().recentProjects).toEqual([]);
+    });
+
     it("persists the clone path and the last snapshot", async () => {
         const files: Record<string, string> = {};
         const fake = createFakeGlab();

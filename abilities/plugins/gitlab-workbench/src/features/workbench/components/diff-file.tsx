@@ -50,7 +50,7 @@ export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: str
                 ) : null}
             </div>
             {open ? (
-                <div className="max-h-[34rem] overflow-auto border-t border-border/40 font-mono text-[11px] leading-relaxed">
+                <div className="glw-scroll max-h-[34rem] overflow-auto border-t border-border/40 font-mono text-[11.5px] leading-[1.6]">
                     {hunks.length ? (
                         hunks.map((hunk, hunkIndex) => (
                             <div key={hunkIndex}>

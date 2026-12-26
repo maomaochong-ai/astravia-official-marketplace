@@ -84,3 +84,17 @@
 - `GlabClient.verifyAccess` 先请求 `GET /user`（必须带有效登录态才会 200），确认账号身份后才统计 `/projects` 数量；`/user` 的 401 / `invalid_token` 等错误按既有分类返回，不再被 `readUsername()` 的静默 catch 吞掉。`readUsername()` 仍保留给详情栏显示，不参与登录判定。
 - `fake-glab.ts` 新增 `/user` 路由与 `apiAuthenticated` 覆盖位，可复现「`auth status` 说没登录、但 API 凭据有效」与「未登录仍返回 200 空项目列表」两种实例。
 - 回归测试：`verify-access.test.ts` 覆盖匿名 200 空列表被判为 `not-authenticated` 且不会继续请求 `/projects`；`access-verification.test.ts` 的 `/user` 与 `/projects` 分别应答；`npm test` 31 文件 238 项通过。
+
+## 0.28.8 补充：活动栏与工作区别名识别、状态化操作与界面排版
+
+实测用户存储（Observed）：`settings.instances` 已是最新登录域名，但 `recentProjects` / `projectPaths` / `lastLoginHost` 仍留着旧域名；活动栏统计卡默认把「打开的 MR」当作选中态显示边框；PR/Issue 操作菜单只根据列表快照的 `state` 判断，且没有「撤销批准」，合并也不判断草稿 / 冲突；列表「加载更多」使用不存在的 `common.loading` 文案键，渲染出原始 key。
+
+决策：
+
+- **配置自愈**：`healSettings` 只保留当前 `instances` 下的最近项目、本地映射与 `lastLoginHost`；同一项目路径在域名与 `IP:端口` 两种地址下按当前实例顺序去重；同一本地文件夹只保留一条映射。`saveSettings` 在写入前先自愈。
+- **克隆扫描**：`scanCodeRoots` 先清理旧实例映射；对 remote 仍指向旧域名 / 内网地址的克隆，用项目路径在当前实例 `projectRef` 核验后挂到当前登录域名下，并按文件夹 / 路径去重；设置页点击扫描前先保存文本框里的根目录。
+- **工作区 / 活动栏过滤**：工作区只展示配置实例下的收件箱条目、失败提示、仓库候选与默认目标，并清理已选中的旧实例仓库；旧缓存条目不再出现在「需要我」里。
+- **状态化操作**：详情面板用重新拉取的 MR / Issue 状态覆盖快照状态；打开状态且有权限时提供「批准 / 撤销批准 / 合并 / 关闭」，已合并 / 已关闭只保留对应可用动作；草稿、冲突、检查中或未满足合并条件时合并菜单禁用并给出原因（`write.mergeDisabled.*`）。未提供审批接口的实例不显示撤销批准。
+- **文案键**：「加载更多」加载态改用已存在的 `project.loading`。
+- **界面排版**：工作区改为圆角容器 + 统一留白层级，PR/Issue 标题 13.5px、元信息 11.5px、正文 13px/1.7 并启用 `text-wrap: pretty`；`glw-scroll` 仅作用工作区 / 活动栏滚动容器（细滚动条、稳定槽位）；统计卡去掉常驻边框，仅在选中且筛选仍匹配时显示轻微主色底；筛选 / 下拉 / 页签统一为无边框圆角控件。
+- **回归测试**：`detail-pane.test.tsx` 覆盖打开态批准、已批准后的撤销批准、已合并隐藏合并/批准、草稿合并禁用且不发请求；`settings-heal.test.ts` 覆盖域名切换清理与域名/IP:端口去重；`workbench.test.ts` 覆盖旧域名克隆扫描迁移到新域名；`workbench-view.test.tsx` 覆盖旧实例缓存条目不展示；`fake-glab.ts` 增加 `approvals` fixture。

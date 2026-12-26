@@ -1,4 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
+import { Button } from "@astravia-org/ui";
 import { useEffect, useState } from "react";
 import { fetchIssue } from "../../../domain/issues";
 import { fetchMergeRequest } from "../../../domain/merge-requests";
@@ -63,33 +64,33 @@ export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
     return (
         <PluginDialog title={t(preview.kind === "issue" ? "preview.title.issue" : "preview.title.mr")} onClose={() => deps.store.openPreview(null)} footer={
             <>
-                <button
-                    type="button"
+                <Button
+                    variant="primary"
+                    size="sm"
                     onClick={() => {
                         deps.store.openProject(`${preview.host}:${preview.project}`);
                         deps.openWorkbench();
                         deps.store.openPreview(null);
                     }}
-                    className="rounded-md bg-primary px-2.5 py-1 text-[12px] font-medium text-primary-foreground hover:bg-primary/90"
                 >
                     {t("preview.openInWorkbench")}
-                </button>
-                <button type="button" onClick={() => deps.store.openPreview(null)} className="rounded-md px-2.5 py-1 text-[12px] text-muted-foreground hover:bg-accent">
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => deps.store.openPreview(null)}>
                     {t("common.close")}
-                </button>
+                </Button>
             </>
         }>
-            {error ? <p className="m-0 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
+            {error ? <p role="alert" className="m-0 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] leading-5 text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
             {item ? (
-                <div className="flex items-start gap-2.5">
+                <div className="glw-root flex items-start gap-3 rounded-2xl bg-muted/35 p-3.5">
                     <span className="pt-0.5">
                         <ItemKindIcon kind={item.kind} state={item.state} />
                     </span>
                     <div className="min-w-0 flex-1">
-                        <p className="m-0 text-[13px] leading-snug font-medium">
+                        <p className="m-0 text-[14px] leading-[1.5] font-semibold tracking-[-0.01em]">
                             {item.title} <span className="font-normal tabular-nums text-muted-foreground">{item.kind === "mr" ? "!" : "#"}{item.number}</span>
                         </p>
-                        <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-[11.5px] leading-5 text-muted-foreground">
                             <span className="truncate">{item.repo}</span>
                             {item.author ? <span>· @{item.author}</span> : null}
                         </p>

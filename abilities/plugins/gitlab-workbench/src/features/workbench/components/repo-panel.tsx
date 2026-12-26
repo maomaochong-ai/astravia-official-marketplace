@@ -147,11 +147,11 @@ export function RepoPanel({
                 </div>
             )}
             {error ? (
-                <p className="m-0 px-2 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
+                <p role="alert" className="m-0 rounded-xl bg-destructive/10 px-3 py-2 text-[11.5px] leading-5 text-destructive">{error instanceof Error ? error.message : String(error)}</p>
             ) : loading && !rows.length ? (
                 <InboxSkeleton rows={6} />
             ) : visible.length ? (
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-px">
                     {visible.map((item) => (
                         <ItemRow key={item.key} item={item} selected={selectedKey === item.key} hideRepo onSelect={onSelect} onPreview={onPreview} onOpen={onOpen} />
                     ))}
@@ -160,9 +160,16 @@ export function RepoPanel({
                             type="button"
                             onClick={() => void fetchPage(pageRef.current + 1, true)}
                             disabled={loadingMore}
-                            className="mt-1 self-center rounded-full border border-border/50 px-3 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-60"
+                            className="mt-2 inline-flex h-8 items-center gap-1.5 self-center rounded-full bg-muted/60 px-4 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60"
                         >
-                            {loadingMore ? t("common.loading") : t("project.loadMore")}
+                            {loadingMore ? (
+                                <>
+                                    <span aria-hidden="true" className="icon-[solar--refresh-linear] size-3.5 animate-spin" />
+                                    {t("project.loading")}
+                                </>
+                            ) : (
+                                t("project.loadMore")
+                            )}
                         </button>
                     ) : null}
                 </div>

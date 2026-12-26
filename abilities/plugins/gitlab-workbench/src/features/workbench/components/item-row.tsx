@@ -65,8 +65,8 @@ export const ItemRow = memo(function ItemRow({
             aria-pressed={selected}
             onClick={() => onSelect(item)}
             className={cn(
-                "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors [contain-intrinsic-size:auto_56px] [content-visibility:auto]",
-                selected ? "bg-accent" : "hover:bg-accent/50",
+                "glw-row flex w-full items-start gap-3 px-3 py-2.5 text-left [contain-intrinsic-size:auto_62px] [content-visibility:auto]",
+                selected ? "bg-accent" : "hover:bg-accent/45",
             )}
         >
             <span className="pt-0.5">
@@ -74,18 +74,18 @@ export const ItemRow = memo(function ItemRow({
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1">
                 <span className="flex items-start gap-2">
-                    <span className={cn("min-w-0 flex-1 text-[13px] leading-snug font-medium", finished ? "text-foreground/75" : "text-foreground")}>{item.title}</span>
+                    <span className={cn("min-w-0 flex-1 text-[13.5px] leading-[1.45] font-semibold tracking-[-0.01em]", finished ? "text-foreground/70" : "text-foreground")}>{item.title}</span>
                     <span className="flex shrink-0 items-center gap-1.5 pt-0.5">
                         {finished ? null : <CiBadge status={item.ci} />}
                         {item.comments > 0 ? (
-                            <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground tabular-nums">
+                            <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums">
                                 <span aria-hidden="true" className="icon-[solar--chat-round-linear] size-3" />
                                 {item.comments}
                             </span>
                         ) : null}
                     </span>
                 </span>
-                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] leading-[1.45] text-muted-foreground">
                     <span className="tabular-nums">{hideRepo ? marker : `${item.repo}${marker}`}</span>
                     {item.author ? <span>· @{item.author}</span> : null}
                     {item.updatedAt ? <span>· {relativeTime(item.updatedAt, locale)}</span> : null}
@@ -103,7 +103,7 @@ export const ItemRow = memo(function ItemRow({
             <div
                 role="menu"
                 style={{ left: menu.x, top: menu.y }}
-                className="absolute z-50 flex w-40 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl"
+                className="absolute z-50 flex w-44 flex-col gap-0.5 rounded-2xl border border-border/50 bg-popover p-1.5 shadow-xl"
             >
                 <button
                     type="button"
@@ -113,7 +113,7 @@ export const ItemRow = memo(function ItemRow({
                         if (onPreview) onPreview(item);
                         else onSelect(item);
                     }}
-                    className="rounded-md px-2 py-1 text-left text-[11.5px] text-foreground hover:bg-accent"
+                    className="rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-5 text-foreground transition-colors hover:bg-accent"
                 >
                     {t("preview.open")}
                 </button>
@@ -125,7 +125,7 @@ export const ItemRow = memo(function ItemRow({
                             setMenu(null);
                             onOpen(item);
                         }}
-                        className="rounded-md px-2 py-1 text-left text-[11.5px] text-foreground hover:bg-accent"
+                        className="rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-5 text-foreground transition-colors hover:bg-accent"
                     >
                         {t("common.openInGitlab")}
                     </button>

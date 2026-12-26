@@ -71,7 +71,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                 onChange={(event) => filters.setQuery(event.target.value)}
                 placeholder={t("items.searchHint")}
                 aria-label={t("items.search")}
-                className="h-7 min-w-0 flex-1 rounded-lg border border-border/50 bg-background/60 px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:bg-background/80 focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 min-w-0 flex-1 rounded-xl border border-transparent bg-muted/40 px-3 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:bg-muted/60 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div ref={box} className="relative shrink-0">
                 <button
@@ -80,8 +80,8 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                     aria-expanded={open}
                     title={t("items.filters")}
                     onClick={() => setOpen((value) => !value)}
-                    className={`flex size-7 items-center justify-center rounded-lg border border-border/50 bg-background/60 transition-colors hover:bg-background/80 ${
-                        open ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+                    className={`flex size-8 items-center justify-center rounded-xl border border-transparent transition-colors ${
+                        open ? "bg-accent text-foreground" : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                     }`}
                 >
                     <span aria-hidden="true" className="icon-[solar--filter-linear] size-3.5" />
@@ -90,7 +90,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                     <div
                         role="dialog"
                         aria-label={t("items.filters")}
-                        className="absolute top-full right-0 z-50 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/70 bg-popover p-2 shadow-2xl"
+                        className="absolute top-full right-0 z-50 mt-1.5 flex w-64 flex-col gap-1.5 rounded-2xl border border-border/50 bg-popover p-3 shadow-2xl"
                     >
                         <FilterRow label={t("items.filter.assignee")}>
                             <SelectMenu
@@ -127,10 +127,10 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                             filters.setKind(option.value as RepoFilters["kind"]);
                             if (option.value === "issue" && filters.state === "merged") filters.setState("opened");
                         }}
-                        className={`h-7 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors ${
+                        className={`h-7 rounded-full px-3 text-[12px] font-medium transition-colors ${
                             filters.kind === option.value
-                                ? "border-border/60 bg-accent text-foreground"
-                                : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                                ? "bg-primary/12 text-primary"
+                                : "bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                         }`}
                     >
                         {option.label}
@@ -146,10 +146,10 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                         role="tab"
                         aria-selected={filters.state === option.value}
                         onClick={() => filters.setState(option.value as RepoFilters["state"])}
-                        className={`h-7 rounded-lg border px-2.5 text-[11.5px] transition-colors ${
+                        className={`h-7 rounded-full px-3 text-[12px] font-medium transition-colors ${
                             filters.state === option.value
-                                ? "border-border/60 bg-accent text-foreground"
-                                : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                                ? "bg-accent text-foreground"
+                                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                         }`}
                     >
                         {option.label}
@@ -164,7 +164,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
 function FilterRow({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div className="flex items-center gap-2 py-0.5">
-            <span className="w-14 shrink-0 text-[11px] text-muted-foreground">{label}</span>
+            <span className="w-14 shrink-0 text-[11.5px] text-muted-foreground">{label}</span>
             <span className="min-w-0 flex-1">{children}</span>
         </div>
     );

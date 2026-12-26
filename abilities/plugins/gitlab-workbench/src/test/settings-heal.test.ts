@@ -90,3 +90,40 @@ describe("keys with a port", () => {
         });
     });
 });
+
+
+describe("switching the login domain", () => {
+    it("prunes recents, clone mappings and the last login host from the old instance", () => {
+        const healed = parseSettings({
+            instances: ["git.woliuai.com"],
+            recentProjects: [
+                "git.rongshantech.com:data-sql-hub/loan-npl",
+                "git.woliuai.com:data-sql-hub/loan-npl",
+            ],
+            projectPaths: {
+                "git.rongshantech.com:data-sql-hub/loan-npl": "/Users/me/loan-npl",
+                "git.woliuai.com:data-sql-hub/loan-npl": "/Users/me/loan-npl",
+            },
+            lastLoginHost: "git.rongshantech.com",
+        });
+        expect(healed.recentProjects).toEqual(["git.woliuai.com:data-sql-hub/loan-npl"]);
+        expect(healed.projectPaths).toEqual({ "git.woliuai.com:data-sql-hub/loan-npl": "/Users/me/loan-npl" });
+        expect(healed.lastLoginHost).toBe("git.woliuai.com");
+    });
+
+    it("collapses the same repository reached by domain and by IP:port", () => {
+        const healed = parseSettings({
+            instances: ["git.woliuai.com", "120.24.36.236:8080"],
+            recentProjects: [
+                "120.24.36.236:8080:data-sql-hub/loan-npl",
+                "git.woliuai.com:data-sql-hub/loan-npl",
+            ],
+            projectPaths: {
+                "120.24.36.236:8080:data-sql-hub/loan-npl": "/Users/me/loan-npl",
+                "git.woliuai.com:data-sql-hub/loan-npl": "/Users/me/loan-npl",
+            },
+        });
+        expect(healed.recentProjects).toEqual(["git.woliuai.com:data-sql-hub/loan-npl"]);
+        expect(Object.keys(healed.projectPaths)).toEqual(["git.woliuai.com:data-sql-hub/loan-npl"]);
+    });
+});

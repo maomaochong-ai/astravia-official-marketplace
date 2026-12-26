@@ -163,6 +163,73 @@ describe("item detail pane", () => {
         expect(screen.queryByRole("menuitem", { name: en["mr.action.approve"]! })).toBeNull();
     });
 
+    it("offers approve, merge and close on an open merge request", async () => {
+        const { fake } = setup();
+        await userEvent.click(await screen.findByRole("button", { name: en["write.menu"]! }));
+        expect(screen.getByRole("menuitem", { name: en["mr.action.approve"]! })).toBeTruthy();
+        expect(screen.getByRole("menuitem", { name: en["mr.action.merge"]! })).toBeTruthy();
+        expect(screen.getByRole("menuitem", { name: en["mr.action.close"]! })).toBeTruthy();
+        expect(screen.queryByRole("menuitem", { name: en["mr.action.unapprove"]! })).toBeNull();
+
+        await userEvent.click(screen.getByRole("menuitem", { name: en["mr.action.approve"]! }));
+        await vi.waitFor(() => {
+            expect(sentFields(fake).some((args) => args.some((arg) => arg.endsWith("/merge_requests/7/approve")))).toBe(true);
+        });
+    });
+
+    it("shows revoke approval only after the viewer has approved", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = {
+            todos: [],
+            mergeRequests: [row],
+            approvals: { 7: { approved_by: [{ user: { username: "octo", name: "Octo" } }], approvals_required: 1 } },
+        };
+        const client = new GlabClient(fake.run);
+        render(<DetailPane deps={makeDeps(client)} item={itemFromMr("gitlab.com", "group/proj", row)} onClose={vi.fn()} />);
+        await userEvent.click(await screen.findByRole("button", { name: en["write.menu"]! }));
+        expect(screen.queryByRole("menuitem", { name: en["mr.action.approve"]! })).toBeNull();
+        const unapprove = screen.getByRole("menuitem", { name: en["mr.action.unapprove"]! });
+        await userEvent.click(unapprove);
+        await vi.waitFor(() => {
+            expect(sentFields(fake).some((args) => args.some((arg) => arg.endsWith("/merge_requests/7/unapprove")))).toBe(true);
+        });
+    });
+
+    it("hides merge and approve on a merged merge request but keeps the discussion actions", async () => {
+        const merged = { ...row, state: "merged" };
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = { todos: [], mergeRequests: [merged] };
+        const client = new GlabClient(fake.run);
+        render(<DetailPane deps={makeDeps(client)} item={itemFromMr("gitlab.com", "group/proj", merged)} onClose={vi.fn()} />);
+        await userEvent.click(await screen.findByRole("button", { name: en["write.menu"]! }));
+        await vi.waitFor(() => expect(screen.queryByRole("menuitem", { name: en["mr.action.approve"]! })).toBeNull());
+        expect(screen.queryByRole("menuitem", { name: en["mr.action.merge"]! })).toBeNull();
+        expect(screen.queryByRole("menuitem", { name: en["mr.action.close"]! })).toBeNull();
+        expect(screen.getByRole("menuitem", { name: en["mr.action.comment"]! })).toBeTruthy();
+    });
+
+    it("keeps merge disabled with a reason while the request is still a draft", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = {
+            todos: [],
+            mergeRequests: [row],
+            details: { 7: { ...row, draft: true } },
+        };
+        const client = new GlabClient(fake.run);
+        render(<DetailPane deps={makeDeps(client)} item={itemFromMr("gitlab.com", "group/proj", row)} onClose={vi.fn()} />);
+        await userEvent.click(await screen.findByRole("button", { name: en["write.menu"]! }));
+        const merge = await vi.waitFor(() => {
+            const item = screen.getByRole("menuitem", { name: en["mr.action.merge"]! });
+            expect(item.getAttribute("aria-disabled")).toBe("true");
+            return item;
+        });
+        expect(merge.getAttribute("title")).toBe(en["write.mergeDisabled.draft"]!);
+        const before = sentFields(fake).length;
+        await userEvent.click(merge);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(sentFields(fake).length).toBe(before);
+    });
+
     it("drops the previous merge request's pipeline when switching items", async () => {
         const fake = createFakeGlab();
         fake.projects["gitlab.com:group/proj"] = {

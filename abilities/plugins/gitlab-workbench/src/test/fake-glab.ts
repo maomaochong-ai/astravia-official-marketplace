@@ -62,6 +62,8 @@ export interface FakeProject {
     diffs?: Json[];
     /** `/merge_requests/:iid/changes` 的 `changes` 数组。 */
     changesOnly?: Json[];
+    /** `/merge_requests/:iid/approvals`：不提供即模拟没有审批接口的实例。 */
+    approvals?: Record<number, Json>;
     /** `/pipelines/:id/jobs`。 */
     jobs?: Record<number, Json[]>;
     /** `/repository/blobs/:sha/raw` 的正文。 */
@@ -314,6 +316,10 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 const iid = Number(segments[3]);
                 const base = project.mergeRequests.find((item) => (item as { iid?: number }).iid === iid);
                 if (segments[4] === "pipelines") return ok(project.pipelines?.[iid] ?? []);
+                if (segments[4] === "approvals") {
+                    const approvals = project.approvals?.[iid];
+                    return approvals ? ok(approvals) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
+                }
                 if (segments[4] === "discussions") return pageResult(project.discussions?.[iid] ?? [], args, fake.pageCap);
                 // 实测有实例没有 `/diffs`：不配置 diffs 就返回 404，让调用方走 `/changes`。
                 if (segments[4] === "diffs") {

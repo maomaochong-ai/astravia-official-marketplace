@@ -85,30 +85,55 @@ export function healSettings(settings: WorkbenchSettings): WorkbenchSettings {
         }
     }
 
+    // 配置了实例后，只保留这些实例下的项目：换过登录域名后，旧域名留下的最近项目、
+    // 本地映射与 lastLoginHost 会继续被工作区/活动栏捡起来，看起来像「旧账号还在」。
+    const hostAllowed = (host: string): boolean => instances.length === 0 || instances.includes(host);
+    const instanceRank = (host: string): number => {
+        const index = instances.indexOf(host);
+        return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
     const isUsableProjectKey = (key: string): boolean => {
         const target = parseProjectKey(key);
-        return Boolean(target && !isForeignForgeHost(target.host) && !looksLikeMirroredPath(target.path));
+        return Boolean(target && !isForeignForgeHost(target.host) && !looksLikeMirroredPath(target.path) && hostAllowed(target.host));
     };
     const recents: string[] = [];
-    for (const key of settings.recentProjects) {
-        if (!isUsableProjectKey(key)) continue;
+    const seenPaths = new Set<string>();
+    const recentKeys = settings.recentProjects
+        .map((key) => ({ key, target: parseProjectKey(key) }))
+        .filter((entry): entry is { key: string; target: NonNullable<ReturnType<typeof parseProjectKey>> } => Boolean(entry.target && isUsableProjectKey(entry.key)))
+        .sort((a, b) => instanceRank(a.target.host) - instanceRank(b.target.host));
+    for (const { key, target } of recentKeys) {
         const canonical = canonicalProjectKey(key);
-        if (canonical && !recents.includes(canonical)) recents.push(canonical);
+        // 同一项目路径在域名与 IP:端口 两种地址下是同一个仓库；只留当前实例优先的一条。
+        const pathKey = target.path.toLowerCase();
+        if (!canonical || seenPaths.has(pathKey)) continue;
+        seenPaths.add(pathKey);
+        recents.push(canonical);
     }
 
     const paths: Record<string, string> = {};
-    for (const [key, folder] of Object.entries(settings.projectPaths)) {
-        if (!isUsableProjectKey(key)) continue;
+    const seenFolders = new Set<string>();
+    const pathEntries = Object.entries(settings.projectPaths)
+        .map(([key, folder]) => ({ key, folder, target: parseProjectKey(key) }))
+        .filter((entry): entry is { key: string; folder: string; target: NonNullable<ReturnType<typeof parseProjectKey>> } => Boolean(entry.folder && entry.target && isUsableProjectKey(entry.key)))
+        .sort((a, b) => instanceRank(a.target.host) - instanceRank(b.target.host));
+    for (const { key, folder, target } of pathEntries) {
         const canonical = canonicalProjectKey(key);
-        if (canonical && folder) paths[canonical] = folder;
+        const folderKey = folder.trim().replace(/[\\/]+$/, "");
+        if (!canonical || !folderKey || seenFolders.has(folderKey)) continue;
+        seenFolders.add(folderKey);
+        paths[canonical] = folder;
     }
 
     const chatCwd = settings.chatCwd.trim();
+    const lastLoginHost = normalizeHost(settings.lastLoginHost);
+    const nextLastLoginHost = lastLoginHost && hostAllowed(lastLoginHost) ? lastLoginHost : (instances[0] ?? "");
     return {
         ...settings,
         instances,
         recentProjects: recents.slice(0, RECENT_PROJECT_LIMIT),
         projectPaths: paths,
+        lastLoginHost: nextLastLoginHost,
         chatCwd,
     };
 }

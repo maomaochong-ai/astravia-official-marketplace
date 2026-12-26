@@ -6,7 +6,7 @@ import { type LabelRow, listLabels } from "../../../domain/labels";
 import type { RemoteTarget } from "../../../domain/instance";
 import { type DiscussionNote, type FileDiff, type MergeRequestDetail, fetchMergeRequestDetail, fetchMergeRequestDiscussions, fetchMergeRequestDiffs, fetchPipeline } from "../../../domain/merge-requests";
 import { fixPipelinePrompt, issuePrompt, replyPrompt, reviewPrompt, triagePrompt } from "../../../domain/handoff-prompts";
-import type { WorkItem } from "../../../domain/work-item";
+import type { ItemState, WorkItem } from "../../../domain/work-item";
 import { type WriteAction, planWrite, runWrite } from "../../../domain/write-actions";
 import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { DetailSkeleton } from "../../../shared/components/column-skeletons";
@@ -24,7 +24,11 @@ import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item: WorkItem; onClose: () => void }): ReactElement {
     const { t, locale } = useTranslation();
     const [detail, setDetail] = useState<MergeRequestDetail | null>(null);
-    const [issue, setIssue] = useState<{ description?: string | null; notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string }> } | null>(null);
+    const [issue, setIssue] = useState<{
+        description?: string | null;
+        state?: ItemState;
+        notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string }>;
+    } | null>(null);
     const [files, setFiles] = useState<FileDiff[]>([]);
     const [notes, setNotes] = useState<DiscussionNote[]>([]);
     const [jobs, setJobs] = useState<Array<{ id: number; name: string; status: string }>>([]);
@@ -63,7 +67,11 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
             if (item.kind === "issue") {
                 const next = await fetchIssue(deps.client, target.host, target.path, item.number);
                 if (!live) return;
-                setIssue({ description: next.description, notes: next.notes });
+                setIssue({
+                    description: next.description,
+                    state: stateOf(next.state, item.state),
+                    notes: next.notes,
+                });
                 setNotes([]);
                 setFiles([]);
                 return;
@@ -132,6 +140,22 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
         };
     }, [writeOpen]);
 
+    // 列表行来自收件箱快照，状态可能停在打开；详情重新拉回来后才代表 GitLab 的当前状态。
+    const effectiveState: ItemState = item.kind === "mr" ? (detail ? stateOf(detail.state, item.state) : item.state) : (issue?.state ?? item.state);
+    const isOpen = effectiveState === "open";
+    const approvedByMe = Boolean(viewerUsername && detail?.approvals?.approved_by?.some((entry) => entry.user?.username === viewerUsername));
+    const mergeBlock = !isOpen
+        ? null
+        : detail?.draft
+          ? t("write.mergeDisabled.draft")
+          : detail?.has_conflicts || detail?.detailed_merge_status === "conflict" || detail?.merge_status === "cannot_be_merged"
+            ? t("write.mergeDisabled.conflict")
+            : detail?.merge_status === "cannot_be_merged_recheck" || detail?.detailed_merge_status === "checking" || detail?.detailed_merge_status === "unchecked"
+              ? t("write.mergeDisabled.checking")
+              : detail?.detailed_merge_status && detail.detailed_merge_status !== "mergeable" && detail.detailed_merge_status !== "can_be_merged"
+                ? t("write.mergeDisabled.pending")
+                : null;
+
     const failedJobs = jobs.filter((job) => job.status === "failed").map((job) => job.name);
     const hand = (prompt: string) => {
         deps.insertPrompt(prompt);
@@ -179,19 +203,19 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
     }
 
     return (
-        <aside aria-label={t("view.detail")} className="flex h-full min-h-0 flex-col">
-            <header className="flex items-start gap-2 px-5 pt-5 pb-3">
+        <aside aria-label={t("view.detail")} className="glw-detail flex h-full min-h-0 flex-col">
+            <header className="glw-detail-head flex items-start gap-2.5 px-5 pt-5 pb-3">
                 <span className="pt-0.5">
-                    <ItemKindIcon kind={item.kind} state={item.state} />
+                    <ItemKindIcon kind={item.kind} state={effectiveState} />
                 </span>
                 <div className="min-w-0 flex-1">
-                    <h2 className="m-0 mb-1.5 text-[15px] leading-snug font-semibold">{item.title}</h2>
-                    <p className="m-0 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <h2 className="m-0 mb-1.5 text-[17px] leading-[1.4] font-semibold tracking-[-0.015em] text-balance">{item.title}</h2>
+                    <p className="m-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] leading-5 text-muted-foreground">
                         <span className="tabular-nums">
                             {item.repo}
                             {item.kind === "mr" ? `!${item.number}` : `#${item.number}`}
                         </span>
-                        <span>· {t(`mr.state.${item.state === "open" ? "opened" : item.state}`)}</span>
+                        <span>· {t(`mr.state.${effectiveState === "open" ? "opened" : effectiveState}`)}</span>
                         {item.author ? <span>· @{item.author}</span> : null}
                         {item.updatedAt ? <span>· {relativeTime(item.updatedAt, locale)}</span> : null}
                     </p>
@@ -209,7 +233,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                 </div>
             </header>
 
-            <div className="flex flex-wrap items-center gap-1.5 px-5 pb-3">
+            <div className="glw-detail-actions flex flex-wrap items-center gap-1.5 px-5 pb-3">
                 {aiActions.map((action, index) => (
                     <Button key={action.key} size="sm" variant={index === 0 ? "primary" : "secondary"} disabled={busy} title={action.label} onClick={() => hand(action.prompt)}>
                         <span aria-hidden="true" className="icon-[solar--magic-stick-3-linear] size-3.5" />
@@ -224,15 +248,27 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                         <div role="menu" className="absolute left-0 z-50 mt-1 flex w-44 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl">
                             <MenuItem label={t("mr.action.comment")} onClick={() => setDraft({ kind: "comment", value: "", picked: [], initial: [] })} />
                             <MenuItem label={t("dialog.addLabels")} onClick={() => setDraft({ kind: "add-labels", value: "", picked: item.labels.map((label) => label.name), initial: item.labels.map((label) => label.name) })} />
-                            {item.kind === "mr" && item.state === "open" ? <MenuItem label={t("mr.action.approve")} onClick={() => void run({ kind: "approve" })} /> : null}
-                            {item.kind === "mr" && item.state === "open" ? <MenuItem label={t("mr.action.merge")} onClick={() => void run({ kind: "merge" })} /> : null}
-                            <MenuItem label={item.state === "open" ? t("mr.action.close") : t("mr.action.reopen")} onClick={() => void run({ kind: item.state === "open" ? "close" : "reopen" })} />
+                            {item.kind === "mr" && isOpen && !approvedByMe ? <MenuItem label={t("mr.action.approve")} onClick={() => void run({ kind: "approve" })} /> : null}
+                            {item.kind === "mr" && isOpen && approvedByMe ? <MenuItem label={t("mr.action.unapprove")} onClick={() => void run({ kind: "unapprove" })} /> : null}
+                            {item.kind === "mr" && isOpen ? (
+                                <MenuItem
+                                    label={t("mr.action.merge")}
+                                    disabled={Boolean(mergeBlock)}
+                                    title={mergeBlock ?? undefined}
+                                    onClick={() => void run({ kind: "merge" })}
+                                />
+                            ) : null}
+                            {isOpen ? (
+                                <MenuItem label={t("mr.action.close")} onClick={() => void run({ kind: "close" })} />
+                            ) : item.kind === "issue" || effectiveState === "closed" ? (
+                                <MenuItem label={t("mr.action.reopen")} onClick={() => void run({ kind: "reopen" })} />
+                            ) : null}
                         </div>
                     ) : null}
                 </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8">
+            <div className="glw-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-8">
                 {loading && !detail && !issue ? (
                     <DetailSkeleton />
                 ) : error ? (
@@ -243,7 +279,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                             <summary className="cursor-pointer list-none">
                                 <SectionHeading title={t("dialog.tab.overview")} />
                             </summary>
-                            <p className="m-0 px-2 text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
+                            <p className="glw-prose m-0 px-2 text-[13px] leading-[1.7] whitespace-pre-wrap text-foreground/90">
                                 {(item.kind === "issue" ? issue?.description : detail?.description) || t("dialog.noDescription")}
                             </p>
                         </details>
@@ -275,8 +311,8 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                         // GitLab 只允许作者改删自己的评论；服务端也会拒绝，这里先不给按钮。
                                         const mine = note.author?.username && note.author.username === viewerUsername;
                                         return (
-                                            <li key={note.id} className="rounded-lg border border-border/40 bg-card/40 px-2 py-1.5">
-                                                <p className="m-0 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                                            <li key={note.id} className="glw-note rounded-xl bg-background/70 px-3 py-2.5">
+                                                <p className="m-0 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
                                                     @{note.author?.username ?? "?"}
                                                     {note.created_at ? <span>· {relativeTime(note.created_at, locale)}</span> : null}
                                                     <span className="flex-1" />
@@ -292,7 +328,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                                                 replyTo: note.author?.username,
                                                             })
                                                         }
-                                                        className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                                        className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                                                     >
                                                         {t("comment.reply")}
                                                     </button>
@@ -302,7 +338,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                                                 type="button"
                                                                 title={t("comment.edit")}
                                                                 onClick={() => setDraft({ kind: "edit-comment", value: note.body ?? "", picked: [], initial: [], noteId: note.id })}
-                                                                className="rounded px-1 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                                                                className="rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                                                             >
                                                                 {t("comment.edit")}
                                                             </button>
@@ -311,14 +347,14 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                                                                 title={t("comment.delete")}
                                                                 disabled={busy}
                                                                 onClick={() => void run({ kind: "delete-note", noteId: note.id })}
-                                                                className="rounded px-1 text-[10px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                                                                className="rounded-md px-1.5 py-0.5 text-[11px] text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
                                                             >
                                                                 {t("comment.delete")}
                                                             </button>
                                                         </>
                                                     ) : null}
                                                 </p>
-                                                <p className="m-0 mt-0.5 text-[12px] whitespace-pre-wrap text-foreground/85">{note.body ?? ""}</p>
+                                                <p className="glw-prose m-0 mt-1 text-[13px] leading-[1.65] whitespace-pre-wrap text-foreground/90">{note.body ?? ""}</p>
                                             </li>
                                         );
                                     })}
@@ -436,10 +472,22 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
     );
 }
 
-function MenuItem({ label, onClick }: { label: string; onClick: () => void }) {
+function stateOf(raw: string | undefined, fallback: ItemState): ItemState {
+    return raw === "merged" ? "merged" : raw === "closed" ? "closed" : raw === "opened" || raw === "open" ? "open" : fallback;
+}
+
+function MenuItem({ label, onClick, disabled = false, title }: { label: string; onClick: () => void; disabled?: boolean; title?: string }) {
     return (
-        <button type="button" role="menuitem" title={label} onClick={onClick} className="rounded-md px-2 py-1 text-left text-[11.5px] text-foreground hover:bg-accent">
-            {label}
+        <button
+            type="button"
+            role="menuitem"
+            title={title ?? label}
+            aria-disabled={disabled || undefined}
+            disabled={disabled}
+            onClick={onClick}
+            className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-5 text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent"
+        >
+            <span>{label}</span>
         </button>
     );
 }

@@ -146,6 +146,63 @@ describe("GitLab workspace view", () => {
         expect(alert.textContent).toContain("EOF");
     });
 
+    it("hides cached inbox items and recents that belong to a previous login instance", async () => {
+        const fake = createFakeGlab();
+        fake.projects["git.woliuai.com:data-sql-hub/loan-npl"] = { todos: [], mergeRequests: [] };
+        const client = new GlabClient(fake.run);
+        const files: Record<string, string> = {
+            "settings.json": JSON.stringify({
+                instances: ["git.woliuai.com"],
+                recentProjects: ["git.rongshantech.com:data-sql-hub/loan-npl"],
+                lastLoginHost: "git.rongshantech.com",
+                pollMinutes: 0,
+            }),
+            "inbox.json": JSON.stringify({
+                items: [
+                    {
+                        key: "git.rongshantech.com:data-sql-hub/loan-npl:mr:4",
+                        host: "git.rongshantech.com",
+                        project: "data-sql-hub/loan-npl",
+                        kind: "mr",
+                        iid: 4,
+                        title: "Old instance item",
+                        action: "review_requested",
+                        group: "review",
+                        author: "lin",
+                        url: "https://git.rongshantech.com/data-sql-hub/loan-npl/-/merge_requests/4",
+                        since: "2026-12-01T00:00:00Z",
+                        body: "",
+                        reminders: 1,
+                        todoIds: [1],
+                    },
+                ],
+                fetchedAt: Date.now(),
+                failures: [],
+            }),
+        };
+        const store = new WorkbenchStore(client, memory(files));
+        await store.load();
+        expect(store.getSettings().recentProjects).toEqual([]);
+        expect(store.getSettings().lastLoginHost).toBe("git.woliuai.com");
+        const deps: WorkbenchDeps = {
+            store,
+            client,
+            probes: new ProjectProbeCache(client, () => ["git.woliuai.com"]),
+            notify: vi.fn(),
+            openExternal: vi.fn(),
+            setHeader: vi.fn(),
+            openWorkbench: vi.fn(),
+            openActivityTab: vi.fn(),
+            insertPrompt: vi.fn(),
+            openProject: vi.fn(),
+            login: vi.fn(),
+            version: "0.28.8",
+        };
+        render(<WorkbenchView deps={deps} />);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(screen.queryByText("Old instance item")).toBeNull();
+    });
+
     it("opens the detail pane when a row is clicked", async () => {
         const { deps } = await setup();
         render(<WorkbenchView deps={deps} />);

@@ -62,35 +62,58 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     }, [store]);
 
     const snapshot = state.snapshot;
-    const attention = useMemo(() => (snapshot ? snapshot.items.map((row) => itemFromInbox(row)).filter((row): row is WorkItem => row !== null) : []), [snapshot]);
     const hosts = useMemo(() => {
         const list = [...state.settings.instances, ...(state.connection.kind === "ready" ? state.connection.hosts : [])].filter((host) => Boolean(host) && isHostLike(host));
         return [...new Set(list)];
     }, [state.settings.instances, state.connection]);
 
-    /** 仓库页看的项目：当前克隆 → 最近打开。 */
-    const target = useMemo(() => {
-        if (repoPick) return repoPick;
-        if (probe?.kind === "project") return probe.target;
-        const recent = state.settings.recentProjects.map((key) => parseProjectKey(key)).find((entry) => entry !== null);
-        return recent ?? null;
-    }, [probe, state.settings.recentProjects, repoPick]);
+    const hostAllowed = (host: string): boolean => hosts.length === 0 || hosts.includes(host);
+    const hostRank = (host: string): number => {
+        const index = hosts.indexOf(host);
+        return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    const attention = useMemo(
+        () => (snapshot ? snapshot.items.map((row) => itemFromInbox(row)).filter((row): row is WorkItem => row !== null && hostAllowed(row.host)) : []),
+        [snapshot, hosts],
+    );
 
-    /** 仓库切换候选：最近打开＋已映射的本地克隆，去重后按「项目」展示。 */
+    /** 仓库页看的项目：当前克隆 → 最近打开。旧实例的地址不再展示。 */
+    const target = useMemo(() => {
+        if (repoPick && hostAllowed(repoPick.host)) return repoPick;
+        if (probe?.kind === "project" && hostAllowed(probe.target.host)) return probe.target;
+        const recent = state.settings.recentProjects
+            .map((key) => parseProjectKey(key))
+            .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry && hostAllowed(entry.host)))
+            .sort((a, b) => hostRank(a.host) - hostRank(b.host));
+        return recent[0] ?? null;
+    }, [probe, state.settings.recentProjects, repoPick, hosts]);
+
+    /** 仓库切换候选：最近打开＋已映射的本地克隆；同一项目路径在域名 / IP:端口 下只显示一次。 */
     const repoOptions = useMemo(() => {
         const keys = [...state.settings.recentProjects, ...Object.keys(state.settings.projectPaths)];
-        const seen = new Set<string>();
+        const entries = keys
+            .map((key) => ({ key, target: parseProjectKey(key) }))
+            .filter((entry): entry is { key: string; target: NonNullable<ReturnType<typeof parseProjectKey>> } => Boolean(entry.target && hostAllowed(entry.target.host)))
+            .sort((a, b) => hostRank(a.target.host) - hostRank(b.target.host));
+        const seenPaths = new Set<string>();
+        const seenValues = new Set<string>();
         const list: Array<{ value: string; label: string }> = [];
-        for (const key of keys) {
-            const target = parseProjectKey(key);
-            if (!target) continue;
+        for (const { target } of entries) {
             const value = `${target.host}:${target.path}`;
-            if (seen.has(value)) continue;
-            seen.add(value);
+            const pathKey = target.path.toLowerCase();
+            if (seenValues.has(value) || seenPaths.has(pathKey)) continue;
+            seenValues.add(value);
+            seenPaths.add(pathKey);
             list.push({ value, label: `${target.path} · ${target.host}` });
         }
         return list;
-    }, [state.settings.recentProjects, state.settings.projectPaths]);
+    }, [state.settings.recentProjects, state.settings.projectPaths, hosts]);
+
+    // 切换登录实例后，手工选过的旧实例仓库与选中的旧条目不能继续挂在界面上。
+    useEffect(() => {
+        if (repoPick && !hostAllowed(repoPick.host)) setRepoPick(null);
+        if (selected && !hostAllowed(selected.host)) setSelected(null);
+    }, [repoPick, selected, hosts]);
 
     useEffect(() => {
         if (!target) {
@@ -157,7 +180,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const needsConnect =
         state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid" || state.connection.kind === "command-disabled";
     const connectionError = state.connection.kind === "error" ? state.connection.message : null;
-    const failures = snapshot?.failures ?? [];
+    const failures = (snapshot?.failures ?? []).filter((failure) => hostAllowed(failure.host));
     const failureText = connectionError ?? failures.map((failure) => `${failure.host}: ${failure.message}`).join("\n");
 
     const tabs: TabItem<TabId>[] = [
@@ -237,18 +260,18 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
         );
     } else {
         body = (
-            <div className="flex min-h-0 flex-1">
-                <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${selected ? "max-w-xl" : "mx-auto max-w-3xl"}`}>
-                    <div className="flex items-center gap-3 px-6 pt-5 pb-2">
+            <div className="flex min-h-0 flex-1 gap-3 px-3 pt-1 pb-3 md:gap-4 md:px-4 md:pb-4">
+                <div className={`glw-surface flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${selected ? "max-w-[27rem]" : "mx-auto max-w-3xl"}`}>
+                    <div className="glw-panel-head flex items-center gap-3 px-5 pt-4 pb-2.5">
                         <div className="min-w-0 flex-1">
-                            <h1 className="m-0 text-lg font-semibold">{t("view.title")}</h1>
-                            <p className="m-0 mt-0.5 truncate text-xs text-muted-foreground">
+                            <h1 className="m-0 text-[19px] leading-tight font-semibold tracking-[-0.02em]">{t("view.title")}</h1>
+                            <p className="m-0 mt-1 truncate text-[11.5px] leading-4 text-muted-foreground">
                                 {target ? `${target.path} · ` : ""}
                                 {t("view.subtitle")}
                             </p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3 px-6 pb-1">
+                    <div className="flex items-center gap-3 px-5 pb-1.5">
                         <TabBar tabs={tabs} active={tab} onChange={changeTab} label={t("view.title")} />
                         {tab === "repo" && target ? (
                             <div className="min-w-0 flex-1">
@@ -258,7 +281,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                     </div>
                     {/* 仓库页要给「这是哪个仓库、怎么换」——没有它，看板和仓库的区别就只剩筛选条件。 */}
                     {tab === "repo" && target ? (
-                        <div className="flex flex-wrap items-center gap-1.5 px-6 pb-2">
+                        <div className="flex flex-wrap items-center gap-1.5 px-5 pb-2.5">
                             <span className="text-[11px] text-muted-foreground">{t("repo.current")}</span>
                             <div className="w-64">
                                 <SelectMenu
@@ -275,7 +298,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         </div>
                     ) : null}
                     {failureText ? (
-                        <div role="alert" className="mx-4 mb-2 flex items-start gap-2 rounded-xl bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive">
+                        <div role="alert" className="mx-4 mb-2.5 flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2.5 text-[11.5px] leading-5 text-destructive">
                             <span aria-hidden="true" className="icon-[solar--danger-triangle-linear] mt-0.5 size-3.5 shrink-0" />
                             <div className="min-w-0 flex-1">
                                 <p className="m-0 font-medium">
@@ -290,7 +313,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                             </Button>
                         </div>
                     ) : null}
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
+                    <div className="glw-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-6">
                         {tab === "inbox" ? (
                             <InboxPanel
                                 items={attention}
@@ -325,7 +348,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                     </div>
                 </div>
                 {selected ? (
-                    <div className="min-h-0 min-w-0 flex-1 bg-muted/30">
+                    <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
                         <DetailPane deps={deps} item={selected} onClose={() => setSelected(null)} />
                     </div>
                 ) : null}
@@ -334,7 +357,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
     }
 
     return (
-        <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
+        <div className="glw-root relative flex h-full min-h-0 flex-col bg-background text-foreground">
             {body}
             {settingsOpen ? <SettingsDialog deps={deps} onClose={() => setSettingsOpen(false)} /> : null}
             {state.loginHost !== null ? (

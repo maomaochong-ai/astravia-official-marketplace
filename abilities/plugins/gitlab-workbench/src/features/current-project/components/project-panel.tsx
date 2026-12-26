@@ -80,11 +80,25 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const repoFilters = useRepoFilters();
     const [tick, setTick] = useState(0);
     const listRef = useRef<HTMLDivElement | null>(null);
-    const activeMetric = repoFilters.kind === "issue" ? "issues" : repoFilters.assignee === "me" ? "mine" : "mrs";
+    // 只有用户点了某个指标才高亮；默认列表是「打开的 MR」，但不应让卡片看起来一直处于选中态。
+    const [activeMetric, setActiveMetric] = useState<"issues" | "mrs" | "mine" | null>(null);
 
     // 统计卡上的 MR / Issue 不是外链入口：点它应当在下方直接列出对应条目。
+    const matchedMetric =
+        repoFilters.state === "opened"
+            ? repoFilters.kind === "issue" && repoFilters.assignee === ""
+                ? "issues"
+                : repoFilters.kind === "mr" && repoFilters.assignee === "me"
+                  ? "mine"
+                  : repoFilters.kind === "mr" && repoFilters.assignee === ""
+                    ? "mrs"
+                    : null
+            : null;
+    const shownMetric = activeMetric && activeMetric === matchedMetric ? activeMetric : null;
+
     const selectMetric = useCallback(
         (metric: "issues" | "mrs" | "mine") => {
+            setActiveMetric(metric);
             repoFilters.setKind(metric === "issues" ? "issue" : "mr");
             repoFilters.setState("opened");
             repoFilters.setAssignee(metric === "mine" ? "me" : "");
@@ -221,10 +235,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     }
 
     return (
-        <div className="flex h-full min-h-0 flex-col">
-            <header className="flex items-center gap-1 px-3 pt-3 pb-2">
+        <div className="glw-root flex h-full min-h-0 flex-col">
+            <header className="flex items-center gap-1.5 px-3.5 pt-3.5 pb-2">
                 <span aria-hidden="true" className="icon-[solar--folder-with-files-linear] size-3.5 text-muted-foreground" />
-                <span className="min-w-0 flex-1 truncate text-xs font-medium" title={`${target.host}:${target.path}`}>
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold tracking-[-0.01em]" title={`${target.host}:${target.path}`}>
                     {target.path}
                 </span>
                 <Button variant="ghost" size="icon-xs" aria-label={t("view.refresh")} onClick={() => setTick((value) => value + 1)} disabled={loading}>
@@ -244,7 +258,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 </Button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+            <div className="glw-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-6">
                 {error ? (
                     <div role="alert" className="mx-2 my-2 flex items-start gap-2 rounded-xl bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive">
                         <span aria-hidden="true" className="icon-[solar--danger-triangle-linear] mt-0.5 size-3.5 shrink-0" />
@@ -268,7 +282,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                 locale={locale}
                                 onOpen={deps.openExternal}
                                 onSelect={selectMetric}
-                                activeMetric={activeMetric}
+                                activeMetric={shownMetric}
                             />
                                 <BranchCard deps={deps} target={target} mr={shownMrForBranch} cwd={cwd} defaultBranch={shownOverview.defaultBranch} refreshKey={tick} />
                             </div>

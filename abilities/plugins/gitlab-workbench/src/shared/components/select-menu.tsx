@@ -56,17 +56,17 @@ export function SelectMenu({
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-label={label}
-                className={`flex h-6 w-full min-w-0 items-center gap-1.5 rounded-md border border-border/50 bg-muted/50 px-1.5 text-[11px] text-foreground hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}
+                className={`flex h-8 w-full min-w-0 items-center gap-1.5 rounded-xl border border-transparent bg-muted/45 px-2.5 text-[12px] font-medium text-foreground transition-colors hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className}`}
             >
                 {current?.dot ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: current.dot }} /> : null}
                 <span className="min-w-0 flex-1 truncate text-left">{current?.label ?? ""}</span>
-                <span aria-hidden="true" className="icon-[solar--alt-arrow-down-linear] size-3 shrink-0 text-muted-foreground" />
+                <span aria-hidden="true" className="icon-[solar--alt-arrow-down-linear] size-3.5 shrink-0 text-muted-foreground" />
             </button>
             {open ? (
                 <ul
                     role="listbox"
                     aria-label={label}
-                    className="mt-1 max-h-56 w-full min-w-[7rem] overflow-y-auto rounded-lg border border-border/60 bg-popover p-1 shadow-xl"
+                    className="glw-scroll mt-1 max-h-56 w-full min-w-[8rem] overflow-y-auto rounded-xl border border-border/50 bg-popover p-1.5 shadow-2xl"
                 >
                     {options.map((option) => (
                         <li key={option.value}>
@@ -78,7 +78,7 @@ export function SelectMenu({
                                     onChange(option.value);
                                     setOpen(false);
                                 }}
-                                className={`flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[11px] ${
+                                className={`flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-[12px] leading-5 transition-colors ${
                                     option.value === value ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
                                 }`}
                             >

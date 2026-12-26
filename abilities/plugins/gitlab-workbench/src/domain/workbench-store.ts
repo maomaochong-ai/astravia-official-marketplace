@@ -2,10 +2,10 @@ import { GlabClient, GlabError, type GlabErrorCode } from "./glab-client";
 import { buildInbox, type InboxItem } from "./inbox";
 import { markTodosDone } from "./todos-write";
 import { fetchInboxSources } from "./inbox-queries";
-import { isForeignForgeHost, looksLikeMirroredPath, projectKey } from "./instance";
+import { isForeignForgeHost, looksLikeMirroredPath, parseProjectKey, projectKey } from "./instance";
 import { projectAtPathDetailed } from "./project-locator";
 import type { GitlabTodo } from "./gitlab-types";
-import { DEFAULT_SETTINGS, configuredHosts, parseSettings, type WorkbenchSettings } from "./settings";
+import { DEFAULT_SETTINGS, configuredHosts, healSettings, parseSettings, type WorkbenchSettings } from "./settings";
 
 /** Reads and writes one text file in plugin storage. */
 export interface TextStorage {
@@ -133,9 +133,12 @@ export class WorkbenchStore {
     }
 
     async saveSettings(next: WorkbenchSettings): Promise<void> {
-        this.setState({ settings: next });
-        this.gh.setPreferredPath(next.glabPath);
-        await this.storage.writeFile(SETTINGS_FILE, JSON.stringify(next)).catch((error: unknown) => this.options.onError?.("Could not save settings", error));
+        // 每次写入都过一遍修复：换实例域名后，旧域名的最近项目 / 本地映射 / lastLoginHost
+        // 不能继续留在磁盘上被后面的界面读到。
+        const healed = healSettings(next);
+        this.setState({ settings: healed });
+        this.gh.setPreferredPath(healed.glabPath);
+        await this.storage.writeFile(SETTINGS_FILE, JSON.stringify(healed)).catch((error: unknown) => this.options.onError?.("Could not save settings", error));
         this.restartPolling();
         await this.refresh();
     }
@@ -338,30 +341,73 @@ export class WorkbenchStore {
         const hosts = settings.instances.filter(Boolean);
         if (!hosts.length) return 0;
         let found = 0;
-        const mappings = { ...settings.projectPaths };
+        let changed = false;
+        // 扫描结果只保留当前实例下的项目；旧域名/旧 IP 留下的映射先清掉。
+        const mappings: Record<string, string> = {};
+        for (const [key, folder] of Object.entries(settings.projectPaths)) {
+            const parsed = parseProjectKey(key);
+            if (parsed && hosts.includes(parsed.host)) mappings[key] = folder;
+            else changed = true;
+        }
+        const dropFolder = (folder: string, keepKey?: string) => {
+            const normalized = folder.trim().replace(/[\\/]+$/, "");
+            for (const [key, value] of Object.entries(mappings)) {
+                if (key !== keepKey && value.trim().replace(/[\\/]+$/, "") === normalized) {
+                    delete mappings[key];
+                    changed = true;
+                }
+            }
+        };
         for (const root of settings.codeRoots.filter(Boolean)) {
             const folders = await this.gh.listFolders(root).catch(() => []);
             for (const folder of folders) {
                 const hit = await projectAtPathDetailed(this.gh, folder, hosts).catch(() => null);
-                if (!hit || !hit.matched) continue;
-                // 代理/镜像克隆（`ghfast.top:https/github.com/owner/repo`）会把别的托管服务伪装成
-                // 已配置实例下的项目；路径里出现协议或已知托管域名一律不收。
+                if (!hit) continue;
                 if (isForeignForgeHost(hit.target.host) || looksLikeMirroredPath(hit.target.path)) continue;
-                const key = projectKey(hit.target.host, hit.target.path);
+                let host = hit.target.host;
+                // remote 是旧域名 / 内网 IP:端口 时，同一个项目路径在最新登录的实例上仍然存在：
+                // 用项目路径去当前实例核对一次，把克隆挂到当前登录域名下，而不是直接跳过。
+                if (!hosts.includes(host)) {
+                    host = "";
+                    for (const candidate of hosts) {
+                        const resolved = await this.gh.projectRef(candidate, hit.target.path).catch(() => null);
+                        if (resolved) {
+                            host = candidate;
+                            break;
+                        }
+                    }
+                    if (!host) continue;
+                }
+                const key = projectKey(host, hit.target.path);
                 if (mappings[key] === folder) continue;
+                dropFolder(folder, key);
+                for (const [existingKey, value] of Object.entries(mappings)) {
+                    if (existingKey === key) continue;
+                    const existing = parseProjectKey(existingKey);
+                    if (existing?.path.toLowerCase() === hit.target.path.toLowerCase() && value.trim().replace(/[\\/]+$/, "") === folder.trim().replace(/[\\/]+$/, "")) {
+                        delete mappings[existingKey];
+                        changed = true;
+                    }
+                }
                 mappings[key] = folder;
                 found += 1;
+                changed = true;
             }
         }
-        if (found) await this.saveSettings({ ...settings, projectPaths: mappings });
+        if (changed) await this.saveSettings({ ...settings, projectPaths: mappings });
         return found;
     }
 
     async setProjectPath(host: string, path: string, folder: string | null): Promise<void> {
         const key = projectKey(host, path);
         const next = { ...this.state.settings.projectPaths };
-        if (folder) next[key] = folder;
-        else delete next[key];
+        if (folder) {
+            const normalized = folder.trim().replace(/[\\/]+$/, "");
+            for (const [existingKey, value] of Object.entries(next)) {
+                if (existingKey !== key && value.trim().replace(/[\\/]+$/, "") === normalized) delete next[existingKey];
+            }
+            next[key] = folder;
+        } else delete next[key];
         await this.saveSettings({ ...this.state.settings, projectPaths: next });
     }
 
