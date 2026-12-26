@@ -109,6 +109,7 @@ describe("workbench store", () => {
         // 自建实例常把登录记录写在别的 host 条目下，auth status 认不出；真请求认得。
         const fake = createFakeGlab();
         fake.authenticated = { "gitlab.com": false };
+        fake.apiAuthenticated = { "gitlab.com": true };
         fake.projects["gitlab.com:group/proj"] = { todos: [], mergeRequests: [] };
         const store = new WorkbenchStore(new GlabClient(fake.run), memory({}));
         await store.load();

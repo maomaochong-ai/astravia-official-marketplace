@@ -69,3 +69,18 @@
 6. **错误分类**：`glab` 的 HTTP 错误同时查看 stderr 与 stdout，避免只写 stdout 的 401/404 被归为普通失败；`graphql` 显式带 `--method POST`。
 
 验证：新增 `src/test/api-pagination.test.ts`（14 项），`fake-glab.ts` 支持 `pageCap` 模拟服务端单页上限、`-i` 分页响应、issue notes / discussions / tree / branches fixture；`npm run check`、`npm test`（31 文件 237 项）通过。
+
+## 0.28.7 补充：登录校验先读 `/user`，不再把匿名空项目列表误报为已登录
+
+用户在工作区输入自建实例地址后，界面显示「已登录 · 可见 0 个项目」，同时页面又提示「实例没有应答」。用真实 `glab 1.135.0` 对 `git.woliuai.com` 复现：
+
+- 未登录时 `glab api "projects" -i --hostname git.woliuai.com --method GET -f membership=true -f per_page=1 -f simple=true` 仍以退出码 0 返回 `HTTP/1.1 200 OK`、`X-Total: 0`、正文 `[]`（该实例允许匿名读取公开项目列表）。
+- 同一实例上 `glab api user` 与 `glab api todos -f state=pending` 都返回 401。`glab auth status --hostname git.woliuai.com` 也报告未登录。
+
+旧实现只用 `/projects?membership=true` 的 200 判定登录成功，于是把未登录当成「已登录 · 0 个项目」；随后刷新收件箱请求 `/todos` 得到 401，失败被记成 `not-authenticated` 并由界面显示成「实例没有应答」。
+
+决策：
+
+- `GlabClient.verifyAccess` 先请求 `GET /user`（必须带有效登录态才会 200），确认账号身份后才统计 `/projects` 数量；`/user` 的 401 / `invalid_token` 等错误按既有分类返回，不再被 `readUsername()` 的静默 catch 吞掉。`readUsername()` 仍保留给详情栏显示，不参与登录判定。
+- `fake-glab.ts` 新增 `/user` 路由与 `apiAuthenticated` 覆盖位，可复现「`auth status` 说没登录、但 API 凭据有效」与「未登录仍返回 200 空项目列表」两种实例。
+- 回归测试：`verify-access.test.ts` 覆盖匿名 200 空列表被判为 `not-authenticated` 且不会继续请求 `/projects`；`access-verification.test.ts` 的 `/user` 与 `/projects` 分别应答；`npm test` 31 文件 238 项通过。

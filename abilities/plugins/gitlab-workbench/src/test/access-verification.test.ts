@@ -35,7 +35,11 @@ const NO_TOTAL = [
 
 describe("verifyAccess without X-Total", () => {
     it("counts what came back instead of reporting zero", async () => {
-        const run = vi.fn(async () => ({ stdout: NO_TOTAL + '{"id":2}]', stderr: "", exitCode: 0 }));
+        const run = vi.fn(async (_file: string, args: string[]) =>
+            args.includes("user")
+                ? { stdout: '{"username":"zhaoyue"}', stderr: "", exitCode: 0 }
+                : { stdout: NO_TOTAL + '{"id":2}]', stderr: "", exitCode: 0 },
+        );
         const client = new GlabClient(run as never);
         const result = await client.verifyAccess("gitlab.com");
         expect(result.exact).toBe(false);
@@ -45,7 +49,11 @@ describe("verifyAccess without X-Total", () => {
 
     it("still reports an exact total when the instance sends X-Total", async () => {
         const out = ["HTTP/1.1 200 OK", "x-total: 42", "x-next-page: 2", "", "", "[]"].join("\r\n");
-        const client = new GlabClient(async () => ({ stdout: out, stderr: "", exitCode: 0 }));
+        const client = new GlabClient(async (_file, args) =>
+            args.includes("user")
+                ? { stdout: '{"username":"zhaoyue"}', stderr: "", exitCode: 0 }
+                : { stdout: out, stderr: "", exitCode: 0 },
+        );
         const result = await client.verifyAccess("gitlab.com");
         expect(result).toEqual({ projects: 42, exact: true });
     });

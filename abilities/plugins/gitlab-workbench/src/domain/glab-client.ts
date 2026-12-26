@@ -719,6 +719,11 @@ export class GlabClient {
      */
     async verifyAccess(host?: string): Promise<{ projects: number; exact: boolean; user?: string; error?: GlabError }> {
         try {
+            // 先读 `/user`：它必须带着有效登录态才能 200。只用 `/projects?membership=true` 判登录，
+            // 在「匿名可读公开项目」或返回空列表却不带 X-Total 的实例上会拿到 200 + `[]`，
+            // 于是把未登录误报成「已登录 · 可见 0 个项目」，随后 `/todos` 401 又变成「实例没有应答」。
+            const me = await this.api<{ username?: string }>("user", { host });
+            const username = typeof me?.username === "string" && me.username ? me.username : undefined;
             const { body, headers } = await this.apiWithHeaders<unknown[]>("projects", {
                 host,
                 fields: { membership: "true", per_page: 1, simple: "true" },
@@ -729,7 +734,7 @@ export class GlabClient {
             const projects = total ?? (Array.isArray(body) ? body.length : 0);
             // 真正为 0 时把账号名带出来：界面上「已登录 zhaoyue · 可见 0 个项目」能把
             // 「登录错了账号 / token 缺 read_api」和「这个账号确实没有项目」分开。
-            const user = projects === 0 ? await this.readUsername(host) : undefined;
+            const user = projects === 0 ? username : undefined;
             return { projects, exact: total !== null, user };
         } catch (error) {
             return { projects: 0, exact: false, error: error instanceof GlabError ? error : new GlabError("failed", String(error)) };

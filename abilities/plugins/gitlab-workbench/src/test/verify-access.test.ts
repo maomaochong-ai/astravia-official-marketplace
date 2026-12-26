@@ -21,6 +21,20 @@ describe("verifyAccess", () => {
         expect(call.args.join(" ")).toContain("--hostname");
     });
 
+    it("treats an anonymous 200 project list as not signed in", async () => {
+        // 真实实例 git.woliuai.com：未登录时 `/projects?membership=true` 也返回 200 + `[]` + X-Total: 0，
+        // 但 `/user` 与 `/todos` 都是 401。只看项目列表会把「未登录」误报成「已登录 · 0 个项目」。
+        const fake = createFakeGlab();
+        fake.authenticated = { "git.woliuai.com": false };
+        const client = new GlabClient(fake.run);
+        const result = await client.verifyAccess("git.woliuai.com");
+        expect(result.projects).toBe(0);
+        expect(result.error?.code).toBe("not-authenticated");
+        const paths = fake.calls.filter((call) => call.args[0] === "api").map((call) => call.args[1]);
+        expect(paths).toContain("user");
+        expect(paths).not.toContain("projects");
+    });
+
     it("keeps the failure instead of reporting zero projects", async () => {
         const fake = createFakeGlab();
         fake.failByHost = { "gitlab.example.com": "403 Forbidden" };

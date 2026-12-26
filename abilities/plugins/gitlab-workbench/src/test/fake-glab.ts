@@ -7,8 +7,10 @@ export interface FakeGlab {
     calls: Array<{ file: string; args: string[]; cwd?: string; env?: Record<string, string> }>;
     /** `host:path`（小写）→ 该项目的假数据；没有的项目按 404 处理。 */
     projects: Record<string, FakeProject>;
-    /** 每个实例的登录状态。 */
+    /** 每个实例的登录状态（`glab auth status`）。 */
     authenticated: Record<string, boolean>;
+    /** 每个实例 API 凭据是否有效（`/user` 是否 200）；缺省跟随 `authenticated`，再缺省视为已登录。 */
+    apiAuthenticated?: Record<string, boolean>;
     /** 让下一次 API 调用以这个 stderr 失败（模拟 401 / 403 / 429 / 500）。 */
     fail?: { stderr: string };
     /** 只让某一个实例失败：stderr 可以直接写 `401 Unauthorized` 这类状态行。 */
@@ -208,6 +210,15 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
 
             const rawPath = (args[1] ?? "").split("?")[0] ?? "";
             const segments = rawPath.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));
+
+            // `/user`：必须带有效凭据，未登录时 401。`auth status` 与 API 可以不一致
+            // （自建实例的凭据可能记在别的 host 条目下），所以 `apiAuthenticated` 可单独覆盖。
+            if (segments.length === 1 && segments[0] === "user") {
+                const tokenWorks = fake.apiAuthenticated?.[host] ?? fake.authenticated[host] ?? true;
+                return tokenWorks
+                    ? ok({ username: viewer })
+                    : { stdout: "{\"message\":\"401 Unauthorized\"}", stderr: "glab: 401 Unauthorized (HTTP 401)", exitCode: 1 };
+            }
 
             // `POST /todos/:id/mark_as_done`：把那条从待办里去掉。
             if (segments[0] === "todos" && segments[1] !== undefined && segments[2] === "mark_as_done") {
