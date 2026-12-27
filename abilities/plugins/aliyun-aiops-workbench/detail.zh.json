@@ -18,7 +18,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "打开阿里云智能运维工作台，帮我查看 ECS 实例。",
+        "user_prompt": "打开阿里云AIOps 工作台，帮我查看 ECS 实例。",
         "assistant_reply": "登录后进入 DMS，选择 SQL 模板执行只读查询，并把结果复制为 CSV 或 JSON。"
       }
     },

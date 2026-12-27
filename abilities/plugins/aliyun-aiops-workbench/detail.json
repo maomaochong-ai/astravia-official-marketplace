@@ -18,7 +18,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Open the Alibaba Cloud AIOps Workbench and inspect my ECS instances.",
+        "user_prompt": "Open the Alibaba Cloud AIOps and inspect my ECS instances.",
         "assistant_reply": "Sign in, open DMS, run a read-only query and copy results as CSV."
       }
     },
