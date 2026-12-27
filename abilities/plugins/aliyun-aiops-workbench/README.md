@@ -1,6 +1,6 @@
 # Alibaba Cloud AIOps
 
-Current version: `1.0.7`.
+Current version: `1.0.8`.
 
 Astravia plugin package for the official [Alibaba Cloud AIOps skills](https://github.com/aliyun/alibabacloud-aiops-skills) collection plus one unified read-only Alibaba Cloud workbench driven by the local Aliyun CLI.
 
