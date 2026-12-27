@@ -5,10 +5,12 @@
       "type": "hero",
       "eyebrow": "企业级云控制台",
       "title": "通过浏览器授权在 Astravia 中直接操作阿里云",
-      "description": "使用阿里云主账号或 RAM 子账号，通过官方 CLI 的 OAuth 浏览器授权流程登录（中国站 / 国际站），再在同一个活动栏标签里从概览切换到 DMS、OSS、ECS、RDS、SLS、RAM 六个只读控制台。同时保留 365 个官方 AIOps 技能供智能体做更深入的诊断与操作手册。",
+      "description": "使用阿里云主账号或 RAM 子账号，通过官方 CLI 的 OAuth 浏览器授权流程登录（中国站 / 国际站），也可直接使用本机检测到的有效 CLI Profile 一键进入。在始终深色的石墨配色专业控制台里，从概览切换到 DMS、OSS、ECS、RDS、SLS、RAM 六个只读控制台；通过 AI 协作把当前上下文交给 Astravia，同时保留 365 个官方 AIOps 技能用于更深入的诊断。",
       "badges": [
-        "单一统一工作台",
-        "浏览器 OAuth 授权登录",
+        "始终深色控制台",
+        "浏览器 OAuth / 本机 Profile",
+        "DMS SQL 工具箱",
+        "AI 协作",
         "只读 CLI 访问"
       ]
     },
@@ -17,7 +19,7 @@
       "showcase": {
         "template": "chat-thread",
         "user_prompt": "打开阿里云智能运维工作台，帮我查看 ECS 实例。",
-        "assistant_reply": "先用浏览器授权登录一次，再从概览或侧栏进入 ECS 并加载实例。"
+        "assistant_reply": "登录后进入 DMS，选择 SQL 模板执行只读查询，并把结果复制为 CSV 或 JSON。"
       }
     },
     {
@@ -26,7 +28,7 @@
         {
           "icon": "solar:database-bold",
           "title": "DMS 数据管理",
-          "description": "自动获取当前 DMS 租户，按关键词搜索数据库，并执行 SELECT、SHOW、DESC、DESCRIBE、EXPLAIN、WITH 等只读 SQL，展示结构化结果表格。"
+          "description": "自动获取当前 DMS 租户，按关键词搜索数据库；提供 SELECT * LIMIT 20、SHOW TABLES、SHOW CREATE TABLE、EXPLAIN 等 SQL 模板，带行号的等宽编辑器支持 Cmd/Ctrl+Enter 执行。支持复制 SQL、数据库详情卡、最近 10 条可点击回填的执行历史（含耗时）、多结果集标签切换以及 CSV/JSON 结果复制。"
         },
         {
           "icon": "solar:cloud-storage-bold",
@@ -52,6 +54,11 @@
           "icon": "solar:shield-user-bold",
           "title": "访问控制 RAM",
           "description": "查看当前登录会话与调用身份，解码 403 错误中的 EncodedDiagnosticMessage，并列出 RAM 用户附加的策略。"
+        },
+        {
+          "icon": "solar:magic-stick-3-bold",
+          "title": "AI 协作",
+          "description": "把当前数据库、SQL、结果摘要、Bucket 或实例等上下文整理成提示词，填入对话输入框或直接发送给 Astravia；无活跃会话时自动回退为填入输入框并提示。"
         }
       ]
     },
@@ -64,22 +71,22 @@
         },
         {
           "title": "使用浏览器授权登录",
-          "description": "在活动面板的「+」菜单添加阿里云智能运维标签。选择中国站（CN）或国际站（INTL），保留默认 Profile astravia-aiops 或输入合法名称，选择地域后点击「浏览器授权登录」。主账号可直接授权；RAM 子账号需管理员先在 RAM 控制台安装 official-cli 并加入「允许访问的身份」。令牌保存在本机 Aliyun CLI 配置中。"
+          "description": "在活动面板的「+」菜单添加阿里云智能运维标签。检测到有效本机 CLI Profile 时，登录页会默认展开「继续使用本机已授权配置」，展示地域与安全的凭据类型（AK / OAuth / STS），点击即可校验进入；也可以选择中国站（CN）或国际站（INTL）后点击「浏览器授权登录」。主账号可直接授权；RAM 子账号需管理员先在 RAM 控制台安装 official-cli 并加入「允许访问的身份」。令牌保存在本机 Aliyun CLI 配置中。"
         },
         {
           "title": "选择产品并执行只读查询",
-          "description": "授权完成后从概览或产品导航进入对应控制台，选择地域并加载当前账号有权限读取的资源；也可从次入口使用本机已有 CLI Profile。退出登录只清除本插件会话，本机 CLI 配置与令牌继续保留。"
+          "description": "授权完成后从概览或产品导航进入对应控制台，选择地域并加载当前账号有权限读取的资源。在 DMS 可使用模板、行号编辑器、历史与结果导出；各产品工作台都可通过 AI 建议把上下文交给 Astravia。退出登录只清除本插件会话，本机 CLI 配置与令牌继续保留。"
         }
       ]
     },
     {
       "type": "callout",
       "tone": "warning",
-      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有产品操作均为只读，调用的是你本机安装的 CLI。浏览器 OAuth 通过 `aliyun configure --mode OAuth`（CLI 3.3.0+）完成，Profile 与令牌仅保存在本机 Aliyun CLI 配置中，插件绝不读取或展示 config.json 与令牌；插件 storage 只保存非敏感会话元数据（profile、region、accountId、identityType、siteType、lastLoginAt）。插件不采集 AccessKey 与 Secret，CLI 输出在展示前会脱敏并截断。请使用最小权限的 RAM 身份。"
+      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有产品操作均为只读，调用的是你本机安装的 CLI。浏览器 OAuth 通过 `aliyun configure --mode OAuth`（CLI 3.3.0+）完成，Profile 与令牌仅保存在本机 Aliyun CLI 配置中，插件绝不读取或展示 config.json 与令牌。身份校验使用 `aliyun sts GetCallerIdentity --profile <profile>`，不带 `--output json`（CLI 3.x 默认输出 JSON）；插件 storage 只保存非敏感会话元数据（profile、region、accountId、identityType、siteType、lastLoginAt）。CLI 输出在展示前会剥离 ANSI 控制字符、脱敏并截断。AI 动作需要 `agent.session.write` 权限。请使用最小权限的 RAM 身份。"
     },
     {
       "type": "markdown",
-      "content": "智能体技能来自 [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills)（Apache-2.0），固定提交 `e3d5c77`。工作台命令通过插件清单声明的本机 `aliyun` 命令执行（`agent.command.run`、`agent.command.spawn` + `commands: [\"aliyun\"]`），结果取决于当前登录身份可读取的地域与资源。"
+      "content": "智能体技能来自 [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills)（Apache-2.0），固定提交 `e3d5c77`。工作台命令通过插件清单声明的本机 `aliyun` 命令执行（`agent.command.run`、`agent.command.spawn` + `commands: [\"aliyun\"]`），AI 协作使用 `ctx.conversation.insertText` / `sendPrompt`（`agent.session.write`）。结果取决于当前登录身份可读取的地域与资源。"
     }
   ]
 }

@@ -5,10 +5,12 @@
       "type": "hero",
       "eyebrow": "Enterprise cloud console",
       "title": "Operate Alibaba Cloud inside Astravia with browser authorization",
-      "description": "Sign in with your Alibaba Cloud main account or RAM sub-account through the official CLI OAuth browser flow (China or International site), then switch between an overview and read-only consoles for DMS, OSS, ECS, RDS, SLS and RAM in one activity-panel tab. 365 official AIOps skills stay available to the agent for deeper diagnosis and runbooks.",
+      "description": "Sign in with your Alibaba Cloud main account or RAM sub-account through the official CLI OAuth browser flow (China or International site) — or jump straight in from an existing local CLI profile. Work in an always-dark graphite console with an overview and read-only consoles for DMS, OSS, ECS, RDS, SLS and RAM, turn context into prompts for the Astravia agent with AI collaboration, and keep 365 official AIOps skills available for deeper diagnosis.",
       "badges": [
-        "One unified workbench",
-        "Browser OAuth sign-in",
+        "Always-dark console",
+        "Browser OAuth or local profile",
+        "DMS SQL toolkit",
+        "AI collaboration",
         "Read-only CLI access"
       ]
     },
@@ -17,7 +19,7 @@
       "showcase": {
         "template": "chat-thread",
         "user_prompt": "Open the Alibaba Cloud AIOps Workbench and inspect my ECS instances.",
-        "assistant_reply": "Sign in with browser OAuth, then open ECS in the sidebar and load instances."
+        "assistant_reply": "Sign in, open DMS, run a read-only query and copy results as CSV."
       }
     },
     {
@@ -26,7 +28,7 @@
         {
           "icon": "solar:database-bold",
           "title": "DMS",
-          "description": "Load the active DMS tenant, search databases by keyword and run read-only SELECT, SHOW, DESC, DESCRIBE, EXPLAIN or WITH queries with structured result grids."
+          "description": "Load the active DMS tenant, search databases, pick SQL templates (SELECT * LIMIT 20, SHOW TABLES, SHOW CREATE TABLE, EXPLAIN) and run read-only SQL in a line-numbered monospace editor with Cmd/Ctrl+Enter. Includes SQL copy, a database detail card, the last 10 clickable executions with duration, multi-result-set tabs and CSV/JSON result copy."
         },
         {
           "icon": "solar:cloud-storage-bold",
@@ -52,6 +54,11 @@
           "icon": "solar:shield-user-bold",
           "title": "Resource Access Management (RAM)",
           "description": "Inspect the signed-in session and caller identity, decode EncodedDiagnosticMessage values from 403 errors and list policies attached to a RAM user."
+        },
+        {
+          "icon": "solar:magic-stick-3-bold",
+          "title": "AI collaboration",
+          "description": "Send context-aware prompts for the active database, SQL, results, bucket or instance directly to Astravia, or fill them into the chat input when no conversation is active."
         }
       ]
     },
@@ -64,22 +71,22 @@
         },
         {
           "title": "Sign in with browser authorization",
-          "description": "Add the Alibaba Cloud AIOps tab from the activity panel's plus menu. Choose China (CN) or International (INTL), keep the default profile astravia-aiops or enter another valid name, pick a region and press Sign in with browser. Main accounts can authorize directly; RAM sub-accounts need an administrator to install official-cli in the RAM console and add the identity to the allowed identities. Tokens stay in your local Aliyun CLI configuration."
+          "description": "Add the Alibaba Cloud AIOps tab from the activity panel's plus menu. When a valid local CLI profile exists it is expanded by default with its region and safe credential type (AK / OAuth / STS); pick it to verify and enter, or choose China (CN) / International (INTL) and press Sign in with browser. Main accounts can authorize directly; RAM sub-accounts need an administrator to install official-cli in the RAM console and add the identity to the allowed identities. Tokens stay in your local Aliyun CLI configuration."
         },
         {
           "title": "Choose a product and run read-only queries",
-          "description": "After authorization completes, start from the overview or product navigation, choose a region and load resources your account can read. An existing local CLI profile can also be used from the secondary entry. Signing out only clears the plugin session; your CLI configuration and tokens remain on this machine."
+          "description": "After authorization completes, start from the overview or product navigation, choose a region and load resources your account can read. In DMS use templates, the line-numbered editor, history and CSV/JSON result copy; in every product use AI suggestions to hand context to Astravia. Signing out only clears the plugin session; your CLI configuration and tokens remain on this machine."
         }
       ]
     },
     {
       "type": "callout",
       "tone": "warning",
-      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Every product action is read-only and calls the CLI installed on your machine. Browser OAuth runs `aliyun configure --mode OAuth` (CLI 3.3.0+); profile and token data stay in the local Aliyun CLI configuration and the plugin never reads or displays config.json or tokens. Only non-sensitive session metadata (profile, region, accountId, identityType, siteType, lastLoginAt) is stored in plugin storage. The plugin does not collect AccessKey IDs or secrets, and CLI output is sanitized and truncated before display. Use a least-privilege RAM identity."
+      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Every product action is read-only and calls the CLI installed on your machine. Browser OAuth runs `aliyun configure --mode OAuth` (CLI 3.3.0+); profile and token data stay in the local Aliyun CLI configuration and the plugin never reads or displays config.json or tokens. Identity verification runs `aliyun sts GetCallerIdentity --profile <profile>` without `--output json` (CLI 3.x defaults to JSON). Only non-sensitive session metadata (profile, region, accountId, identityType, siteType, lastLoginAt) is stored in plugin storage. CLI output is stripped of ANSI escapes, sanitized and truncated before display. AI actions require the `agent.session.write` permission. Use a least-privilege RAM identity."
     },
     {
       "type": "markdown",
-      "content": "Agent skills come from [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills) (Apache-2.0), pinned at commit `e3d5c77`. Commands run through the local `aliyun` CLI declared in the plugin manifest (`agent.command.run`, `agent.command.spawn` + `commands: [\"aliyun\"]`); results come from the regions and resources your signed-in identity can read."
+      "content": "Agent skills come from [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills) (Apache-2.0), pinned at commit `e3d5c77`. Commands run through the local `aliyun` CLI declared in the plugin manifest (`agent.command.run`, `agent.command.spawn` + `commands: [\"aliyun\"]`); AI collaboration uses `ctx.conversation.insertText` / `sendPrompt` (`agent.session.write`). Results come from the regions and resources your signed-in identity can read."
     }
   ]
 }
