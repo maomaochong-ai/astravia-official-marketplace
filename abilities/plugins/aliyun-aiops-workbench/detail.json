@@ -28,7 +28,7 @@
         {
           "icon": "solar:database-bold",
           "title": "DMS",
-          "description": "Load the active DMS tenant, search databases, pick SQL templates (SELECT * LIMIT 20, SHOW TABLES, SHOW CREATE TABLE, EXPLAIN) and run read-only SQL in a line-numbered monospace editor with Cmd/Ctrl+Enter. Includes SQL copy, a database detail card, the last 10 clickable executions with duration, multi-result-set tabs and CSV/JSON result copy."
+          "description": "Load the active DMS tenant and search databases, then configure the DMS Agent Data Gateway with AgentId, AccessToken, Catalog and an optional default database. Pick SQL templates (SELECT * LIMIT 20, SHOW TABLES, SHOW CREATE TABLE, EXPLAIN) and run read-only SQL through the gateway in a line-numbered monospace editor with Cmd/Ctrl+Enter. Includes SQL copy, a database detail card, the last 10 clickable executions with duration, multi-result-set tabs and CSV/JSON result copy."
         },
         {
           "icon": "solar:cloud-storage-bold",
@@ -56,7 +56,7 @@
           "description": "Inspect the signed-in session and caller identity, decode EncodedDiagnosticMessage values from 403 errors and list policies attached to a RAM user."
         },
         {
-          "icon": "solar:magic-stick-3-bold",
+          "icon": "solar:chat-round-dots-bold",
           "title": "AI collaboration",
           "description": "Send context-aware prompts for the active database, SQL, results, bucket or instance directly to Astravia, or fill them into the chat input when no conversation is active."
         }
@@ -82,7 +82,7 @@
     {
       "type": "callout",
       "tone": "warning",
-      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Every product action is read-only and calls the CLI installed on your machine. Browser OAuth runs `aliyun configure --mode OAuth` (CLI 3.3.0+); profile and token data stay in the local Aliyun CLI configuration and the plugin never reads or displays config.json or tokens. Identity verification runs `aliyun sts GetCallerIdentity --profile <profile>` without `--output json` (CLI 3.x defaults to JSON). Only non-sensitive session metadata (profile, region, accountId, identityType, siteType, lastLoginAt) is stored in plugin storage. CLI output is stripped of ANSI escapes, sanitized and truncated before display. AI actions require the `agent.session.write` permission. Use a least-privilege RAM identity."
+      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Product actions are read-only and run through the local Aliyun CLI installed on your machine, except DMS SQL execution, which uses the DMS Agent Data Gateway HTTP endpoint with the AgentId, AccessToken and Catalog you provide in the plugin (AccessToken stored only in Astravia encrypted secret storage, network limited to *.proxy.dms.aliyuncs.com). Browser OAuth runs `aliyun configure --mode OAuth` (CLI 3.3.0+); profile and token data stay in the local Aliyun CLI configuration and the plugin never reads or displays config.json or tokens. Identity verification runs `aliyun sts GetCallerIdentity --profile <profile>` without `--output json` (CLI 3.x defaults to JSON). Only non-sensitive session metadata (profile, region, accountId, identityType, siteType, lastLoginAt) is stored in plugin storage. CLI output is stripped of ANSI escapes, sanitized and truncated before display. AI actions require the `agent.session.write` permission. Use a least-privilege RAM identity."
     },
     {
       "type": "markdown",

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "aliyun-aiops-workbench",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "icon": "assets/icon.png",
   "name": "Alibaba Cloud AIOps",
   "description": "One enterprise read-only Alibaba Cloud workbench for DMS, OSS, ECS, RDS, SLS and RAM. Sign in with browser OAuth (China/International) or an existing local CLI profile, work in an always-dark console with SQL templates, history and CSV/JSON export in DMS, collaborate with the Astravia agent through AI suggestions, and use 365 official AIOps skills.",

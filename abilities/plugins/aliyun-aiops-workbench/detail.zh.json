@@ -28,7 +28,7 @@
         {
           "icon": "solar:database-bold",
           "title": "DMS 数据管理",
-          "description": "自动获取当前 DMS 租户，按关键词搜索数据库；提供 SELECT * LIMIT 20、SHOW TABLES、SHOW CREATE TABLE、EXPLAIN 等 SQL 模板，带行号的等宽编辑器支持 Cmd/Ctrl+Enter 执行。支持复制 SQL、数据库详情卡、最近 10 条可点击回填的执行历史（含耗时）、多结果集标签切换以及 CSV/JSON 结果复制。"
+          "description": "自动获取当前 DMS 租户并按关键词搜索数据库；在「Agent 数据网关」中填写 AgentId、AccessToken、Catalog 与可选默认数据库后，即可通过 DMS Agent 数据网关执行只读 SQL。提供 SELECT * LIMIT 20、SHOW TABLES、SHOW CREATE TABLE、EXPLAIN 等 SQL 模板，带行号的等宽编辑器支持 Cmd/Ctrl+Enter 执行。支持复制 SQL、数据库详情卡、最近 10 条可点击回填的执行历史（含耗时）、多结果集标签切换以及 CSV/JSON 结果复制。"
         },
         {
           "icon": "solar:cloud-storage-bold",
@@ -56,7 +56,7 @@
           "description": "查看当前登录会话与调用身份，解码 403 错误中的 EncodedDiagnosticMessage，并列出 RAM 用户附加的策略。"
         },
         {
-          "icon": "solar:magic-stick-3-bold",
+          "icon": "solar:chat-round-dots-bold",
           "title": "AI 协作",
           "description": "把当前数据库、SQL、结果摘要、Bucket 或实例等上下文整理成提示词，填入对话输入框或直接发送给 Astravia；无活跃会话时自动回退为填入输入框并提示。"
         }
@@ -71,7 +71,7 @@
         },
         {
           "title": "使用浏览器授权登录",
-          "description": "在活动面板的「+」菜单添加阿里云智能运维标签。检测到有效本机 CLI Profile 时，登录页会默认展开「继续使用本机已授权配置」，展示地域与安全的凭据类型（AK / OAuth / STS），点击即可校验进入；也可以选择中国站（CN）或国际站（INTL）后点击「浏览器授权登录」。主账号可直接授权；RAM 子账号需管理员先在 RAM 控制台安装 official-cli 并加入「允许访问的身份」。令牌保存在本机 Aliyun CLI 配置中。"
+          "description": "在活动面板的「+」菜单添加阿里云AIOps 工作台标签。检测到有效本机 CLI Profile 时，登录页会默认展开「继续使用本机已授权配置」，展示地域与安全的凭据类型（AK / OAuth / STS），点击即可校验进入；也可以选择中国站（CN）或国际站（INTL）后点击「浏览器授权登录」。主账号可直接授权；RAM 子账号需管理员先在 RAM 控制台安装 official-cli 并加入「允许访问的身份」。令牌保存在本机 Aliyun CLI 配置中。"
         },
         {
           "title": "选择产品并执行只读查询",
@@ -82,7 +82,7 @@
     {
       "type": "callout",
       "tone": "warning",
-      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有产品操作均为只读，调用的是你本机安装的 CLI。浏览器 OAuth 通过 `aliyun configure --mode OAuth`（CLI 3.3.0+）完成，Profile 与令牌仅保存在本机 Aliyun CLI 配置中，插件绝不读取或展示 config.json 与令牌。身份校验使用 `aliyun sts GetCallerIdentity --profile <profile>`，不带 `--output json`（CLI 3.x 默认输出 JSON）；插件 storage 只保存非敏感会话元数据（profile、region、accountId、identityType、siteType、lastLoginAt）。CLI 输出在展示前会剥离 ANSI 控制字符、脱敏并截断。AI 动作需要 `agent.session.write` 权限。请使用最小权限的 RAM 身份。"
+      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；产品操作均为只读，除 DMS SQL 执行外均调用本机安装的 CLI。DMS SQL 通过 DMS Agent 数据网关 HTTP 接口执行，使用你在插件中填写的 AgentId、AccessToken 与 Catalog（AccessToken 仅存入 Astravia 加密密钥库，网络访问仅限 *.proxy.dms.aliyuncs.com）。浏览器 OAuth 通过 `aliyun configure --mode OAuth`（CLI 3.3.0+）完成，Profile 与令牌仅保存在本机 Aliyun CLI 配置中，插件绝不读取或展示 config.json 与令牌。身份校验使用 `aliyun sts GetCallerIdentity --profile <profile>`，不带 `--output json`（CLI 3.x 默认输出 JSON）；插件 storage 只保存非敏感会话元数据（profile、region、accountId、identityType、siteType、lastLoginAt）。CLI 输出在展示前会剥离 ANSI 控制字符、脱敏并截断。AI 动作需要 `agent.session.write` 权限。请使用最小权限的 RAM 身份。"
     },
     {
       "type": "markdown",
