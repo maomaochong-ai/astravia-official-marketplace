@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "云上运维工作台",
+      "title": "六个阿里云产品工作台，由本机 Aliyun CLI 真实驱动",
+      "description": "在活动栏中打开 DMS、OSS、ECS、RDS、SLS、RAM 六个只读工作台：每个标签页都通过本机 Aliyun CLI 执行真实命令并展示结构化结果；同时保留 365 个官方 AIOps 技能，供智能体做更深入的诊断与操作手册。",
+      "badges": [
+        "6 个产品工作台",
+        "365 个 AIOps 技能",
+        "只读 CLI 访问"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-thread",
+        "user_prompt": "打开 DMS 工作台，对 orders 数据库执行 SHOW TABLES。",
+        "assistant_reply": "DMS 工作台提供数据库搜索与只读 SQL，选中数据库并执行 SHOW TABLES 即可看到结果表格。"
+      }
+    },
+    {
+      "type": "feature-grid",
+      "items": [
+        {
+          "icon": "solar:database-bold",
+          "title": "DMS 数据管理",
+          "description": "自动获取当前 DMS 租户，按关键词搜索数据库，并执行 SELECT、SHOW、DESC、DESCRIBE、EXPLAIN、WITH 等只读 SQL，展示结构化结果表格。"
+        },
+        {
+          "icon": "solar:cloud-storage-bold",
+          "title": "对象存储 OSS",
+          "description": "按地域列出 Bucket，查看对象数与存储用量等 Bucket 统计，并按前缀浏览对象列表。"
+        },
+        {
+          "icon": "solar:server-square-bold",
+          "title": "云服务器 ECS",
+          "description": "加载实例列表并按名称、ID 或 IP 筛选，查看实例配置与状态详情，以及挂载磁盘列表。"
+        },
+        {
+          "icon": "solar:server-bold",
+          "title": "云数据库 RDS",
+          "description": "浏览 RDS 实例，查看最大连接数、最大 IOPS、内核版本、到期时间等规格与容量详情。"
+        },
+        {
+          "icon": "solar:document-text-bold",
+          "title": "日志服务 SLS",
+          "description": "列出 SLS Project 与 Logstore，选择时间范围后通过 get-logs-v2 查询日志，动态展示结果列。"
+        },
+        {
+          "icon": "solar:shield-user-bold",
+          "title": "访问控制 RAM",
+          "description": "查看当前 CLI profile 与调用身份，解码 403 错误中的 EncodedDiagnosticMessage，并列出 RAM 用户附加的策略。"
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "items": [
+        {
+          "title": "准备本机 Aliyun CLI",
+          "description": "安装阿里云 CLI，使用具备最小只读权限的 RAM 账号运行 `aliyun configure`，并确认终端可以执行 `aliyun version`。OSS 还需要 ossutil 插件（`aliyun ossutil update`）。"
+        },
+        {
+          "title": "从「+」菜单添加产品工作台",
+          "description": "DMS、OSS、ECS、RDS、SLS、RAM 六个标签默认不上栏。在活动面板的「+」菜单里按需添加要使用的产品。"
+        },
+        {
+          "title": "对真实资源执行只读查询",
+          "description": "选择地域或 Project，加载当前 profile 有权限读取的资源并查看结构化结果；写入与上传操作请前往阿里云控制台。"
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有操作均为只读，调用的是你本机安装的 CLI。插件不会收集、保存或展示 AccessKey、Secret、STS Token 等任何凭据原文，错误输出在展示前会脱敏并截断。请使用最小权限的 RAM 账号，并在执行前确认对应命令所需权限。"
+    },
+    {
+      "type": "markdown",
+      "content": "智能体技能来自 [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills)（Apache-2.0），固定提交 `e3d5c77`。工作台命令通过插件清单声明的本机 `aliyun` 命令执行（`agent.command.run` + `commands: [\"aliyun\"]`），结果取决于当前 CLI profile 可读取的地域与资源。"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "type": "plugin",
+  "slug": "alibaba-cloud-aiops",
+  "version": "1.0.1",
+  "icon": "assets/icon.png",
+  "name": "Alibaba Cloud AIOps Workbench",
+  "description": "Six read-only Alibaba Cloud workbenches for DMS, OSS, ECS, RDS, SLS and RAM — run real queries through your local Aliyun CLI — plus 365 official AIOps skills for the agent.",
+  "configVersion": 1,
+  "license": "Apache-2.0",
+  "author": "Alibaba Cloud / Astravia",
+  "category": "Development",
+  "categoryI18n": {
+    "zh": "开发",
+    "en": "Development"
+  },
+  "tags": [
+    "aliyun",
+    "alibaba-cloud",
+    "aiops",
+    "cloud-operations",
+    "workbench",
+    "database",
+    "observability",
+    "troubleshooting"
+  ],
+  "detail": {
+    "format": "blocks",
+    "path": "detail.json",
+    "meta": [
+      {
+        "key": "homepage",
+        "value": "https://skills.aliyun.com/skills"
+      },
+      {
+        "key": "repository",
+        "value": "https://github.com/aliyun/alibabacloud-aiops-skills"
+      }
+    ],
+    "i18n": {
+      "zh": {
+        "path": "detail.zh.json",
+        "name": "阿里云智能运维工作台",
+        "description": "内置 DMS、对象存储 OSS、ECS、RDS、SLS、RAM 六个只读阿里云工作台，通过本机 Aliyun CLI 真实执行查询；同时保留 365 个官方 AIOps 技能供智能体使用。",
+        "tags": [
+          "阿里云",
+          "AIOps",
+          "云上运维",
+          "工作台",
+          "数据库",
+          "故障排查"
+        ]
+      }
+    }
+  }
+}
