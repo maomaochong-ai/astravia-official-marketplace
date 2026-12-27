@@ -3,12 +3,12 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "Cloud operations workbench",
-      "title": "Six Alibaba Cloud workbenches, powered by your local Aliyun CLI",
-      "description": "Open dedicated read-only workbenches for DMS, OSS, ECS, RDS, SLS and RAM directly in the activity panel. Each tab runs real Aliyun CLI commands and shows structured results, while 365 official AIOps skills stay available to the agent for deeper diagnosis and runbooks.",
+      "eyebrow": "Enterprise cloud console",
+      "title": "Operate Alibaba Cloud inside Astravia with browser authorization",
+      "description": "Sign in with your Alibaba Cloud main account or RAM sub-account through the official CLI OAuth browser flow (China or International site), then switch between an overview and read-only consoles for DMS, OSS, ECS, RDS, SLS and RAM in one activity-panel tab. 365 official AIOps skills stay available to the agent for deeper diagnosis and runbooks.",
       "badges": [
-        "6 product workbenches",
-        "365 AIOps skills",
+        "One unified workbench",
+        "Browser OAuth sign-in",
         "Read-only CLI access"
       ]
     },
@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "Open the DMS workbench and run SHOW TABLES on orders.",
-        "assistant_reply": "DMS opens with database search and read-only SQL. Pick a database and run SHOW TABLES."
+        "user_prompt": "Open the Alibaba Cloud AIOps Workbench and inspect my ECS instances.",
+        "assistant_reply": "Sign in with browser OAuth, then open ECS in the sidebar and load instances."
       }
     },
     {
@@ -51,7 +51,7 @@
         {
           "icon": "solar:shield-user-bold",
           "title": "Resource Access Management (RAM)",
-          "description": "Inspect the current CLI profile and caller identity, decode EncodedDiagnosticMessage values from 403 errors and list policies attached to a RAM user."
+          "description": "Inspect the signed-in session and caller identity, decode EncodedDiagnosticMessage values from 403 errors and list policies attached to a RAM user."
         }
       ]
     },
@@ -59,27 +59,27 @@
       "type": "steps",
       "items": [
         {
-          "title": "Prepare the Aliyun CLI",
-          "description": "Install the Alibaba Cloud CLI, run `aliyun configure` with a least-privilege read-only RAM profile, and make sure `aliyun version` works in your terminal. OSS also needs the ossutil plugin (`aliyun ossutil update`)."
+          "title": "Prepare Aliyun CLI 3.3.0 or newer",
+          "description": "Install or upgrade the Alibaba Cloud CLI and make sure `aliyun version` reports 3.3.0 or newer. Browser authorization requires this version. OSS also needs the ossutil plugin (`aliyun ossutil update`)."
         },
         {
-          "title": "Add a product workbench from the + menu",
-          "description": "All six tabs (DMS, OSS, ECS, RDS, SLS, RAM) start out of the tab bar. Open the activity panel's plus menu and add the product you want to inspect."
+          "title": "Sign in with browser authorization",
+          "description": "Add the Alibaba Cloud AIOps tab from the activity panel's plus menu. Choose China (CN) or International (INTL), keep the default profile astravia-aiops or enter another valid name, pick a region and press Sign in with browser. Main accounts can authorize directly; RAM sub-accounts need an administrator to install official-cli in the RAM console and add the identity to the allowed identities. Tokens stay in your local Aliyun CLI configuration."
         },
         {
-          "title": "Run read-only queries against real resources",
-          "description": "Pick a region or project, load the resources owned by your profile and inspect the structured results. Write operations and uploads stay in the Alibaba Cloud console."
+          "title": "Choose a product and run read-only queries",
+          "description": "After authorization completes, start from the overview or product navigation, choose a region and load resources your account can read. An existing local CLI profile can also be used from the secondary entry. Signing out only clears the plugin session; your CLI configuration and tokens remain on this machine."
         }
       ]
     },
     {
       "type": "callout",
       "tone": "warning",
-      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Every action is read-only and calls the CLI installed on your machine. Access keys, secrets, STS tokens and other credential material are never collected, stored or displayed; error output is sanitized and truncated before it reaches the panel. Use a least-privilege RAM account and review each command's permissions before running it."
+      "content": "The plugin does not bundle the Aliyun CLI, ossutil, Python SDK or credentials. Every product action is read-only and calls the CLI installed on your machine. Browser OAuth runs `aliyun configure --mode OAuth` (CLI 3.3.0+); profile and token data stay in the local Aliyun CLI configuration and the plugin never reads or displays config.json or tokens. Only non-sensitive session metadata (profile, region, accountId, identityType, siteType, lastLoginAt) is stored in plugin storage. The plugin does not collect AccessKey IDs or secrets, and CLI output is sanitized and truncated before display. Use a least-privilege RAM identity."
     },
     {
       "type": "markdown",
-      "content": "Agent skills come from [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills) (Apache-2.0), pinned at commit `e3d5c77`. Commands run through the local `aliyun` CLI declared in the plugin manifest (`agent.command.run` + `commands: [\"aliyun\"]`); results come from the regions and resources your active CLI profile can read."
+      "content": "Agent skills come from [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills) (Apache-2.0), pinned at commit `e3d5c77`. Commands run through the local `aliyun` CLI declared in the plugin manifest (`agent.command.run`, `agent.command.spawn` + `commands: [\"aliyun\"]`); results come from the regions and resources your signed-in identity can read."
     }
   ]
 }

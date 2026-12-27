@@ -3,12 +3,12 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "云上运维工作台",
-      "title": "六个阿里云产品工作台，由本机 Aliyun CLI 真实驱动",
-      "description": "在活动栏中打开 DMS、OSS、ECS、RDS、SLS、RAM 六个只读工作台：每个标签页都通过本机 Aliyun CLI 执行真实命令并展示结构化结果；同时保留 365 个官方 AIOps 技能，供智能体做更深入的诊断与操作手册。",
+      "eyebrow": "企业级云控制台",
+      "title": "通过浏览器授权在 Astravia 中直接操作阿里云",
+      "description": "使用阿里云主账号或 RAM 子账号，通过官方 CLI 的 OAuth 浏览器授权流程登录（中国站 / 国际站），再在同一个活动栏标签里从概览切换到 DMS、OSS、ECS、RDS、SLS、RAM 六个只读控制台。同时保留 365 个官方 AIOps 技能供智能体做更深入的诊断与操作手册。",
       "badges": [
-        "6 个产品工作台",
-        "365 个 AIOps 技能",
+        "单一统一工作台",
+        "浏览器 OAuth 授权登录",
         "只读 CLI 访问"
       ]
     },
@@ -16,8 +16,8 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "user_prompt": "打开 DMS 工作台，对 orders 数据库执行 SHOW TABLES。",
-        "assistant_reply": "DMS 工作台提供数据库搜索与只读 SQL，选中数据库并执行 SHOW TABLES 即可看到结果表格。"
+        "user_prompt": "打开阿里云智能运维工作台，帮我查看 ECS 实例。",
+        "assistant_reply": "先用浏览器授权登录一次，再从概览或侧栏进入 ECS 并加载实例。"
       }
     },
     {
@@ -51,7 +51,7 @@
         {
           "icon": "solar:shield-user-bold",
           "title": "访问控制 RAM",
-          "description": "查看当前 CLI profile 与调用身份，解码 403 错误中的 EncodedDiagnosticMessage，并列出 RAM 用户附加的策略。"
+          "description": "查看当前登录会话与调用身份，解码 403 错误中的 EncodedDiagnosticMessage，并列出 RAM 用户附加的策略。"
         }
       ]
     },
@@ -59,27 +59,27 @@
       "type": "steps",
       "items": [
         {
-          "title": "准备本机 Aliyun CLI",
-          "description": "安装阿里云 CLI，使用具备最小只读权限的 RAM 账号运行 `aliyun configure`，并确认终端可以执行 `aliyun version`。OSS 还需要 ossutil 插件（`aliyun ossutil update`）。"
+          "title": "准备阿里云 CLI 3.3.0 及以上版本",
+          "description": "安装或升级阿里云 CLI，确认 `aliyun version` 为 3.3.0 及以上。浏览器授权依赖该版本。OSS 还需要 ossutil 插件（`aliyun ossutil update`）。"
         },
         {
-          "title": "从「+」菜单添加产品工作台",
-          "description": "DMS、OSS、ECS、RDS、SLS、RAM 六个标签默认不上栏。在活动面板的「+」菜单里按需添加要使用的产品。"
+          "title": "使用浏览器授权登录",
+          "description": "在活动面板的「+」菜单添加阿里云智能运维标签。选择中国站（CN）或国际站（INTL），保留默认 Profile astravia-aiops 或输入合法名称，选择地域后点击「浏览器授权登录」。主账号可直接授权；RAM 子账号需管理员先在 RAM 控制台安装 official-cli 并加入「允许访问的身份」。令牌保存在本机 Aliyun CLI 配置中。"
         },
         {
-          "title": "对真实资源执行只读查询",
-          "description": "选择地域或 Project，加载当前 profile 有权限读取的资源并查看结构化结果；写入与上传操作请前往阿里云控制台。"
+          "title": "选择产品并执行只读查询",
+          "description": "授权完成后从概览或产品导航进入对应控制台，选择地域并加载当前账号有权限读取的资源；也可从次入口使用本机已有 CLI Profile。退出登录只清除本插件会话，本机 CLI 配置与令牌继续保留。"
         }
       ]
     },
     {
       "type": "callout",
       "tone": "warning",
-      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有操作均为只读，调用的是你本机安装的 CLI。插件不会收集、保存或展示 AccessKey、Secret、STS Token 等任何凭据原文，错误输出在展示前会脱敏并截断。请使用最小权限的 RAM 账号，并在执行前确认对应命令所需权限。"
+      "content": "本插件不内置阿里云 CLI、ossutil、Python SDK 或访问凭据；所有产品操作均为只读，调用的是你本机安装的 CLI。浏览器 OAuth 通过 `aliyun configure --mode OAuth`（CLI 3.3.0+）完成，Profile 与令牌仅保存在本机 Aliyun CLI 配置中，插件绝不读取或展示 config.json 与令牌；插件 storage 只保存非敏感会话元数据（profile、region、accountId、identityType、siteType、lastLoginAt）。插件不采集 AccessKey 与 Secret，CLI 输出在展示前会脱敏并截断。请使用最小权限的 RAM 身份。"
     },
     {
       "type": "markdown",
-      "content": "智能体技能来自 [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills)（Apache-2.0），固定提交 `e3d5c77`。工作台命令通过插件清单声明的本机 `aliyun` 命令执行（`agent.command.run` + `commands: [\"aliyun\"]`），结果取决于当前 CLI profile 可读取的地域与资源。"
+      "content": "智能体技能来自 [aliyun/alibabacloud-aiops-skills](https://github.com/aliyun/alibabacloud-aiops-skills)（Apache-2.0），固定提交 `e3d5c77`。工作台命令通过插件清单声明的本机 `aliyun` 命令执行（`agent.command.run`、`agent.command.spawn` + `commands: [\"aliyun\"]`），结果取决于当前登录身份可读取的地域与资源。"
     }
   ]
 }
