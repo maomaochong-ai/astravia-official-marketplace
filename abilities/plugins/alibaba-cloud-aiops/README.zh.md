@@ -1,6 +1,6 @@
 # 阿里云智能运维工作台
 
-当前版本：`1.0.2`。
+当前版本：`1.0.3`。
 
 把阿里云官方 [Alibaba Cloud AIOps Skills](https://github.com/aliyun/alibabacloud-aiops-skills) 合集与本机 Aliyun CLI 驱动的统一只读阿里云工作台打包成 Astravia 插件。
 
