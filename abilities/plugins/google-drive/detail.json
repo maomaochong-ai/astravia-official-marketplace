@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "Google Drive",
+      "title": "Your Google Drive, in conversation",
+      "description": "Find a document, compare numbers in a sheet, or save a finished text as a Google Doc. It runs on credentials you create for yourself.",
+      "badges": [
+        "Your own credentials",
+        "No cost",
+        "Existing files stay unchanged"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-thread",
+        "user_prompt": "Compare the Q3 plan with the budget sheet. Are we still on track?",
+        "assistant_reply": "Plan allows 420,000; budget shows 389,500 used — room remains, but travel is 12% over."
+      }
+    },
+    {
+      "type": "feature-grid",
+      "items": [
+        {
+          "title": "Search and read",
+          "description": "All of your Drive: Google Docs, Sheets and Slides, text files, and PDF or Office files saved to your working folder.",
+          "icon": "solar:document-text-linear"
+        },
+        {
+          "title": "Save to Drive",
+          "description": "Turn a finished text into a Google Doc, or a table into a Google Sheet.",
+          "icon": "solar:add-circle-linear"
+        },
+        {
+          "title": "Only you hold the key",
+          "description": "The credentials belong to your Google account and work for nobody else.",
+          "icon": "solar:key-linear"
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "items": [
+        {
+          "title": "Create credentials, once",
+          "description": "Google Drive in the sidebar opens the right Google page. Agree, click Continue, then Download JSON."
+        },
+        {
+          "title": "Choose the file",
+          "description": "Astravia stores the credentials in the encrypted secret store. You can delete the download."
+        },
+        {
+          "title": "Sign in and paste the address back",
+          "description": "Use the same Google account and leave the permissions ticked. When the browser lands on a page that cannot be reached, copy the full address and paste it into the Astravia page."
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Astravia can view every file in the connected Drive and create new ones. It cannot change, share or delete files it did not create. Files go straight from Google to your computer; what you ask about is sent to the AI model you are using. A work or school account may not allow you to create credentials."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "content": "Early version: creating a Google Doc or Sheet sends a standard multipart/form-data upload, which differs from the multipart/related format Google documents for Drive. Automatic refresh of an expired access token has not yet been verified against a real Google account either, so a session may stop working and need you to sign in again. Search and reading are the best-tested paths."
+    },
+    {
+      "type": "links",
+      "items": [
+        {
+          "label": "Setup and troubleshooting",
+          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/google-drive"
+        }
+      ]
+    }
+  ]
+}

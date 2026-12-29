@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "Multi-site SEO & AI visibility",
+      "title": "See how search engines and AI answer your sites — and fix what blocks them",
+      "description": "One calm workspace for every brand and website you run. Get a zero-config technical SEO & GEO audit in seconds, watch real Googlebot, Bingbot, Baiduspider and AI crawler traffic from Cloudflare, connect Search Console, Bing Webmaster and Baidu, and hand every verified finding to Astravia Agent with clear re-check rules.",
+      "badges": [
+        "Zero-config audit",
+        "20-crawler access matrix",
+        "Google · Bing · Baidu · Cloudflare",
+        "Manual and on-demand audits"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-over-canvas",
+        "canvas": "generic",
+        "user_prompt": "Run a full SEO & GEO check on acme.dev, compare Cloudflare AI crawler traffic, and tell me the top 3 fixes to apply first.",
+        "assistant_reply": "acme.dev: SEO 74, GEO 68. Fix robots.txt blocking AI, canonical, /docs/legacy 404s."
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "What you get in the workspace",
+      "items": [
+        {
+          "icon": "solar:shield-check-bold-duotone",
+          "title": "Deterministic audit with evidence",
+          "description": "HTTP status and redirect hops, headers, robots.txt, a 20-crawler Search vs AI matrix, sitemap, canonical, JSON-LD, llms.txt and citability signals — every finding carries its evidence and a run-to-run diff."
+        },
+        {
+          "icon": "solar:radar-2-bold-duotone",
+          "title": "Real crawler & AI bot radar",
+          "description": "Cloudflare GraphQL Analytics shows actual Googlebot, Bingbot, Baiduspider, GPTBot, OAI-SearchBot, ClaudeBot and PerplexityBot hits, 4xx/5xx rates, bandwidth and managed robots.txt."
+        },
+        {
+          "icon": "solar:global-bold-duotone",
+          "title": "Search Console, Bing, IndexNow & Baidu",
+          "description": "Connect Google with a service account, an OAuth access token or local gcloud (host-managed OAuth when available); read clicks, impressions, sitemaps and URL inspection, Bing query stats, PageSpeed/CrUX, and push URLs via IndexNow, Bing and Baidu."
+        },
+        {
+          "icon": "solar:stars-minimalistic-bold-duotone",
+          "title": "Brand GEO visibility lab",
+          "description": "Sample real buyer prompts across Astravia models, archive raw answers, measure mentions against competitors and verify every cited URL with an HTTP 200 check."
+        },
+        {
+          "icon": "solar:magnifying-glass-bold-duotone",
+          "title": "Entity discoverability",
+          "description": "Treat sites, brands, agents, skills, plugins, MCP servers and packages as discoverable entities. Search the real Astravia Abilities catalog to see which fields matched, and get placement tips for missing keywords."
+        },
+        {
+          "icon": "solar:magic-stick-3-bold-duotone",
+          "title": "Background watch & Agent fix loop",
+          "description": "Run audits and platform refreshes on demand, or on Astravia's clock when the host exposes background scheduling; new alerts raise a notification. Any finding can be sent to Astravia Agent with diff and re-verification rules."
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "items": [
+        {
+          "title": "Open SEO & GEO in the Astravia sidebar",
+          "description": "Add any public URL. A brand is created automatically, and you can group several websites under one brand later."
+        },
+        {
+          "title": "Connect what you use — nothing is required",
+          "description": "Start with the zero-config audit. Then connect Cloudflare with one API token, and connect Google Search Console with a service account, an OAuth access token or local gcloud (host OAuth when available). Bind a project folder from Astravia's project list or a directory granted to the plugin."
+        },
+        {
+          "title": "Let background audits keep watch",
+          "description": "When the host exposes background scheduling, the plugin re-audits your sites every 6 hours and refreshes connected platform data every 12 hours, configured in the Background tasks tab. On hosts without plugin scheduling (including this Astravia version), that tab shows an honest notice and you can run audit or refresh checks manually. New alerts raise a notification."
+        },
+        {
+          "title": "Ask the Agent to fix and re-verify",
+          "description": "Prefer not to configure anything yourself? Tell the Agent to set it up in plain language — it adds sites, picks your project, saves credentials and runs the first audit for you."
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Honest boundaries: Google's Indexing API only accepts JobPosting and BroadcastEvent pages; Baidu exposes a public API only for Normal Push (index volume and traffic open in the official console or are recorded as snapshots); Cloudflare's 31-day adaptive groups are sampled; GEO model probes are non-deterministic samples meant for trend tracking. Background tasks run only while Astravia is running, and require a host that exposes scheduling to plugins; otherwise use the manual run buttons. Host-managed OAuth connections are likewise optional — service accounts, OAuth access tokens and gcloud ADC work without them."
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "type": "plugin",
+  "slug": "google-drive",
+  "version": "0.0.1",
+  "icon": "assets/icon.png",
+  "name": "Google Drive",
+  "description": "Search and read your Google Drive in conversation, and save new documents and sheets there. Uses your own Google credentials.",
+  "configVersion": 1,
+  "license": "MIT",
+  "author": "Astravia",
+  "category": "Productivity",
+  "categoryI18n": {
+    "zh": "效率",
+    "en": "Productivity"
+  },
+  "tags": [
+    "google-drive",
+    "drive",
+    "documents",
+    "sheets",
+    "files"
+  ],
+  "detail": {
+    "format": "blocks",
+    "path": "detail.json",
+    "meta": [
+      {
+        "key": "docs",
+        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/google-drive"
+      }
+    ],
+    "i18n": {
+      "zh": {
+        "path": "detail.zh.json",
+        "name": "Google Drive",
+        "description": "在对话里搜索、读取你的 Google Drive，并把内容存成新的文档或表格。使用你自己的 Google 凭据。",
+        "tags": [
+          "Google Drive",
+          "云盘",
+          "文档",
+          "表格",
+          "文件"
+        ]
+      }
+    }
+  }
+}
