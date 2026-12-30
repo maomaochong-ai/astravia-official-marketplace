@@ -99,7 +99,7 @@ npx astravia-plugin pack       # release/astravia-theme-pack-<version>.astraviap
 - Colors must be hex or comma-form `rgb()` / `rgba()`. `oklch()`, `hsl()` and color names are rejected —
   the terminal and the charts parse these values themselves.
 - A theme that sets `background` but skips `panel` / `inputBarBg` leaves two visibly unchanged regions.
-- In `christmas`, `primary` is red, so `destructive` is orange to keep the two apart.
+- In `christmas`, `primary` is ice blue, so `destructive` is coral red to keep the two apart.
 - `id` is recorded as `<plugin id>/<theme id>` in the user's selection. Renaming an existing id drops
   that user back to the default theme, so ids are stable contract.
 - Backgrounds accept `fit: "cover" | "tile"` with optional `tileSize` / `opacity` / `surfaces`; ornaments
