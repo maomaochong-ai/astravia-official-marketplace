@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "SAVED PROMPTS",
+      "title": "Say it once, use it anywhere",
+      "description": "Keep the instructions you type over and over, then pick one from the composer, the side panel, or its own page. A prompt is added after what you already wrote and is never sent for you.",
+      "layout": "stacked",
+      "badges": [
+        "Stored on this computer",
+        "No network access",
+        "Never sends for you"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-thread",
+        "user_prompt": "Rewrite this update for a client.",
+        "assistant_reply": "Done — it is shorter, keeps the deadline, and drops the jargon. Want a friendlier tone?"
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "Where prompts show up",
+      "items": [
+        {
+          "icon": "solar:bookmark-linear",
+          "title": "Next to the composer",
+          "description": "Search, pick with the keyboard and press Enter. You can also save the draft you are typing."
+        },
+        {
+          "icon": "solar:sidebar-minimalistic-linear",
+          "title": "In the side panel",
+          "description": "Read whole prompts in the activity panel and put one into the composer with a click."
+        },
+        {
+          "icon": "solar:documents-linear",
+          "title": "On its own page",
+          "description": "Write, edit, pin and delete prompts, or start from a few ready suggestions."
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "Getting started",
+      "items": [
+        {
+          "title": "Open the saved prompts library",
+          "description": "Find it in the sidebar, or use Manage prompts from the composer button's tooltip."
+        },
+        {
+          "title": "Save a prompt or add a suggestion",
+          "description": "Give it a name, or leave the name empty to use the first line of its text."
+        },
+        {
+          "title": "Insert it in a conversation",
+          "description": "Use the bookmark button left of the model picker, or open the Saved Prompts tab in the activity panel."
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Prompts are stored only in this plugin's local data on this computer. The plugin does not use the network and does not read your project files. Inserting a prompt changes the draft only; you decide whether to send it."
+    },
+    {
+      "type": "links",
+      "items": [
+        {
+          "label": "Plugin overview and development notes",
+          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/saved-prompts"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "常用提示词",
+      "title": "常说的话，写一次就够了",
+      "description": "把反复输入的要求存下来，在输入框旁边、侧边面板或独立页面里随时取用。插入时接在已写内容后面，不会替你发送。",
+      "layout": "stacked",
+      "badges": [
+        "只存在本机",
+        "不联网",
+        "不会自动发送"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-thread",
+        "user_prompt": "把这段改成给客户看的说明。",
+        "assistant_reply": "改好了：内容更短，截止时间保留，也去掉了术语。需要再温和一些吗？"
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "在哪里使用",
+      "items": [
+        {
+          "icon": "solar:bookmark-linear",
+          "title": "输入框旁边",
+          "description": "搜索、用键盘选择、回车插入；也可以把正在输入的内容存成提示词。"
+        },
+        {
+          "icon": "solar:sidebar-minimalistic-linear",
+          "title": "侧边面板",
+          "description": "在活动面板里查看完整提示词，点一下就能放进输入框。"
+        },
+        {
+          "icon": "solar:documents-linear",
+          "title": "独立管理页面",
+          "description": "新建、编辑、置顶和删除提示词，也可以从几条推荐提示词开始。"
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "开始使用",
+      "items": [
+        {
+          "title": "打开提示词库",
+          "description": "从侧边栏进入，也可以点输入框按钮提示卡里的「管理提示词」。"
+        },
+        {
+          "title": "保存或添加提示词",
+          "description": "可以填写名称；不填时自动使用内容的第一行作为名称。"
+        },
+        {
+          "title": "在对话里插入",
+          "description": "点模型选择器左边的书签按钮，或打开活动面板里的「常用提示词」。"
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "提示词只保存在这台电脑上本插件的数据目录中。插件不联网，也不读取项目文件；插入提示词只会修改草稿，是否发送由你决定。"
+    },
+    {
+      "type": "links",
+      "items": [
+        {
+          "label": "插件说明与开发文档",
+          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/saved-prompts"
+        }
+      ]
+    }
+  ]
+}
