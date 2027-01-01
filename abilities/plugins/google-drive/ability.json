@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "google-drive",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "icon": "assets/icon.png",
   "name": "Google Drive",
   "description": "Search and read your Google Drive in conversation, and save new documents and sheets there. Uses your own Google credentials.",

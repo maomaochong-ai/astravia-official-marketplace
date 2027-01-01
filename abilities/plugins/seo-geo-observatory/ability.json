@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "seo-geo-observatory",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "icon": "assets/icon.png",
   "name": "SEO & GEO Observatory",
   "description": "Multi-brand, multi-site SEO & GEO observatory: zero-config deterministic audits, Cloudflare search and AI crawler telemetry, Bing, Baidu and IndexNow stats and URL push, Google Search Console via service account, OAuth access token or local gcloud, AI visibility probes, entity discoverability and verified Agent fix handoff. Background scheduling and host-managed OAuth need host support not available in this version, so audits run manually.",
