@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "seo-geo-observatory",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "icon": "assets/icon.png",
   "name": "SEO & GEO Observatory",
   "description": "Multi-brand, multi-site SEO & GEO observatory: zero-config deterministic audits, Cloudflare search and AI crawler telemetry, Bing, Baidu and IndexNow stats and URL push, Google Search Console via service account, OAuth access token or local gcloud, AI visibility probes, entity discoverability and verified Agent fix handoff. Background scheduling and host-managed OAuth need host support not available in this version, so audits run manually.",
@@ -10,8 +10,22 @@
   "license": "MIT",
   "author": "Astravia",
   "category": "Development",
-  "categoryI18n": { "zh": "开发", "en": "Development" },
-  "tags": ["seo", "geo", "aeo", "search-console", "bing", "baidu", "cloudflare", "indexnow", "ai-crawlers", "observatory"],
+  "categoryI18n": {
+    "zh": "开发",
+    "en": "Development"
+  },
+  "tags": [
+    "seo",
+    "geo",
+    "aeo",
+    "search-console",
+    "bing",
+    "baidu",
+    "cloudflare",
+    "indexnow",
+    "ai-crawlers",
+    "observatory"
+  ],
   "detail": {
     "format": "blocks",
     "path": "detail.json",
@@ -26,7 +40,18 @@
         "path": "detail.zh.json",
         "name": "SEO 与 GEO 观测台",
         "description": "多品牌多站点 SEO 与 GEO 观测工作台：零配置确定性体检，Cloudflare 真实搜索与 AI 爬虫流量观测，Bing、百度、IndexNow 统计与 URL 推送，Google Search Console（Service Account / OAuth Access Token / 本机 gcloud），GEO AI 可见度探针、实体发现力与带验收的 Agent 修复闭环。当前版本不支持宿主托管 OAuth 与后台定时调度，体检以手动运行为主。",
-        "tags": ["SEO", "GEO", "AEO", "Google Search Console", "Bing", "百度", "Cloudflare", "IndexNow", "AI爬虫", "观测台"],
+        "tags": [
+          "SEO",
+          "GEO",
+          "AEO",
+          "Google Search Console",
+          "Bing",
+          "百度",
+          "Cloudflare",
+          "IndexNow",
+          "AI爬虫",
+          "观测台"
+        ],
         "meta": [
           {
             "label": "文档",
