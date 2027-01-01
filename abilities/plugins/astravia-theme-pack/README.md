@@ -53,7 +53,9 @@ theme colour visible as bands under the window header and inside the 8px app-fra
 `src/bleed.mjs` mirrors the active theme-pack cover image onto an extension layer behind the header and
 content, clears the drop-zone fill and hides the inner layer, so the scenery reaches the main frame
 edges while the sidebar keeps its own background. The same mirror restores the host layer as soon as
-the route or background changes.
+the route or background changes. Since host 0.6.78 moves the drop-zone column inside a wrapper and
+paints opaque `bg-background` on both `.new-session-layout` and `[data-new-session-column]`, the bleed
+stylesheet clears those backgrounds as well (the root and the column) while keeping the sidebar gutter.
 
 ## Winter Christmas pairing
 
